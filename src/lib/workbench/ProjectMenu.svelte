@@ -313,7 +313,7 @@
 			event.preventDefault();
 			if (session.canSaveToFolder) void saveToFolder();
 			else if (git && changeCount) showSourceControl();
-			else toasts.show('Every change is saved in this browser as you work.', { tone: 'success' });
+			else toasts.show('Saved in this browser.', { tone: 'success' });
 		} else if (event.key === ',') {
 			event.preventDefault();
 			showSettings();
@@ -401,10 +401,10 @@
 				</div>
 			{:else}
 				<p class="where">
-					{#if record?.origin === 'folder'}Opened from a folder; changes are kept in this browser
-						and saved to the folder when you choose.
+					{#if record?.origin === 'folder'}Opened from a folder; changes stay in this browser until
+						you save to the folder.
 					{:else if record?.origin === 'demo'}The demo. Your changes are kept in this browser.
-					{:else}Kept in this browser. Save it to GitHub or export it to share or back it up.{/if}
+					{:else}Kept in this browser only.{/if}
 				</p>
 			{/if}
 			<div
@@ -454,7 +454,7 @@
 							onreview();
 						}}
 					>
-						<GitCompareArrows size={15} /> Review changes <small>what changed</small>
+						<GitCompareArrows size={15} /> Review changes
 					</button>
 				{/if}
 				{#if session.canSaveToFolder}

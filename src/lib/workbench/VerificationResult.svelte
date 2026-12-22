@@ -169,9 +169,7 @@
 				placeholder="A link to the test report, or where it is kept"
 			/>
 			{#if result}
-				<p class="hint">
-					It replaces the result recorded now; the earlier one stays in the history.
-				</p>
+				<p class="hint">The earlier result stays in the history.</p>
 			{/if}
 			<div class="buttons">
 				<button type="submit" class="primary" disabled={busy}>Record</button>
@@ -185,10 +183,8 @@
 <style>
 	h3 {
 		margin-bottom: var(--space-2);
-		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--text-3);
+		font-size: var(--text-sm);
+		font-weight: 650;
 	}
 	p {
 		margin: 0 0 var(--space-1);

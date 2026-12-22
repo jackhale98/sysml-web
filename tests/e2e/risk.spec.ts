@@ -76,7 +76,9 @@ test('a design FMEA on a new Small system project: the libraries come with it, l
 	await page.getByRole('button', { name: 'FMEA…' }).click();
 	const form = dialog(page, 'New FMEA');
 	await expect(form.getByRole('heading', { name: 'What kind of FMEA?' })).toBeVisible();
-	await expect(form.getByText('How the steps of a process can go wrong')).toBeVisible();
+	await expect(
+		form.getByText('What can go wrong in making, assembling or servicing')
+	).toBeVisible();
 	await form.getByText('Design FMEA', { exact: false }).first().click();
 	await form.getByRole('button', { name: 'Next' }).click();
 	await form
@@ -147,7 +149,9 @@ test('a hazard with its harm and control: the hazard log links the control to wh
 	await form
 		.getByRole('textbox', { name: 'Description', exact: true })
 		.fill('The cells heat up when shorted.');
-	await form.getByRole('textbox', { name: 'Situation' }).fill('Held in the hand');
+	await form
+		.getByRole('textbox', { name: 'When is someone exposed to it?' })
+		.fill('Held in the hand');
 	await form.getByRole('button', { name: 'Next' }).click();
 	await form.getByRole('textbox', { name: 'Harm' }).fill('Burned hand');
 	await form.getByRole('radio', { name: /Serious/ }).check();

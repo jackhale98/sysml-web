@@ -4,8 +4,9 @@
 
 	/**
 	 * A check's verdict: colour, icon and word together, so it reads without
-	 * colour too. `compact` drops the word where a column header already says
-	 * what the chip is (the word stays for screen readers).
+	 * colour too. Only a violated check is a filled badge, so it stands out.
+	 * `compact` drops the word where a column header already says what the chip
+	 * is (the word stays for screen readers).
 	 */
 	let { status, compact = false }: { status: CheckStatus; compact?: boolean } = $props();
 
@@ -32,28 +33,30 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35em;
-		padding: 0.1rem 0.55rem 0.1rem 0.4rem;
-		border-radius: var(--radius-pill);
-		background: var(--tone-weak);
-		color: var(--tone);
+		color: var(--text);
 		font-size: var(--text-xs);
-		font-weight: 600;
+		font-weight: 550;
 		line-height: 1.4;
 		white-space: nowrap;
 	}
-	.check.compact {
-		padding: 0.15rem;
+	.check :global(svg) {
+		color: var(--tone);
 	}
 	.satisfied {
 		--tone: var(--ok);
-		--tone-weak: var(--ok-weak);
 	}
 	.violated {
 		--tone: var(--danger);
-		--tone-weak: var(--danger-weak);
+		padding: 0.1rem 0.55rem 0.1rem 0.4rem;
+		border-radius: var(--radius-pill);
+		background: var(--danger-weak);
+		color: var(--danger);
+		font-weight: 600;
+	}
+	.violated.compact {
+		padding: 0.15rem;
 	}
 	.undecided {
 		--tone: var(--muted);
-		--tone-weak: var(--muted-weak);
 	}
 </style>

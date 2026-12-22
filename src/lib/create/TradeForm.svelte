@@ -225,9 +225,8 @@
 			if (selected.length < 2) return 'Choose at least two alternatives to compare.';
 			if (alternatives.length < selected.length) return 'Reading the alternatives…';
 			if (!kind)
-				return 'These are not the same kind of thing, so they can’t be compared. Choose parts of one kind (all batteries, all motors).';
-			if (!shared.length)
-				return 'They have no values that are numbers in common to compare them on.';
+				return 'These are not the same kind. Choose parts of one kind (all batteries, all motors).';
+			if (!shared.length) return 'They have no number values in common to compare.';
 			return null;
 		}
 		const problem = tradeProblem({
@@ -275,22 +274,18 @@
 			bind:selected
 			label="Alternatives"
 			selectable={(e) => selectable(e)}
-			note={(e) => (e.isDefinition ? 'a kind of part' : e.typeRef ? `a ${e.typeRef}` : null)}
-			empty="The model has no parts to compare yet. Add them first, in a diagram or the text."
+			note={(e) => (e.isDefinition ? 'definition' : (e.typeRef?.split('::').pop() ?? null))}
+			empty="The model has no parts yet."
 		/>
 		<p class="hint">
 			{#if kind}
-				Comparing {selected.length} {words(kind.split('::').pop() ?? '')} alternatives.
+				{selected.length} {words(kind.split('::').pop() ?? '')} alternatives.
 			{:else}
-				Choose parts, or kinds of part, that do the same job. Once you choose one, only parts of the
-				same kind can be added.
+				Choose two or more of the same kind.
 			{/if}
 		</p>
 	{:else if steps[step]?.id === 'criteria'}
-		<p class="hint">
-			Each criterion scores every alternative from 0 (worst) to 1 (best); the weights say how much
-			each counts. The highest total wins.
-		</p>
+		<p class="hint">Each criterion scores from 0 (worst) to 1 (best), times its weight.</p>
 		{#each shared as f (f.name)}
 			{@const c = choices[f.name]}
 			{#if c}
@@ -397,7 +392,6 @@
 			<span class="name">The question it answers</span>
 			<textarea bind:value={question} rows="2" oninput={() => (questionEdited = true)}></textarea>
 		</label>
-		<p class="hint">It is saved in its own file, with a table comparing the alternatives.</p>
 	{/if}
 </CreateDialog>
 

@@ -11,6 +11,8 @@
 
 /** The project open last (its id), while it stays open. */
 export const LAST_PROJECT_KEY = 'sysml-web:last-project';
+/** When each project was last opened, by id (ISO 8601), to list the latest first. */
+export const OPENED_KEY = 'sysml-web:opened';
 /** Added to the projects page's address when the installed app starts. */
 export const LAUNCH_PARAM = 'launch';
 
@@ -26,8 +28,22 @@ function storage(): Storage | null {
 export function rememberProject(id: string) {
 	try {
 		storage()?.setItem(LAST_PROJECT_KEY, id);
+		storage()?.setItem(
+			OPENED_KEY,
+			JSON.stringify({ ...openedTimes(), [id]: new Date().toISOString() })
+		);
 	} catch {
 		// Blocked: the app opens on the projects page instead.
+	}
+}
+
+/** When each project was last opened on this device; empty when that isn't known. */
+export function openedTimes(): Record<string, string> {
+	try {
+		const kept: unknown = JSON.parse(storage()?.getItem(OPENED_KEY) ?? '{}');
+		return kept && typeof kept === 'object' ? (kept as Record<string, string>) : {};
+	} catch {
+		return {};
 	}
 }
 

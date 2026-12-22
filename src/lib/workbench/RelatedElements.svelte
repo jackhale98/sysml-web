@@ -149,10 +149,8 @@
 <style>
 	h3 {
 		margin-bottom: var(--space-2);
-		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--text-3);
+		font-size: var(--text-sm);
+		font-weight: 650;
 	}
 	h4 {
 		margin: var(--space-3) 0 var(--space-1);
@@ -172,10 +170,9 @@
 		font-weight: 600;
 	}
 	.count {
-		padding: 0 5px;
-		border-radius: var(--radius-pill);
-		background: var(--surface-2);
 		color: var(--text-2);
+		font-size: var(--text-xs);
+		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 	}
 	.rows {

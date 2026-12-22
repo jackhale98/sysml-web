@@ -122,7 +122,7 @@
 			<p>{session.loadError}</p>
 		{:else}
 			<h1>Project not found</h1>
-			<p>It isn't stored in this browser. Projects live where you open them.</p>
+			<p>It isn't stored in this browser.</p>
 		{/if}
 		<a href={resolve('/projects')}>See your projects</a>
 	</main>

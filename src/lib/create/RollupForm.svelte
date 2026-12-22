@@ -192,8 +192,9 @@
 		<p class="note">Reading the parts of {element?.label}…</p>
 	{:else if !choices.length}
 		<p class="note">
-			None of the parts of {element?.label} has a number to add up yet. Give its parts a
-			{words(attributeName)} first, then come back.
+			None of the parts of {element?.label} has a number to add up yet. Give its parts a {words(
+				attributeName
+			)} first.
 		</p>
 	{:else}
 		{#if choices.length > 1}

@@ -5,6 +5,8 @@ import {
 	LAST_PROJECT_KEY,
 	lastProject,
 	launchTarget,
+	OPENED_KEY,
+	openedTimes,
 	rememberProject
 } from './launch.ts';
 
@@ -43,6 +45,21 @@ describe('the last project', () => {
 		expect(lastProject()).toBe('drone');
 		forgetProject();
 		expect(lastProject()).toBeNull();
+	});
+
+	it('keeps when each project was last opened', () => {
+		vi.useFakeTimers({ now: new Date('2026-05-01T09:00:00Z') });
+		rememberProject('drone');
+		vi.setSystemTime(new Date('2026-05-02T09:00:00Z'));
+		rememberProject('pump');
+		vi.useRealTimers();
+		forgetProject();
+		expect(openedTimes()).toEqual({
+			drone: '2026-05-01T09:00:00.000Z',
+			pump: '2026-05-02T09:00:00.000Z'
+		});
+		stored.set(OPENED_KEY, 'not json');
+		expect(openedTimes()).toEqual({});
 	});
 
 	it('copes with blocked storage', () => {

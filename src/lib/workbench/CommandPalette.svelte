@@ -324,7 +324,9 @@
 		{/if}
 
 		<div class="visually-hidden" role="status">
-			{results.length === 0 ? 'No results' : `${results.length} results`}
+			{results.length === 0
+				? 'No results'
+				: `${results.length} ${results.length === 1 ? 'result' : 'results'}`}
 		</div>
 
 		<div class="footer" aria-hidden="true">
@@ -449,8 +451,6 @@
 		color: var(--text-3);
 		font-size: var(--text-xs);
 		font-weight: 600;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
 	}
 	.option {
 		display: flex;

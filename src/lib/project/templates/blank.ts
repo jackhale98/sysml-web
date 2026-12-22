@@ -26,9 +26,6 @@ export function starterProject(
     private import SI::*;
 
     // --- Requirements: what the system must do -------------------------
-    // Each has an ID in <'...'>, a title and a "shall" statement. Add more
-    // here or from the Requirements table (or import a spreadsheet).
-
     requirement def SystemRequirement {
         doc /* A requirement on the system. */
         subject theSystem : System;
@@ -39,9 +36,6 @@ export function starterProject(
     }
 
     // --- Structure: what the system is made of -------------------------
-    // A part def is a kind of thing (like a datasheet); a part is one used
-    // in a design. Draw them in the diagram or type them here.
-
     part def System {
         doc /* The system being designed. */
         attribute mass :> ISQ::mass;
@@ -79,8 +73,7 @@ export function starterProject(
 
 ${about}
 
-This project is a small SysML v2 model, kept as text. The diagrams and tables
-are views of that text: change one and the others follow.
+The diagrams and tables are views of the text: change one and the others follow.
 
 ## What is in it
 
@@ -89,14 +82,13 @@ are views of that text: change one and the others follow.
 - \`views/Views.sysml\`: three saved views. \`requirements\` is a table of
   every requirement, \`gaps\` lists the ones nothing meets or tests yet, and
   \`structure\` is a diagram of the model.
-- \`libraries/\`: the table and report definitions the views use. Leave them be.
+- \`libraries/\`: table and report definitions.
 
 ## Next steps
 
 1. **Write a requirement.** Open \`requirements\` and add a row, or
-   [import a spreadsheet](#do:import-requirements) of the requirements you have.
-2. **Add a part.** Open \`structure\` and choose **Add**, or type
-   \`part battery : Battery;\` inside \`System\`.
+   [import a spreadsheet](#do:import-requirements).
+2. **Add a part.** Open \`structure\`, select System and choose **Add**.
 3. **Link them.** Select a requirement and say which part meets it; in text,
    \`satisfy 'First requirement' by system;\`.
 4. **Make a view.** [New view](#do:new-view) makes a table, diagram, budget
@@ -106,7 +98,7 @@ are views of that text: change one and the others follow.
 6. **Keep a copy.** [Save it to GitHub](#do:save-github) to share it, or
    download a \`.kpar\` from the project menu.
 
-Stuck? [Open the help](#do:help) for plain-words explanations of every idea here.
+[Help](#do:help)
 `;
 	return {
 		info: { name, description: about, version: '0.1.0' },

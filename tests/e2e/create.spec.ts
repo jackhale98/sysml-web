@@ -248,7 +248,7 @@ test('A trade study of three alternatives, ranked', async ({ page }) => {
 	await form.getByRole('checkbox', { name: /^motor/ }).check();
 	await form.getByRole('checkbox', { name: /^spare/ }).check();
 	await form.getByRole('checkbox', { name: /^SmallMotor/ }).check();
-	await expect(form.getByText('Comparing 3 motor alternatives.')).toBeVisible();
+	await expect(form.getByText('3 motor alternatives.')).toBeVisible();
 	await form.getByRole('button', { name: 'Next' }).click();
 	await expect(form.getByRole('checkbox', { name: /mass/ })).toBeChecked();
 	await expectAccessible(page);

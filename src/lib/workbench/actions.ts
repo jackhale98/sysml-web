@@ -157,10 +157,10 @@ export async function duplicateAndSelect(
 /** What else a delete affects, in a line for its confirmation. */
 export async function deleteImpact(workspace: Workspace, element: ModelElement): Promise<string> {
 	const broken = await workspace.whatBreaksWithoutElement(element);
-	if (broken === '') return 'Nothing else in the model refers to it.';
-	if (broken === null) return 'Anything that refers to it will show as a problem.';
-	const would = broken.replace(/\bno longer resolves?\b/, 'would no longer resolve');
-	return `Other elements use it: ${would.charAt(0).toLowerCase()}${would.slice(1)} They will show as problems until you change them.`;
+	if (broken === '') return 'Nothing else uses it.';
+	if (broken === null) return 'Anything that uses it will show as a problem.';
+	const users = /\(([^()]+)\)\.?$/.exec(broken)?.[1];
+	return users ? `Used by: ${users}. These will show as problems.` : broken;
 }
 
 /** Change one table cell: the model value behind it, as a minimal SysML edit. */

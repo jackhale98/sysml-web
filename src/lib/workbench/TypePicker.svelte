@@ -355,8 +355,6 @@
 		color: var(--text-3);
 		font-size: var(--text-xs);
 		font-weight: 600;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
 	}
 	[role='option'] {
 		display: flex;

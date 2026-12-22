@@ -46,7 +46,7 @@
 		<Logo size={44} variant="tile" />
 		<div class="text">
 			<h2 id="install-card-title">Keep Tessera on your Home Screen</h2>
-			<p>Open your projects in one tap, like any app. It works offline too.</p>
+			<p>Opens straight into your projects, also offline.</p>
 			<button type="button" class="show" onclick={() => pwa.offerInstall()}>
 				{pwa.canInstall ? 'Install app' : 'Show me how'}
 			</button>
@@ -64,9 +64,9 @@
 		gap: var(--space-3);
 		margin-bottom: var(--space-5);
 		padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
-		border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--border));
+		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
-		background: linear-gradient(150deg, var(--accent-weak), var(--surface) 70%);
+		background: var(--surface);
 	}
 	.install-card :global(.tx-logo) {
 		flex: none;

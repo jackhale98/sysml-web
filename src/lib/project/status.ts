@@ -1,12 +1,12 @@
-/** Plain-language labels and tones for `ModelingMetadata::StatusKind`. */
+/** Labels and tones for `ModelingMetadata::StatusKind`. */
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'muted';
 
 const STATUS: Record<string, { label: string; tone: Tone }> = {
 	open: { label: 'Open', tone: 'info' },
-	tbd: { label: 'To be defined', tone: 'warn' },
-	tbr: { label: 'To be reviewed', tone: 'warn' },
-	tbc: { label: 'To be confirmed', tone: 'warn' },
+	tbd: { label: 'TBD', tone: 'warn' },
+	tbr: { label: 'TBR', tone: 'warn' },
+	tbc: { label: 'TBC', tone: 'warn' },
 	done: { label: 'Done', tone: 'ok' },
 	closed: { label: 'Closed', tone: 'muted' }
 };

@@ -96,10 +96,6 @@
 
 <CreateDialog bind:open title="New FMEA" {steps} bind:step {preview} {check} onfinish={finish}>
 	{#if steps[step]?.id === 'kind'}
-		<p class="hint">
-			An FMEA (failure mode and effects analysis) lists what can go wrong, what follows, and how
-			serious, how likely and how hard to detect each is.
-		</p>
 		<fieldset>
 			<legend class="visually-hidden">Kind of FMEA</legend>
 			<div class="cards">
@@ -120,10 +116,10 @@
 			bind:selected
 			label={kind.covers}
 			selectable={(e) => canAnalyse(kind, e)}
-			note={(e) => (e.typeRef ? `a ${e.typeRef.split('::').pop()}` : null)}
+			note={(e) => e.typeRef?.split('::').pop() ?? null}
 			empty={kind.id === 'design'
-				? 'The model has no parts yet. You can still make the FMEA, and add parts later.'
-				: 'The model has no actions or use cases yet. You can still make the FMEA, and add them later.'}
+				? 'The model has no parts yet. You can add them later.'
+				: 'The model has no actions or use cases yet. You can add them later.'}
 		/>
 		<p class="hint">
 			{#if covers.length}
@@ -131,11 +127,7 @@
 					? 'they contain'
 					: 'it contains'}.
 			{:else}
-				Optional: choose {kind.id === 'design'
-					? 'the parts (or the whole product)'
-					: kind.id === 'process'
-						? 'the process (an action and its steps)'
-						: 'the use cases or user tasks'} it analyses. Each line is about one {kind.element}.
+				Optional. Each line will be about one {kind.element}.
 			{/if}
 		</p>
 	{:else if kind}
@@ -144,10 +136,6 @@
 			<!-- svelte-ignore a11y_autofocus -->
 			<input bind:value={title} oninput={() => (titleEdited = true)} autocomplete="off" autofocus />
 		</label>
-		<p class="hint">
-			It is saved in its own file, with a worksheet that lists its lines, highest risk first. Add
-			lines from the worksheet.
-		</p>
 	{/if}
 </CreateDialog>
 

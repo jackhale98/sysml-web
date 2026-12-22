@@ -25,9 +25,7 @@ async function openFile(page: Page, name: RegExp) {
 
 test('landing page introduces the product and opens the demo', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1 })).toContainText(
-		'Write it. Draw it. Understand it.'
-	);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('SysML v2 in text and diagrams');
 	await expectAccessible(page);
 	await page.getByRole('link', { name: 'Try the demo' }).click();
 	await expect(page).toHaveURL(/\/p\/demo$/);
@@ -173,7 +171,7 @@ test('a new project is ready to use, survives a reload, and round-trips as .kpar
 }) => {
 	await page.goto('/projects');
 	await page.getByLabel('Name').fill('Test bench');
-	await page.getByLabel(/What is it/).fill('A rig for testing motors.');
+	await page.getByLabel(/^Description/).fill('A rig for testing motors.');
 	await page.getByRole('button', { name: /Create project/ }).click();
 	await expect(page).toHaveURL(/\/p\/test-bench$/);
 	await expect(page.getByRole('status').filter({ hasText: 'Model ready' })).toBeVisible({

@@ -1,4 +1,8 @@
 <script lang="ts">
+	/**
+	 * A status with its tone. Only what needs attention (warn, danger) is a
+	 * filled badge; the rest is text with a coloured dot, so exceptions stand out.
+	 */
 	import type { Snippet } from 'svelte';
 	import type { Tone } from '#lib/project/status.ts';
 
@@ -12,11 +16,15 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4em;
-		padding: 0.1rem 0.55rem 0.1rem 0.45rem;
-		border-radius: var(--radius-pill);
 		font-size: var(--text-xs);
 		font-weight: 550;
 		white-space: nowrap;
+		color: var(--text);
+	}
+	.warn,
+	.danger {
+		padding: 0.1rem 0.55rem 0.1rem 0.45rem;
+		border-radius: var(--radius-pill);
 		background: var(--tone-weak);
 		color: var(--tone);
 	}
@@ -24,11 +32,10 @@
 		width: 0.45rem;
 		height: 0.45rem;
 		border-radius: 50%;
-		background: currentColor;
+		background: var(--tone);
 	}
 	.ok {
 		--tone: var(--ok);
-		--tone-weak: var(--ok-weak);
 	}
 	.warn {
 		--tone: var(--warn);
@@ -40,14 +47,12 @@
 	}
 	.info {
 		--tone: var(--info);
-		--tone-weak: var(--info-weak);
 	}
 	.muted {
 		--tone: var(--muted);
-		--tone-weak: var(--muted-weak);
 	}
 	.muted .dot {
 		background: transparent;
-		border: 1.5px solid currentColor;
+		border: 1.5px solid var(--tone);
 	}
 </style>

@@ -110,9 +110,7 @@ test('delete from model says what uses the element before it goes', async ({ pag
 	await page.getByRole('menuitem', { name: /Delete from model/ }).click();
 	const confirm = page.getByRole('alertdialog', { name: 'Delete Motor from the model?' });
 	await expect(confirm).toContainText('it leaves every diagram and table');
-	await expect(confirm.getByRole('status')).toContainText(
-		'3 references to Motor would no longer resolve'
-	);
+	await expect(confirm.getByRole('status')).toContainText('Used by: DroneComponents::Rotor::motor');
 	await expectAccessible(page);
 	await confirm.getByRole('button', { name: 'Cancel' }).click();
 	await expect(confirm).toHaveCount(0);

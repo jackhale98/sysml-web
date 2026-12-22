@@ -321,10 +321,6 @@
 					onclick={() => showLink(pickedShown.row, pickedShown.column)}
 					><FileCode size={13} aria-hidden="true" /> Show in SysML</button
 				>
-			{:else}
-				<span class="hint"
-					>Select a <span class="tick-text">✓</span> to see the link; select a name to open it.</span
-				>
 			{/if}
 		</p>
 	{/if}
@@ -344,11 +340,7 @@
 					run: () => void runGuideAction('import-requirements', { ui, workspace })
 				}
 			]}
-		>
-			Each requirement gets a row here, with a mark for each {matrix.relation === 'verify'
-				? 'test that checks it'
-				: 'part that meets it'}.
-		</EmptyState>
+		></EmptyState>
 	{:else if rows.length === 0}
 		<p class="state">
 			{gapsOnly
@@ -437,8 +429,7 @@
 					onfocusout={cool}
 				>
 					<caption class="visually-hidden">
-						Requirements down the side, the {words.what} that they are {words.by.toLowerCase()}
-						across the top; ✓ marks a link.
+						Requirements and the {words.what} they are {words.by.toLowerCase()}
 					</caption>
 					<thead>
 						<tr>
@@ -673,13 +664,7 @@
 	.picked :global(.tick) {
 		color: var(--ok);
 	}
-	.hint {
-		color: var(--text-3);
-	}
-	.tick-text {
-		color: var(--ok);
-		font-weight: 700;
-	}
+
 	.verb {
 		color: var(--text-2);
 	}

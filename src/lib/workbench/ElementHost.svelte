@@ -90,10 +90,10 @@
 			? `Move ${element?.label ?? ''} to`
 			: `Delete ${element?.label ?? ''} from the model?`}
 	description={kind === 'rename'
-		? 'References to it are renamed too, in every file.'
+		? 'References to it are renamed too.'
 		: kind === 'move'
 			? undefined
-			: `Its text is removed from ${element?.file ?? 'its file'}, so it leaves every diagram and table. You can undo this.`}
+			: 'You can undo this.'}
 	size="sm"
 	closeLabel="Cancel"
 	testid="element-dialog"
@@ -126,9 +126,7 @@
 		{#if failed}<p class="error" role="alert">{failed}</p>{/if}
 	</form>
 	{#snippet footer()}
-		<button type="button" class="button" onclick={() => (open = false)}>
-			{kind === 'delete' ? 'Keep' : 'Cancel'}
-		</button>
+		<button type="button" class="button" onclick={() => (open = false)}>Cancel</button>
 		{#if kind !== 'delete'}
 			<button type="submit" form="{uid}-form" class="primary" disabled={busy}>
 				{kind === 'rename' ? 'Rename' : busy ? 'Moving…' : 'Move'}

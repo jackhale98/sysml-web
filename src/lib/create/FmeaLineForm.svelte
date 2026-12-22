@@ -275,10 +275,10 @@
 			single
 			label={steps[0]!.question}
 			selectable={(e, q) => canAnalyse(kind, e) && inScope(q)}
-			note={(e) => (e.typeRef ? `a ${e.typeRef.split('::').pop()}` : null)}
+			note={(e) => e.typeRef?.split('::').pop() ?? null}
 			empty={kind.id === 'design'
-				? 'The model has no parts here yet. Add them first, in a diagram or the text.'
-				: 'The model has no actions or use cases here yet. Add them first, in a diagram or the text.'}
+				? 'The model has no parts here yet.'
+				: 'The model has no actions or use cases here yet.'}
 		/>
 		{#if scope.length}
 			<label class="check">
@@ -299,12 +299,12 @@
 		</label>
 		<label class="field">
 			<span class="name">Effect</span>
-			<span class="hint">What follows, for the product and the people using it.</span>
+
 			<textarea bind:value={effectText} rows="2" placeholder={kind.examples.effect}></textarea>
 		</label>
 		<label class="field">
 			<span class="name">Cause</span>
-			<span class="hint">Why it would happen.</span>
+
 			<textarea bind:value={cause} rows="2" placeholder={kind.examples.cause}></textarea>
 		</label>
 		<details class="more">
@@ -319,10 +319,7 @@
 			</label>
 		</details>
 	{:else if steps[step]?.id === 'controls'}
-		<p class="hint">
-			Optional. The risk controls are requirements; the worksheet shows whether each is implemented
-			and verified. The controls already in place (above) stay as written.
-		</p>
+		<p class="hint">Optional.</p>
 		{#if controlsOffered.length}
 			<fieldset>
 				<legend>Risk controls</legend>

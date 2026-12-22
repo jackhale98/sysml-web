@@ -98,7 +98,7 @@ test.describe('on a desktop', () => {
 
 		const order = view.getByRole('group', { name: 'Order' });
 		await order.getByRole('button', { name: 'Suggested modules' }).click();
-		await expect(view.getByText('Suggested modules put parts')).toBeVisible();
+		await expect(view.getByText('Outlined groups have more links inside')).toBeVisible();
 		await expect(grid.getByRole('rowheader', { name: 'Suggested module 1' })).toBeVisible();
 		await expect(grid.getByRole('rowheader', { name: 'Suggested module 2' })).toBeVisible();
 		// Power and propulsion first; the airframe, linked to nothing, last.

@@ -47,21 +47,13 @@
 						class="where">{risk.repo}</span
 					>, branch <span class="where">{risk.branch}</span>) yet.
 				</p>
-				<p class="muted">
-					Nothing is lost if you go: {risk.count === 1 ? 'it stays' : 'they stay'} here for when you come
-					back to this project on this device. Save to GitHub to have {risk.count === 1
-						? 'it'
-						: 'them'} everywhere else too.
-				</p>
+				<p class="muted">Nothing is lost if you go.</p>
 			{:else if risk.kind === 'folder'}
 				<p>
 					<strong>{changes(risk.count)}</strong> in {prompt.name}
 					{risk.count === 1 ? 'is' : 'are'} kept on this device, but not saved to the folder yet.
 				</p>
-				<p class="muted">
-					Nothing is lost if you go: {risk.count === 1 ? 'it stays' : 'they stay'} here for when you come
-					back. Save to the folder to have {risk.count === 1 ? 'it' : 'them'} in your files too.
-				</p>
+				<p class="muted">Nothing is lost if you go.</p>
 			{:else}
 				<p>This browser couldn’t save the latest changes to {prompt.name}.</p>
 				<p class="muted">

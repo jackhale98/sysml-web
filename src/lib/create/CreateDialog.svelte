@@ -514,6 +514,7 @@
 		display: grid;
 		grid-template-columns: auto 1fr;
 		align-items: start;
+		align-content: start;
 		gap: 2px var(--space-3);
 		min-height: 2.75rem;
 		padding: var(--space-3);
@@ -547,12 +548,9 @@
 		line-height: 1.4;
 	}
 	.body :global(h4) {
-		margin: var(--space-2) 0 0;
-		color: var(--text-3);
-		font-size: var(--text-xs);
+		margin: var(--space-2) 0 var(--space-1);
+		font-size: var(--text-sm);
 		font-weight: 650;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
 	}
 	.body :global(.plain) {
 		display: grid;

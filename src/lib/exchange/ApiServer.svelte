@@ -493,15 +493,14 @@
 				</section>
 			{/if}
 			<p class="xc-muted">
-				The browser talks to the server directly, so the server must allow requests from this page
-				(CORS).{#if onhelp}
+				The server must allow requests from this page (CORS).{#if onhelp}
 					<button type="button" class="link" onclick={onhelp}>What the server needs</button>{/if}
 			</p>
 		{:else if view === 'pulled' && pulled}
 			<label class="xc-field" for="{uid}-name">
 				Project name
 				<input id="{uid}-name" bind:value={pulled.name} autocomplete="off" />
-				<small>Opens as a new project on this device, linked to {pulled.link.project.name}.</small>
+				<small>Opens as a new project, linked to {pulled.link.project.name}.</small>
 			</label>
 			<ImportSummary result={pulled.result} source="{pulled.link.project.name} ({api.host})" />
 		{:else if view === 'merged' && outcome}
@@ -522,9 +521,7 @@
 			{:else if plan}
 				{@const c = plan.changes}
 				{#if changeCount(c) === 0}
-					<p class="xc-note ok" role="status">
-						The server already has this version: there is nothing to save.
-					</p>
+					<p class="xc-note ok" role="status">The server already has this version.</p>
 				{:else}
 					<ul class="xc-list changes" data-testid="push-plan">
 						<li><strong>{count(c.created.length, 'element')}</strong> new</li>
@@ -543,8 +540,8 @@
 						<p class="xc-note warn">
 							<TriangleAlert size={16} aria-hidden="true" />
 							<span
-								>The server's version becomes this project's: what it has and this project doesn't
-								is removed in the new commit (earlier commits keep it).</span
+								>Elements this project doesn't have are removed from the server. Earlier commits
+								keep them.</span
 							>
 						</p>
 					{/if}

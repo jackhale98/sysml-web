@@ -22,7 +22,7 @@ const ready = (page: Page) =>
 
 /** Make a project from a starting point, from the projects page. */
 async function create(page: Page, name: string, template: RegExp) {
-	await page.goto('/projects');
+	await page.goto('/projects?new');
 	await page.getByLabel('Name').fill(name);
 	await page.getByRole('radio', { name: template }).check();
 	await page.getByRole('button', { name: /Create project/ }).click();
@@ -43,7 +43,7 @@ test('each starting point makes a project with its views, its tour and no proble
 	const picker = page.getByRole('group', { name: 'Start from' });
 	await expect(picker.getByRole('radio')).toHaveCount(3);
 	await expect(picker.getByRole('radio', { name: /Blank/ })).toBeChecked();
-	await expect(picker.getByRole('button', { name: /From GitHub/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Open from GitHub…' })).toBeVisible();
 	await expectAccessible(page);
 
 	const made: [string, RegExp, string[]][] = [

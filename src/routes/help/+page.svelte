@@ -40,9 +40,7 @@
 	</header>
 	<main>
 		<h1>Help</h1>
-		<p class="lede">
-			Tessera is a workbench for SysML v2 models. Here is how it works, in plain words.
-		</p>
+
 		<HelpGuide {topic} onaction={run} canRun={(a) => HERE.includes(a)} />
 	</main>
 </div>
@@ -93,9 +91,5 @@
 	h1 {
 		font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
 		letter-spacing: -0.02em;
-	}
-	.lede {
-		margin: var(--space-2) 0 var(--space-5);
-		color: var(--text-2);
 	}
 </style>

@@ -164,7 +164,7 @@
 
 	async function markReviewed() {
 		await review.markReviewed();
-		toasts.show('Marked as reviewed. Later changes are compared with this version.', {
+		toasts.show('Marked as reviewed.', {
 			tone: 'success'
 		});
 	}
@@ -374,8 +374,8 @@
 			{#if reviewMarks.visible}
 				<p class="legend">
 					<span class="key added">{MARK_WORDS.added.badge}</span> added
-					<span class="key changed">{MARK_WORDS.changed.badge}</span> changed or has changes inside
-					<span class="sep" aria-hidden="true">·</span> removed elements are listed, not drawn
+					<span class="key changed">{MARK_WORDS.changed.badge}</span> changed (removed elements are only
+					listed)
 				</p>
 			{/if}
 		{/if}
@@ -403,10 +403,6 @@
 			<div class="empty">
 				<span class="art" aria-hidden="true"><CircleCheck size={28} /></span>
 				<h3>No changes to the model</h3>
-				<p>
-					The model is the same as {review.against}. Changes to comments or layout alone don't
-					change it.
-				</p>
 			</div>
 		{:else if summary}
 			{#if summary.impact.length}
@@ -451,7 +447,7 @@
 				<button type="button" onclick={markReviewed}>
 					<Stamp size={15} aria-hidden="true" /> Mark as reviewed
 				</button>
-				<span>Later changes will be compared with the version you have now.</span>
+				<span>The next review starts from here.</span>
 			</div>
 		{/if}
 	</div>
@@ -557,21 +553,16 @@
 		gap: var(--space-2);
 	}
 	.count {
-		padding: 1px var(--space-2);
-		border-radius: var(--radius-pill);
 		font-size: var(--text-xs);
 		font-weight: 600;
 	}
 	.count.added {
-		background: var(--ok-weak);
 		color: var(--ok);
 	}
 	.count.removed {
-		background: var(--danger-weak);
 		color: var(--danger);
 	}
 	.count.changed {
-		background: var(--warn-weak);
 		color: var(--warn);
 	}
 	.switch {
@@ -637,9 +628,7 @@
 		border-color: var(--warn);
 		color: var(--warn);
 	}
-	.legend .sep {
-		margin: 0 2px;
-	}
+
 	.body {
 		display: grid;
 		flex: 1;
@@ -693,19 +682,14 @@
 		padding: var(--space-7) var(--space-4);
 		text-align: center;
 	}
-	.empty p {
-		max-width: 40ch;
-		color: var(--text-2);
-	}
 	.art {
 		display: grid;
 		place-items: center;
 		width: 4rem;
 		height: 4rem;
 		border-radius: 1.25rem;
-		background: linear-gradient(145deg, var(--ok-weak), var(--surface));
+		background: var(--ok-weak);
 		color: var(--ok);
-		box-shadow: var(--shadow-md);
 	}
 	.jump {
 		display: flex;
@@ -741,23 +725,14 @@
 		align-items: center;
 		gap: var(--space-2);
 		margin-bottom: var(--space-2);
-		color: var(--text-2);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
+		font-size: var(--text-sm);
+		font-weight: 650;
 	}
 	.n {
-		display: inline-grid;
-		place-items: center;
-		min-width: 1.4rem;
-		height: 1.15rem;
-		padding: 0 5px;
-		border-radius: var(--radius-pill);
-		background: var(--surface-2);
 		color: var(--text-2);
-		font-size: 11px;
-		letter-spacing: 0;
+		font-size: var(--text-xs);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 	.items {
 		display: grid;
@@ -807,28 +782,25 @@
 	}
 	.badge {
 		flex: none;
-		padding: 1px 7px;
-		border-radius: var(--radius-pill);
 		font-size: 11px;
 		font-weight: 700;
 		white-space: nowrap;
 	}
 	.badge.added,
 	.badge.meets {
-		background: var(--ok-weak);
 		color: var(--ok);
 	}
 	.badge.removed,
 	.badge.fails {
+		padding: 0 6px;
+		border-radius: var(--radius-pill);
 		background: var(--danger-weak);
 		color: var(--danger);
 	}
 	.badge.changed {
-		background: var(--warn-weak);
 		color: var(--warn);
 	}
 	.badge.impact {
-		background: var(--accent-weak);
 		color: var(--accent);
 	}
 	.sentence {

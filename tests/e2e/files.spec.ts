@@ -118,10 +118,8 @@ test('make a file in a new folder, use it, rename it, delete it and undo', async
 	await expect(menu.getByRole('menuitem')).toHaveText(['Rename…', 'Move to folder…', 'Delete…']);
 	await expectAccessible(page, 'the file menu');
 	await menu.getByRole('menuitem', { name: 'Rename…' }).click();
-	await expect(dialog(page)).toContainText(
-		'Packages and references stay the same; SysML finds them by name, not by file.'
-	);
 	// The name is selected without its extension, ready to type over.
+	await expect(dialog(page).getByLabel('Name', { exact: true })).toHaveValue('Power.sysml');
 	await page.keyboard.type('PowerSupply');
 	await expect(dialog(page)).toContainText('Renames it to structure/PowerSupply.sysml.');
 	await page.keyboard.press('Enter');
@@ -211,7 +209,7 @@ async function openFolderProject(page: Page, files: Record<string, string>) {
 			await writable.close();
 		}
 	}, files);
-	await page.getByRole('button', { name: 'Choose a folder…' }).click();
+	await page.getByRole('button', { name: 'Open folder…' }).click();
 	await expect(page).toHaveURL(/\/p\//);
 	await ready(page);
 }
@@ -476,7 +474,7 @@ test.describe('on a phone', () => {
 		await expectAccessible(page, 'the file sheet');
 
 		await sheet.getByRole('menuitem', { name: 'Delete…' }).click();
-		await expect(dialog(page)).toContainText('Nothing else in the model uses what it holds.');
+		await expect(dialog(page)).toContainText('Nothing else uses it.');
 		await dialog(page).getByRole('button', { name: 'Delete file' }).click();
 		await expect(files(page).getByRole('button', { name: /^Power\.sysml/ })).toHaveCount(0);
 		await toast(page, /Deleted Power.sysml/)
