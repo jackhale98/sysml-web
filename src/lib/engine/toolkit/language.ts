@@ -21,6 +21,7 @@ import type {
 } from '../types';
 import type { TkLibrary, TkLspServer, Toolkit } from './api';
 import { diffTexts } from './diff';
+import { isFatal } from './fatal';
 import { TextIndex, type Position } from './offsets';
 
 interface LspRange {
@@ -307,6 +308,7 @@ export class LanguageServices {
 				newName
 			});
 		} catch (error) {
+			if (isFatal(error)) throw error;
 			return { error: error instanceof Error ? error.message : String(error) };
 		}
 		if (!result) return { error: 'There is nothing to rename here.' };

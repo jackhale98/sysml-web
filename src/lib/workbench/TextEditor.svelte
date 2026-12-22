@@ -33,6 +33,7 @@
 	import { editorFontSizeHere, settings } from '#lib/settings/settings.svelte.ts';
 	import { byteToUtf16, elementAt, utf16ToByte } from '#lib/project/elements.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
+	import { problemMarks } from './problemMarks.ts';
 	import type { WorkbenchUi } from './ui.svelte.ts';
 
 	let {
@@ -307,20 +308,14 @@
 
 	// Engine diagnostics for this file.
 	$effect(() => {
-		const analysis = workspace.analyses[path];
-		if (!view || !analysis) return;
-		const state = view.state;
-		const text = fileText(state);
-		if (text !== workspace.files[path]) return;
-		const diagnostics: CmDiagnostic[] = workspace.problems
-			.filter((p) => p.file === path)
-			.map((p) => ({
-				from: toDoc(state, p.span.from ?? byteToUtf16(text, p.span.start_byte)),
-				to: toDoc(state, p.span.to ?? byteToUtf16(text, p.span.end_byte)),
-				severity: p.severity === 'note' ? 'info' : p.severity,
-				message: p.suggestion ? `${p.message}. ${p.suggestion}` : p.message,
-				source: p.code
-			}));
+		const state = view?.state;
+		const marks = problemMarks(workspace, path, state && fileText(state));
+		if (!view || !state || !marks) return;
+		const diagnostics: CmDiagnostic[] = marks.map((m) => ({
+			...m,
+			from: toDoc(state, m.from),
+			to: toDoc(state, m.to)
+		}));
 		view.dispatch(setDiagnostics(view.state, diagnostics));
 	});
 

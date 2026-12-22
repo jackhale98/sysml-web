@@ -209,7 +209,7 @@
 				toasts.show(result.error, { tone: 'error' });
 				return;
 			}
-			const edit = workspace.lastEdit;
+			const { edit } = result;
 			toasts.show(`Saved as the view ${result.name}; change its expose to change what it covers.`, {
 				tone: 'success',
 				...(edit !== undefined ? { action: undoAction(workspace, edit) } : {})

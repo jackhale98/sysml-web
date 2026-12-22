@@ -52,7 +52,7 @@ async function setValue(workspace: Workspace, name: string, value: string) {
 	let imported: string[] = [];
 	const error = await workspace.transact(
 		() => withImported(`Set ${name}`, imported),
-		async () => {
+		async (workspace) => {
 			const failed = await workspace.edit(RIG, {
 				op: 'setDeclaration',
 				path: RIG,

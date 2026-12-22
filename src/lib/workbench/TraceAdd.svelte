@@ -7,8 +7,7 @@
 	 * diagram does, as one undoable step.
 	 */
 	import { Plus } from '@lucide/svelte';
-	import type { Engine } from '#lib/engine/client.ts';
-	import { ownersOf } from '#lib/diagram/model.ts';
+	import { modelContext } from '#lib/diagram/modelContext.ts';
 	import {
 		planNewVerification,
 		planRelation,
@@ -27,7 +26,6 @@
 		kind,
 		linked,
 		workspace,
-		engine,
 		open = $bindable(false)
 	}: {
 		requirement: ModelElement;
@@ -35,7 +33,6 @@
 		/** Elements already linked, left out of the list. */
 		linked: (ModelElement | undefined)[];
 		workspace: Workspace;
-		engine: Engine;
 		/** Whether the picker is open (the button shows when not). */
 		open?: boolean;
 	} = $props();
@@ -45,12 +42,7 @@
 	let query = $state('');
 	let busy = $state(false);
 
-	const ctx: ModelContext = $derived({
-		elements: workspace.elements,
-		owners: ownersOf(workspace.tree),
-		textOf: (path: string) => workspace.text(path),
-		analyses: Object.values(workspace.analyses)
-	});
+	const ctx: ModelContext = $derived(modelContext(workspace));
 
 	/** Parts first (what a design is made of), then what it does, then the rest. */
 	const ORDER = ['part', 'action', 'port', 'state', 'use_case', 'item'];
@@ -92,13 +84,13 @@
 			: ''
 	);
 
-	async function write(plan: Plan | string) {
-		if (typeof plan === 'string') {
-			toasts.show(plan, { tone: 'error' });
-			return;
-		}
+	/** Plan on the model as the text has it now, then write. */
+	async function write(planned: (requirement: ModelElement) => Plan | string) {
 		busy = true;
-		const error = await applySteps(workspace, plan.label, plan.steps, checkSyntax);
+		await workspace.whenSettled();
+		const plan = planned(workspace.current(requirement) ?? requirement);
+		const error =
+			typeof plan === 'string' ? plan : await applySteps(workspace, plan.label, plan.steps);
 		busy = false;
 		if (error) toasts.show(error, { tone: 'error' });
 		else {
@@ -108,22 +100,19 @@
 	}
 
 	function pick(element: ModelElement) {
-		const option = relationsFor(element, requirement, ctx).find(
-			(o) => o.kind === kind && o.from.key === element.key
-		);
-		if (option) void write(planRelation(option, {}, ctx));
+		void write((requirement) => {
+			const from = workspace.current(element) ?? element;
+			const option = relationsFor(from, requirement, ctx).find(
+				(o) => o.kind === kind && o.from.key === from.key
+			);
+			return option
+				? planRelation(option, {}, ctx)
+				: `${element.label} can’t be linked to it any more.`;
+		});
 	}
 
-	/** Refuse a change that would add syntax errors. */
-	async function checkSyntax(path: string, before: string, after: string) {
-		const [was, now] = await Promise.all([
-			engine.analyze(path, before),
-			engine.analyze(path, after)
-		]);
-		return now.model.syntax_errors.length > was.model.syntax_errors.length
-			? `That change would make the SysML invalid: ${now.model.syntax_errors[0]?.message ?? 'syntax error'}`
-			: null;
-	}
+	const addTest = (name: string) =>
+		void write((requirement) => planNewVerification(requirement, name, ctx));
 
 	function onkeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
@@ -133,7 +122,7 @@
 		} else if (event.key === 'Enter') {
 			event.preventDefault();
 			if (matches[0]) pick(matches[0]);
-			else if (newName) void write(planNewVerification(requirement, newName, ctx));
+			else if (newName) addTest(newName);
 		}
 	}
 
@@ -176,12 +165,7 @@
 			{/each}
 			{#if newName}
 				<li>
-					<button
-						type="button"
-						class="new"
-						disabled={busy}
-						onclick={() => void write(planNewVerification(requirement, newName, ctx))}
-					>
+					<button type="button" class="new" disabled={busy} onclick={() => addTest(newName)}>
 						<Plus size={14} aria-hidden="true" />
 						<span class="label">New test “{newName}”</span>
 					</button>

@@ -4,6 +4,7 @@
  * whether a name is visible where a statement is written.
  */
 import { byteToUtf16, type ModelElement, type TreeNode } from '#lib/project/elements.ts';
+import { nameSegments, unescapeName } from '#lib/project/names.ts';
 import { headerEnd } from './textpatch.ts';
 
 /** Owner of each element, by key. */
@@ -151,6 +152,53 @@ function inScope(element: ModelElement, scope: string, owners: Owners): boolean 
 		if (o.name === scope) return true;
 	}
 	return false;
+}
+
+/**
+ * The element a reference written in `host` names (`Lib::Motor`, `drone.battery`),
+ * or undefined when it can't be told for sure: its first name is looked up in
+ * `host` and outwards, then among what is imported there, else it is the only
+ * element of that name; each further one is a member of the one before, or of its type.
+ */
+export function resolveWritten(
+	reference: string,
+	host: ModelElement | undefined,
+	elements: ModelElement[],
+	owners: Owners,
+	textOf: (path: string) => string | undefined,
+	depth = 0
+): ModelElement | undefined {
+	const names = nameSegments(reference).map(unescapeName);
+	const [first, ...rest] = names;
+	// Text that names itself (`part a :> a.b;`) leads nowhere.
+	if (!first || depth > 8) return undefined;
+	const named = (name: string, owner: ModelElement | undefined) =>
+		elements.filter((e) => e.label === name && owners.get(e.key)?.key === owner?.key);
+	const only = (list: ModelElement[]) => (list.length === 1 ? list[0] : undefined);
+	const follow = (from: ModelElement | undefined) =>
+		rest.reduce<ModelElement | undefined>((at, name) => at && member(at, name), from);
+	/** A member of `owner`, of its type, or of what that specializes. */
+	const member = (owner: ModelElement, name: string, up = depth): ModelElement | undefined => {
+		const own = named(name, owner);
+		if (own.length || !owner.typeRef || up > 8) return only(own);
+		const scope = owners.get(owner.key);
+		const type = resolveWritten(owner.typeRef, scope, elements, owners, textOf, up + 1);
+		return type && type.key !== owner.key ? member(type, name, up + 1) : undefined;
+	};
+	for (let scope = host; scope; scope = owners.get(scope.key)) {
+		const found = named(first, scope);
+		if (found.length) return follow(only(found));
+	}
+	const top = named(first, undefined);
+	if (top.length) return follow(only(top));
+	// A name an import makes visible, or the only one there is.
+	const alike = elements.filter((e) => e.label === first);
+	const imported = host
+		? alike.filter((e) =>
+				isVisible(qualifiedName(e, owners), qualifiedName(host, owners), textOf(host.file))
+			)
+		: [];
+	return follow(only(imported) ?? only(alike));
 }
 
 /** `drone.'flight controller'.x` → segments, keeping quoted names whole. */

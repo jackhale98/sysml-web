@@ -100,6 +100,8 @@ const ANALYSIS_DELAY_MS = 250;
  */
 const SLOW_ANALYSIS_MS = 2000;
 const SLOW_DELAY_MS = 1000;
+/** How long an edit waits for the model to be read again before it gives up (ms). */
+const SETTLE_PATIENCE_MS = 30_000;
 const UNDO_LIMIT = 50;
 
 /**
@@ -119,7 +121,14 @@ interface UndoEntry {
 	/** Which edit it is, for a toast to undo its own one (`undoEdit`). */
 	id: number;
 	label: string;
+	/** In the order they were made; a file typed in between two of them has one for each. */
 	files: FileEdit[];
+}
+
+/** What a running transaction has written so far, and the engine's warnings about it. */
+interface Writing {
+	files: FileEdit[];
+	warnings: string[];
 }
 
 /** What undoing an edit did: its label, or why it couldn't be undone (nothing changed then). */
@@ -179,10 +188,16 @@ export class Workspace {
 	/** Why the latest analysis failed (the engine stopped, or refused the model). */
 	engineError = $state<string | null>(null);
 
+	/** What of the latest analysis couldn't be worked out, and why: the rest is shown without it. */
+	private failedParts = $state.raw<Partial<Record<Part, string>>>({});
+
 	/** Syntax errors and checks, errors first. */
 	problems: Diagnostic[] = $derived(
 		[
 			...(this.engineError ? [engineProblem(this.engineError)] : []),
+			...Object.entries(this.failedParts).map(([part, why]) =>
+				engineProblem(`${PARTS[part as Part]}: ${why}`)
+			),
 			...Object.values(this.analyses).flatMap((a) => [
 				...a.model.syntax_errors.map((e): Diagnostic => ({
 					file: a.model.file,
@@ -201,7 +216,10 @@ export class Workspace {
 			...subjectFirstProblems(Object.values(this.analyses)),
 			// Requirements derived, through others, from themselves.
 			...derivationCycleProblems(
-				derivationLinks(this.requirements, projectDerivations(this.analysedTexts)),
+				derivationLinks(
+					this.requirements,
+					projectDerivations(Object.values(this.analyses), this.analysedTexts)
+				),
 				(path) => this.analysedTexts[path]
 			),
 			// A requirement the design doesn't meet, or can't be decided for a reason to act on.
@@ -236,6 +254,8 @@ export class Workspace {
 		this.files = Object.fromEntries(source.files.map((f) => [f.path, f.text]));
 		this.analyses = {};
 		this.checks = null;
+		this.conventions = [];
+		this.failedParts = {};
 		this.dirty.clear();
 		this.state = { phase: 'loading', done: 0, total: this.modelPaths.length };
 		const started = performance.now();
@@ -279,6 +299,7 @@ export class Workspace {
 				this.queued = false;
 				void this.analyse();
 			}
+			this.tellWaiting();
 		}
 	}
 
@@ -302,6 +323,7 @@ export class Workspace {
 			if (files.some((f) => this.files[f.path] !== f.text)) return;
 			this.analyses = Object.fromEntries(files.map((f, i) => [f.path, results[i]!]));
 			this.analysedTexts = Object.fromEntries(files.map((f) => [f.path, f.text]));
+			this.tellWaiting();
 			// For measurements (tests/perf): when each analysis reached the page.
 			performance.mark('sysml:analysed');
 			if (this.engineError) {
@@ -310,17 +332,27 @@ export class Workspace {
 			}
 			// Newer text is waiting: its analysis brings views, machines and checks.
 			if (!unchanged()) return;
-			const views = await engine.listViews(files);
-			const machines = await engine.stateMachines(files);
-			const variability = await engine.variability(files);
-			const flows = await engine.actionFlows(files);
-			const systems = await engine.machineSystems(files);
+			// Each on its own: one that can't be read leaves the others, and says so.
+			const failed: Partial<Record<Part, string>> = {};
+			const views = await attempt(failed, 'views', () => engine.listViews(files));
+			const machines = await attempt(failed, 'machines', () => engine.stateMachines(files));
+			const variability = await attempt(failed, 'variability', () => engine.variability(files));
+			const flows = await attempt(failed, 'flows', () => engine.actionFlows(files));
+			const systems = await attempt(failed, 'systems', () => engine.machineSystems(files));
+			// None of them: the engine is gone, not one part.
+			if (Object.keys(failed).length === 5) throw new Error(failed.views);
 			if (files.every((f) => this.files[f.path] === f.text)) {
-				this.views = views;
-				this.machines = machines;
-				this.variability = variability;
-				this.flows = flows;
-				this.systems = systems;
+				if (views) this.views = views;
+				if (machines) this.machines = machines;
+				if (variability) this.variability = variability;
+				if (flows) this.flows = flows;
+				if (systems) this.systems = systems;
+				const { checks, conventions } = this.failedParts;
+				this.failedParts = {
+					...failed,
+					...(checks ? { checks } : {}),
+					...(conventions ? { conventions } : {})
+				};
 			}
 			void this.check(files, performance.now() - started);
 		} catch (error) {
@@ -343,14 +375,19 @@ export class Workspace {
 			await new Promise((resolve) => setTimeout(resolve, SLOW_DELAY_MS));
 			if (!unchanged() || this.inFlight) return;
 		}
-		const checks = await engine.checks(files).catch(() => null);
-		const marked = conventionsOf(Object.values(this.analyses), this.views);
-		const conventions = marked.length
-			? await conventionProblems(engine, files, marked).catch(() => [])
-			: [];
+		const failed: Partial<Record<Part, string>> = {};
+		const checks = await attempt(failed, 'checks', () => engine.checks(files));
+		const conventions = await attempt(failed, 'conventions', async () => {
+			const marked = conventionsOf(Object.values(this.analyses), this.views);
+			return marked.length ? conventionProblems(engine, files, marked) : [];
+		});
 		if (files.every((f) => this.files[f.path] === f.text)) {
-			this.conventions = conventions;
-			this.checks = checks;
+			this.conventions = conventions ?? [];
+			this.checks = checks ?? null;
+			const others = { ...this.failedParts };
+			delete others.checks;
+			delete others.conventions;
+			this.failedParts = { ...others, ...failed };
 			performance.mark('sysml:checked');
 		}
 	}
@@ -371,14 +408,96 @@ export class Workspace {
 		return this.modelPaths.every((p) => this.analysedTexts[p] === this.files[p]);
 	}
 
+	/**
+	 * A file's text as the analysis read it: what the places of its elements
+	 * are in, so what an edit planned from them is made against. Planned on it,
+	 * an edit is refused when the file has changed since (`applySteps`).
+	 */
+	analysedText(path: string): string | undefined {
+		return path in this.files ? (this.analysedTexts[path] ?? this.files[path]) : undefined;
+	}
+
+	/**
+	 * Wait until the analyses are of the files as they are now, before planning
+	 * an edit from the elements and their places. A pending analysis starts at
+	 * once. False when there won't be one soon (it failed, or typing goes on).
+	 */
+	async whenSettled(patience = SETTLE_PATIENCE_MS): Promise<boolean> {
+		const until = performance.now() + patience;
+		while (!this.settled) {
+			if (this.timer !== undefined) this.analyseSoon(0);
+			else if (!this.inFlight && !this.queued) return false;
+			const left = until - performance.now();
+			if (left <= 0) return false;
+			let stop: ReturnType<typeof setTimeout> | undefined;
+			await new Promise<void>((resolve) => {
+				this.waiting.add(resolve);
+				stop = setTimeout(resolve, left);
+			});
+			clearTimeout(stop);
+		}
+		return true;
+	}
+
+	// Bookkeeping, deliberately not reactive.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	private waiting = new Set<() => void>();
+
+	/** An analysis came in, or ended without one: those waiting (`whenSettled`) look again. */
+	private tellWaiting() {
+		const waiting = [...this.waiting];
+		this.waiting.clear();
+		for (const resolve of waiting) resolve();
+	}
+
+	/** An element as the model has it now (its id survives edits that move it in the text). */
+	current(element: ModelElement): ModelElement | undefined {
+		return element.id
+			? this.elements.find((e) => e.id === element.id)
+			: this.elements.find((e) => e.key === element.key);
+	}
+
+	/** Why a changed text can't be written: it has more syntax errors than before. Null when it hasn't. */
+	async syntaxRefusal(path: string, before: string, after: string): Promise<string | null> {
+		const engine = this.engine;
+		if (!engine || !isModelFile(path)) return null;
+		try {
+			const [was, now] = await Promise.all([
+				engine.analyze(path, before),
+				engine.analyze(path, after)
+			]);
+			return now.model.syntax_errors.length > was.model.syntax_errors.length
+				? `That change would make the SysML invalid: ${now.model.syntax_errors[0]?.message ?? 'syntax error'}`
+				: null;
+		} catch (error) {
+			return error instanceof Error ? error.message : String(error);
+		}
+	}
+
 	/** Record new text for a file (typed or applied) and re-analyse shortly. */
 	setText(path: string, text: string) {
-		if (this.files[path] === text) return;
+		const before = this.files[path];
+		if (before === text) return;
 		this.files = { ...this.files, [path]: text };
+		this.wrote({
+			from: before === undefined ? null : path,
+			to: path,
+			before: before ?? '',
+			after: text
+		});
 		this.dirty.add(path);
-		if (!isModelFile(path)) return;
+		if (isModelFile(path)) this.analyseSoon();
+	}
+
+	/** Analyse the project after a pause in typing (or `delay`). */
+	private analyseSoon(delay = this.analysisDelay()) {
 		clearTimeout(this.timer);
-		this.timer = setTimeout(() => void this.analyse(), this.analysisDelay());
+		const run = () => {
+			this.timer = undefined;
+			void this.analyse();
+		};
+		if (delay) this.timer = setTimeout(run, delay);
+		else run();
 	}
 
 	/** Editors register while open so engine edits go through their history. */
@@ -421,8 +540,13 @@ export class Workspace {
 		this.applyTo(path, request.source, result.changes);
 		for (const [other, changes] of Object.entries(others))
 			this.applyTo(other, this.files[other]!, changes);
-		if (result.warning) this.warnings.push(result.warning);
+		if (result.warning) (this.writing ?? this).warnings.push(result.warning);
 		return null;
+	}
+
+	/** Add to what the current edit's toast warns about. */
+	warn(warnings: string[]) {
+		(this.writing ?? this).warnings.push(...warnings);
 	}
 
 	/** Warnings of the edits in the latest transaction (`transact`). */
@@ -432,71 +556,82 @@ export class Workspace {
 		if (!changes.length) return;
 		changes = inLineBreaksOf(source, changes);
 		const editor = this.editors.get(path);
-		if (editor) editor.apply(changes);
-		else this.setText(path, applyChanges(source, changes));
+		if (!editor) return this.setText(path, applyChanges(source, changes));
+		const before = this.files[path]!;
+		editor.apply(changes);
+		this.wrote({ from: path, to: path, before, after: this.files[path]! });
 	}
 
 	/**
 	 * Run a model edit (one or several engine edits, or file changes) as one
-	 * undoable step. Files it changed, created, removed or renamed are
-	 * remembered (their texts before and after) so `undo` can take it back;
-	 * the engine's warnings about it are in `warnings` afterwards. A
-	 * transaction inside another is part of it.
+	 * undoable step; gives its error message, or null.
+	 *
+	 * `run` gets the workspace to make the edit with: what is written through
+	 * it is the edit's, so `undo` takes back that and nothing else. What is
+	 * typed meanwhile, or written by another edit running at the same time, goes
+	 * through the workspace itself and stays its own. A transaction started
+	 * on the workspace `run` was given is part of the edit. When the edit fails
+	 * half way, what it wrote is taken back.
 	 */
 	async transact(
 		label: string | (() => string),
-		run: () => Promise<string | null>
+		run: (workspace: Workspace) => Promise<string | null>
 	): Promise<string | null> {
-		if (this.depth > 0) return run();
-		const before = { ...this.files };
-		this.warnings = [];
-		this.moves = [];
-		this.depth++;
-		let error: string | null;
-		try {
-			error = await run();
-		} finally {
-			this.depth--;
-		}
-		const changed = Object.keys(this.files).filter((p) => this.files[p] !== before[p]);
-		const removed = Object.keys(before).filter((p) => !(p in this.files));
-		if (changed.length || removed.length) {
-			const files: FileEdit[] = [];
-			// A file renamed (and maybe changed too) is one file that moved, not one removed and one created.
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, not state
-			const moved = new Set<string>();
-			for (const [from, to] of this.moves) {
-				if (!(from in before) || from in this.files || !(to in this.files) || to in before)
-					continue;
-				if (moved.has(from) || moved.has(to)) continue;
-				moved.add(from).add(to);
-				files.push({ from, to, before: before[from]!, after: this.files[to]! });
-			}
-			for (const p of changed)
-				if (!moved.has(p))
-					files.push({
-						from: p in before ? p : null,
-						to: p,
-						before: before[p] ?? '',
-						after: this.files[p]!
-					});
-			for (const p of removed)
-				if (!moved.has(p)) files.push({ from: p, to: null, before: before[p]!, after: '' });
-			this.undoStack = [
-				...this.undoStack.slice(-(UNDO_LIMIT - 1)),
-				{ id: this.nextEdit++, label: typeof label === 'function' ? label() : label, files }
-			];
-		}
-		this.moves = [];
-		return error;
+		return (await this.transaction(label, run)).error;
 	}
 
-	/** How deep in `transact` calls the current change is. */
-	private depth = 0;
+	/** `transact`, with what its toast needs: the edit's id (when it changed anything) and its warnings. */
+	async transaction(
+		label: string | (() => string),
+		run: (workspace: Workspace) => Promise<string | null>
+	): Promise<{ error: string | null; edit?: number; warnings: string[] }> {
+		if (this.writing) return { error: await run(this), warnings: this.writing.warnings };
+		const writing: Writing = { files: [], warnings: [] };
+		const mine = new Proxy<Workspace>(this, {
+			get: (target, key) => (key === 'writing' ? writing : Reflect.get(target, key, target)),
+			set: (target, key, value) => Reflect.set(target, key, value, target)
+		});
+		const named = () => (typeof label === 'function' ? label() : label);
+		let error: string | null;
+		try {
+			error = await run(mine);
+		} catch (thrown) {
+			this.finish(writing, named(), true);
+			throw thrown;
+		}
+		return { error, ...this.finish(writing, named(), error !== null), warnings: writing.warnings };
+	}
+
+	/** The edit is over: keep it for `undo`, or take back what a failed one wrote. */
+	private finish(writing: Writing, label: string, failed: boolean): { edit?: number } {
+		this.warnings = writing.warnings;
+		const files = writing.files.filter((f) => f.from !== f.to || f.before !== f.after);
+		// Left as an undoable step when it can't be taken back (typed in meanwhile).
+		if (!files.length || (failed && this.takeBack(files) === null)) return {};
+		const id = this.nextEdit++;
+		this.undoStack = [...this.undoStack.slice(-(UNDO_LIMIT - 1)), { id, label, files }];
+		return { edit: id };
+	}
+
+	/** In the workspace a transaction writes with: what it has written. Null in the workspace itself. */
+	private readonly writing: Writing | null = null;
+
+	/** Remember a change of the current transaction; one that follows on from its last to the file joins it. */
+	private wrote(change: FileEdit) {
+		const files = this.writing?.files;
+		if (!files) return;
+		const at = files.findLastIndex((f) => f.to !== null && f.to === change.from);
+		const last = files[at];
+		if (!last || last.after !== change.before) files.push(change);
+		else if (change.to === change.from) files[at] = { ...last, after: change.after };
+		else if (change.to === null && last.from === null) files.splice(at, 1);
+		else if (change.to === null && last.from === last.to)
+			files[at] = { ...change, before: last.before };
+		else files.push(change);
+	}
+
 	/** The id of the next model edit (`UndoEntry.id`). */
 	private nextEdit = 1;
-	/** Renames made in the current transaction, [from, to]. */
-	private moves: [string, string][] = [];
 	// Bookkeeping, deliberately not reactive.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private moveListeners = new Set<FileMoveListener>();
@@ -516,9 +651,9 @@ export class Workspace {
 
 	/** Add a file to the project, as one undoable step. */
 	createFile(path: string, text: string, label = `Created ${path}`): Promise<string | null> {
-		return this.transact(label, async () => {
-			if (path in this.files) return `${path} exists already.`;
-			this.setText(path, text);
+		return this.transact(label, async (workspace) => {
+			if (path in workspace.files) return `${path} exists already.`;
+			workspace.setText(path, text);
 			return null;
 		});
 	}
@@ -529,7 +664,7 @@ export class Workspace {
 	 * so references to what the file holds stay as they are.
 	 */
 	renameFile(from: string, to: string, label = `Renamed ${from} to ${to}`): Promise<string | null> {
-		return this.transact(label, async () => {
+		return this.transact(label, async (workspace) => {
 			const text = this.files[from];
 			if (text === undefined) return `${from} is not in the project.`;
 			if (from === to) return null;
@@ -540,7 +675,7 @@ export class Workspace {
 			this.files = files;
 			this.dirty.delete(from);
 			this.dirty.add(to);
-			this.moves.push([from, to]);
+			workspace.wrote({ from, to, before: text, after: text });
 			this.moved(from, to);
 			this.reanalyse(from, to);
 			return null;
@@ -549,9 +684,9 @@ export class Workspace {
 
 	/** Take a file out of the project, as one undoable step. */
 	deleteFile(path: string, label = `Deleted ${path}`): Promise<string | null> {
-		return this.transact(label, async () => {
-			if (!(path in this.files)) return `${path} is not in the project.`;
-			this.removeFile(path);
+		return this.transact(label, async (workspace) => {
+			if (!(path in workspace.files)) return `${path} is not in the project.`;
+			workspace.removeFile(path);
 			return null;
 		});
 	}
@@ -615,13 +750,11 @@ export class Workspace {
 			});
 		}
 		if (!changes.length) return [];
-		const plain = inLineBreaksOf(
+		this.applyTo(
+			path,
 			after,
 			changes.map((c) => ({ from: c.from, to: c.to, insert: c.insert }))
 		);
-		const editor = this.editors.get(path);
-		if (editor) editor.apply(plain);
-		else this.setText(path, applyChanges(after, plain));
 		return libraries;
 	}
 
@@ -696,9 +829,7 @@ export class Workspace {
 
 	/** Analyse again soon, after files came or went. */
 	private reanalyse(...paths: string[]) {
-		if (!paths.some(isModelFile)) return;
-		clearTimeout(this.timer);
-		this.timer = setTimeout(() => void this.analyse(), this.analysisDelay());
+		if (paths.some(isModelFile)) this.analyseSoon();
 	}
 
 	/**
@@ -709,16 +840,12 @@ export class Workspace {
 		label: string,
 		changes: { path: string; from: number; to: number; insert: string }[]
 	): Promise<void> {
-		await this.transact(label, async () => {
+		await this.transact(label, async (workspace) => {
 			const byFile: Record<string, Change[]> = {};
 			for (const { path, ...change } of changes) (byFile[path] ??= []).push(change);
 			for (const [path, changed] of Object.entries(byFile)) {
-				const before = this.files[path];
-				if (before === undefined) continue;
-				const fileChanges = inLineBreaksOf(before, changed);
-				const editor = this.editors.get(path);
-				if (editor) editor.apply(fileChanges);
-				else this.setText(path, applyChanges(before, fileChanges));
+				const before = workspace.files[path];
+				if (before !== undefined) workspace.applyTo(path, before, changed);
 			}
 			return null;
 		});
@@ -750,29 +877,38 @@ export class Workspace {
 		const entry =
 			id === undefined ? this.undoStack.at(-1) : this.undoStack.find((e) => e.id === id);
 		if (!entry) return null;
-		const refused = (why: string): UndoOutcome => ({
-			refused: `Can’t undo “${entry.label}”: ${why}`
-		});
-		// Work out every file first, so an undo that can't be made changes nothing.
+		const refused = this.takeBack(entry.files);
+		if (refused) return { refused: `Can’t undo “${entry.label}”: ${refused}` };
+		this.undoStack = this.undoStack.filter((e) => e !== entry);
+		return { undone: entry.label };
+	}
+
+	/** Take an edit's changes back out of the files as they are now, or say why not (nothing changed then). */
+	private takeBack(edit: FileEdit[]): string | null {
+		// Work out every file first, so an undo that can't be made changes nothing. The last
+		// change goes first: the ones before it are found in the text without it.
+		const files = { ...this.files };
 		const plan: { file: FileEdit; changes: Change[] }[] = [];
-		for (const file of entry.files) {
-			const now = file.to === null ? undefined : this.files[file.to];
+		for (const file of [...edit].reverse()) {
+			const now = file.to === null ? undefined : files[file.to];
 			if (file.from === null) {
 				// A file it created: gone already, or as the edit left it.
 				if (now !== undefined && now !== file.after)
-					return refused(`${file.to} has been changed since, and undoing would remove it.`);
+					return `${file.to} has been changed since, and undoing would remove it.`;
 				plan.push({ file, changes: [] });
+				delete files[file.to!];
 				continue;
 			}
 			if (file.to !== null && now === undefined)
-				return refused(`${file.to} has been renamed or removed since.`);
-			if (file.from !== file.to && file.from in this.files)
-				return refused(`there is another file at ${file.from} now.`);
+				return `${file.to} has been renamed or removed since.`;
+			if (file.from !== file.to && file.from in files)
+				return `there is another file at ${file.from} now.`;
 			const changes = now === undefined ? [] : revertChanges(file.before, file.after, now);
-			if (!changes) return refused(`what it changed in ${file.to} has been changed again since.`);
+			if (!changes) return `what it changed in ${file.to} has been changed again since.`;
 			plan.push({ file, changes });
+			if (file.to !== null && file.to !== file.from) delete files[file.to];
+			files[file.from] = now === undefined ? file.before : applyChanges(now, changes);
 		}
-		this.undoStack = this.undoStack.filter((e) => e !== entry);
 		for (const { file, changes } of plan) {
 			if (file.from === null) this.removeFile(file.to!, false);
 			else if (file.to === null) this.setText(file.from, file.before);
@@ -784,7 +920,7 @@ export class Workspace {
 			if (file.from === null) this.moved(file.to!, null);
 			else if (file.to !== null && file.from !== file.to) this.moved(file.to, file.from);
 		}
-		return { undone: entry.label };
+		return null;
 	}
 
 	/** Put a renamed file back at its old path, in its place, with this text (undoing the rename). */
@@ -804,8 +940,10 @@ export class Workspace {
 	private removeFile(path: string, tell = true) {
 		if (!(path in this.files)) return;
 		const rest = { ...this.files };
+		const before = rest[path]!;
 		delete rest[path];
 		this.files = rest;
+		this.wrote({ from: path, to: null, before, after: '' });
 		this.dirty.delete(path);
 		if (tell) this.moved(path, null);
 		this.reanalyse(path);
@@ -835,6 +973,32 @@ export function applyChanges(text: string, changes: Change[]): string {
 		result = result.slice(0, change.from) + change.insert + result.slice(change.to);
 	}
 	return result;
+}
+
+/** What is worked out after the analysis, and what is said when it couldn't be. */
+const PARTS = {
+	views: 'The views could not be read',
+	machines: 'The state machines could not be read',
+	variability: 'The variants could not be read',
+	flows: 'The action flows could not be read',
+	systems: 'The state machines that run together could not be read',
+	checks: 'The checks could not run, so what they would find is not listed',
+	conventions: 'The conventions could not be checked'
+};
+type Part = keyof typeof PARTS;
+
+/** What `run` gives; when it fails, undefined, with why in `failed`. */
+async function attempt<T>(
+	failed: Partial<Record<Part, string>>,
+	part: Part,
+	run: () => Promise<T>
+): Promise<T | undefined> {
+	try {
+		return await run();
+	} catch (error) {
+		failed[part] = error instanceof Error ? error.message : String(error);
+		return undefined;
+	}
 }
 
 /** The engine's failure as a problem, so it shows where problems are listed. */

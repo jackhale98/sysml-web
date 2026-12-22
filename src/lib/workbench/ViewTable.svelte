@@ -35,7 +35,12 @@
 	import { tradeExport } from '#lib/engine/tradeExport.ts';
 	import type { Engine } from '#lib/engine/client.ts';
 	import type { CheckStatus, RenderedTable, RowInfo, ViewInfo } from '#lib/engine/types.ts';
-	import { byteToUtf16, elementAt, type ModelElement } from '#lib/project/elements.ts';
+	import {
+		byteToUtf16,
+		elementAt,
+		elementOfRow,
+		type ModelElement
+	} from '#lib/project/elements.ts';
 	import { OUTCOME_LABEL, outcomeOf } from '#lib/project/verification.ts';
 	import CheckChip from '#lib/ui/CheckChip.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -420,13 +425,8 @@
 	function elementFor(index: number): ModelElement | undefined {
 		const source = table?.sources[index];
 		if (!source) return undefined;
-		const simple = source.element.split('::').pop()?.replace(/^'|'$/g, '') ?? '';
-		const inFile = elementsByFile.get(source.file) ?? [];
 		if (source.annotation) return elementsByName.get(source.element);
-		return (
-			inFile.find((e) => e.label === simple) ??
-			inFile.find((e) => e.span.start_row === source.line || e.span.start_row + 1 === source.line)
-		);
+		return elementOfRow(source, elementsByFile.get(source.file) ?? []);
 	}
 
 	/** In review mode: whether the row's element is new or changed. */

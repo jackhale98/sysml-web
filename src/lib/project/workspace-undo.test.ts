@@ -21,7 +21,7 @@ function moves(workspace: Workspace): [string, string | null][] {
 describe('Workspace undo', () => {
 	it('puts changed files back and removes files the edit created', async () => {
 		const workspace = project({ 'a.sysml': 'package A {\n}\n' });
-		await workspace.transact('Imported 2 requirements', async () => {
+		await workspace.transact('Imported 2 requirements', async (workspace) => {
 			workspace.setText('a.sysml', 'package A {\n    part x;\n}\n');
 			workspace.setText('requirements/Imported.sysml', 'package Imported {\n}\n');
 			return null;
@@ -92,7 +92,7 @@ describe('Workspace undo', () => {
 
 	it('makes a transaction inside another part of it: one undo step for both', async () => {
 		const workspace = project({ 'a.sysml': 'package A {\n}\n', 'b.sysml': 'package B {\n}\n' });
-		await workspace.transact('Tidied up', async () => {
+		await workspace.transact('Tidied up', async (workspace) => {
 			await workspace.deleteFile('b.sysml');
 			await workspace.renameFile('a.sysml', 'model/A.sysml');
 			workspace.setText('model/A.sysml', 'package A {\n    part x;\n}\n');
@@ -109,7 +109,7 @@ describe('Workspace undo', () => {
 
 	it('keeps what was typed in the file after the edit, also right next to it', async () => {
 		const workspace = project({ 'a.sysml': 'package A {\n    part def B;\n}\n' });
-		await workspace.transact('Added part x to A', async () => {
+		await workspace.transact('Added part x to A', async (workspace) => {
 			workspace.setText('a.sysml', 'package A {\n    part def B;\n    part x;\n}\n');
 			return null;
 		});
@@ -127,7 +127,7 @@ describe('Workspace undo', () => {
 
 	it('refuses to undo an edit whose text was changed since, and changes nothing', async () => {
 		const workspace = project({ 'a.sysml': 'package A {\n}\n', 'b.sysml': 'package B {\n}\n' });
-		await workspace.transact('Added part x to A', async () => {
+		await workspace.transact('Added part x to A', async (workspace) => {
 			workspace.setText('a.sysml', 'package A {\n    part x;\n}\n');
 			workspace.setText('b.sysml', 'package B {\n    part y;\n}\n');
 			return null;
@@ -149,7 +149,7 @@ describe('Workspace undo', () => {
 
 	it('undoes the edit it is asked to, keeping the later ones', async () => {
 		const workspace = project({ 'a.sysml': 'package A {\n    part def B;\n    part def C;\n}\n' });
-		await workspace.transact('Added part x to A', async () => {
+		await workspace.transact('Added part x to A', async (workspace) => {
 			workspace.setText(
 				'a.sysml',
 				'package A {\n    part x;\n    part def B;\n    part def C;\n}\n'
@@ -157,7 +157,7 @@ describe('Workspace undo', () => {
 			return null;
 		});
 		const first = workspace.lastEdit!;
-		await workspace.transact('Renamed C to D', async () => {
+		await workspace.transact('Renamed C to D', async (workspace) => {
 			workspace.setText(
 				'a.sysml',
 				'package A {\n    part x;\n    part def B;\n    part def D;\n}\n'
@@ -204,7 +204,7 @@ describe('Workspace undo', () => {
 				workspace.setText('a.sysml', applyChanges(workspace.text('a.sysml')!, changes));
 			}
 		});
-		await workspace.transact('Added part x to A', async () => {
+		await workspace.transact('Added part x to A', async (workspace) => {
 			workspace.setText('a.sysml', 'package A {\n    part x;\n}\n');
 			return null;
 		});
@@ -216,7 +216,7 @@ describe('Workspace undo', () => {
 
 	it('takes an edit the text editor has undone already as undone', async () => {
 		const workspace = project({ 'a.sysml': 'package A {\n}\n' });
-		await workspace.transact('Added part x to A', async () => {
+		await workspace.transact('Added part x to A', async (workspace) => {
 			workspace.setText('a.sysml', 'package A {\n    part x;\n}\n');
 			return null;
 		});
@@ -229,7 +229,7 @@ describe('Workspace undo', () => {
 		const workspace = project({ 'a.sysml': '' });
 		const ids = new Set<number | undefined>();
 		for (let i = 0; i < 60; i++) {
-			await workspace.transact(`Edit ${i}`, async () => {
+			await workspace.transact(`Edit ${i}`, async (workspace) => {
 				workspace.setText('a.sysml', `${i}\n`);
 				return null;
 			});
@@ -237,5 +237,95 @@ describe('Workspace undo', () => {
 		}
 		expect(ids.size).toBe(60);
 		expect(workspace.undoStack).toHaveLength(50);
+	});
+});
+
+describe('Workspace transactions', () => {
+	const A = 'package A {\n    part x;\n}\n';
+	const B = 'package B {\n    part y;\n}\n';
+	const open = () => project({ 'a.sysml': A, 'b.sysml': B });
+	/** Lets everything else that is ready run. */
+	const pause = () => new Promise((resolve) => setTimeout(resolve));
+
+	it('leave what is typed meanwhile alone, in the same file and in others', async () => {
+		const workspace = open();
+		const edit = workspace.transact('Typed x and named y', async (workspace) => {
+			await pause();
+			workspace.setText('a.sysml', workspace.text('a.sysml')!.replace('part x;', 'part x : X;'));
+			await pause();
+			workspace.setText('a.sysml', `${workspace.text('a.sysml')}// added\n`);
+			return null;
+		});
+		workspace.setText('b.sysml', B.replace('part y;', 'part y;\n    part typed;'));
+		await pause();
+		workspace.setText('a.sysml', `// typed\n${workspace.text('a.sysml')}`);
+		expect(await edit).toBeNull();
+		expect(workspace.text('a.sysml')).toBe('// typed\npackage A {\n    part x : X;\n}\n// added\n');
+		expect(workspace.undo()).toBe('Typed x and named y');
+		expect(workspace.files).toEqual({
+			'a.sysml': `// typed\n${A}`,
+			'b.sysml': B.replace('part y;', 'part y;\n    part typed;')
+		});
+	});
+
+	it('running at the same time are each their own undoable step', async () => {
+		const workspace = open();
+		const first = workspace.transaction('First', async (workspace) => {
+			await pause();
+			workspace.setText('a.sysml', `${workspace.text('a.sysml')}// 1\n`);
+			return null;
+		});
+		const second = workspace.transaction('Second', async (workspace) => {
+			workspace.setText('b.sysml', `${workspace.text('b.sysml')}// 2\n`);
+			await pause();
+			await pause();
+			await workspace.renameFile('b.sysml', 'c.sysml');
+			return null;
+		});
+		const [{ edit: one }, { edit: two }] = await Promise.all([first, second]);
+		expect(workspace.undoStack.map((e) => e.label)).toEqual(['First', 'Second']);
+		expect(workspace.undoEdit(one)).toEqual({ undone: 'First' });
+		expect(workspace.files).toEqual({ 'a.sysml': A, 'c.sysml': `${B}// 2\n` });
+		expect(workspace.undoEdit(two)).toEqual({ undone: 'Second' });
+		expect(workspace.files).toEqual({ 'a.sysml': A, 'b.sysml': B });
+	});
+
+	it('that fail half way leave nothing behind, and keep what was typed meanwhile', async () => {
+		const workspace = open();
+		const twoSteps = async (workspace: Workspace) => {
+			workspace.setText('a.sysml', `${workspace.text('a.sysml')}// half\n`);
+			await workspace.createFile('new.sysml', 'package New;\n');
+			await workspace.deleteFile('b.sysml');
+			await pause();
+		};
+		const refused = workspace.transaction('Two steps', async (workspace) => {
+			await twoSteps(workspace);
+			return 'The second step was refused.';
+		});
+		workspace.setText('a.sysml', `// typed\n${workspace.text('a.sysml')}`);
+		expect(await refused).toEqual({ error: 'The second step was refused.', warnings: [] });
+		expect(workspace.files).toEqual({ 'a.sysml': `// typed\n${A}`, 'b.sysml': B });
+		await expect(
+			workspace.transact('Two steps', async (workspace) => {
+				await twoSteps(workspace);
+				throw new Error('boom');
+			})
+		).rejects.toThrow('boom');
+		expect(workspace.files).toEqual({ 'a.sysml': `// typed\n${A}`, 'b.sysml': B });
+		expect(workspace.undoStack).toEqual([]);
+	});
+
+	it('take back their own part of an open editor’s text', async () => {
+		const workspace = open();
+		workspace.attachEditor('a.sysml', {
+			apply: (changes) =>
+				workspace.setText('a.sysml', applyChanges(workspace.text('a.sysml')!, changes))
+		});
+		await workspace.applyFileChanges('Named z', [
+			{ path: 'a.sysml', from: 21, to: 22, insert: 'z' }
+		]);
+		expect(workspace.text('a.sysml')).toBe(A.replace('part x', 'part z'));
+		expect(workspace.undo()).toBe('Named z');
+		expect(workspace.text('a.sysml')).toBe(A);
 	});
 });

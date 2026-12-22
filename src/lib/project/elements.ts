@@ -4,7 +4,7 @@
  * engine (Phase 1) will supply ids and resolved relationships instead.
  */
 import type { Analysis, Span } from '#lib/engine/types.ts';
-import { unescapeName } from './names';
+import { nameSegments, unescapeName } from './names';
 
 export interface ModelElement {
 	/** Unique within the project: `file@startByte`. */
@@ -163,6 +163,24 @@ export function elementAt(
 		}
 	}
 	return best;
+}
+
+/**
+ * The element a table row is about, among its file's (`inFile`): by its
+ * name, the one at the row's line when several have it, else by the line.
+ */
+export function elementOfRow(
+	source: { element: string; line: number },
+	inFile: readonly ModelElement[]
+): ModelElement | undefined {
+	const simple = unescapeName(nameSegments(source.element).at(-1) ?? '');
+	const named = inFile.filter((e) => e.label === simple);
+	return (
+		(named.length > 1 ? named.find((e) => e.span.start_row === source.line) : undefined) ??
+		named[0] ??
+		inFile.find((e) => e.span.start_row === source.line) ??
+		inFile.find((e) => e.span.start_row + 1 === source.line)
+	);
 }
 
 /** UTF-16 string offset → UTF-8 byte offset. */

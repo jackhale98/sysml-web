@@ -268,7 +268,7 @@ class General {
 				if (r.kind === 'package') continue;
 				for (const f of ctx.features(r)) {
 					const type = isPart(f) && !g.drawn.has(f.id) ? g.drawn.get(f.typeIds[0] ?? '') : null;
-					if (type) g.edge(id, type, 'composition', f.written ?? f.name);
+					if (type) g.edge(id, type, 'composition', f.written ?? f.name, f);
 				}
 			} else {
 				for (const type of r.typeIds) {

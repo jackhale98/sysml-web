@@ -138,12 +138,15 @@ export class GitConnection {
 				head.commit === git.base
 					? 0
 					: Math.max(1, (await provider.compare(ref, git.base, head.commit)).ahead);
-			this.remote = { head: head.commit, behind, checkedAt: Date.now() };
+			// A save or pull made meanwhile knows better: this compared with the base before it.
+			if (this.record?.base === git.base)
+				this.remote = { head: head.commit, behind, checkedAt: Date.now() };
 			return this.remote;
 		} catch {
 			return null;
 		} finally {
-			this.busy = null;
+			// Not the state of a save or pull that started meanwhile.
+			if (this.busy === 'checking') this.busy = null;
 		}
 	}
 

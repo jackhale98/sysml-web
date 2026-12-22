@@ -1,16 +1,16 @@
 /**
  * Requirement derivations (`#derivation connection { end #original ::> A;
- * end #derive ::> B; }`, SysML's RequirementDerivation), read from the text
- * with where each is written, and resolved to the project's requirements by
- * name as the requirements table names them. Comments are removed first, so
- * text inside them is never read as model.
+ * end #derive ::> B; }`, SysML's RequirementDerivation), as the engine
+ * resolved them, with where each is written. Only while it can't read the
+ * model are they read from the text and resolved by name (comments are
+ * removed first, so text inside them is never read as model).
  *
  * The coverage rule (`coverage.ts`) follows them, the specification report
  * draws its derivation tree from them, and a circle of them (A derived from
  * B derived from A) is a problem: it makes neither requirement come from a
  * need.
  */
-import type { Diagnostic, Span } from '#lib/engine/types.ts';
+import type { Analysis, Diagnostic, Span } from '#lib/engine/types.ts';
 import { utf16ToByte } from './elements';
 import { unescapeName } from './names';
 import type { RequirementRow } from './requirements';
@@ -33,6 +33,8 @@ export interface Derivation {
 	original: string;
 	/** The requirements derived from it, as written. */
 	derived: string[];
+	/** The elements they name, when the engine resolved them (null: that end doesn't resolve). */
+	ids?: { original: string; derived: (string | null)[] };
 	file: string;
 	/** Where the connection is written (UTF-16 offsets). */
 	from?: number;
@@ -70,14 +72,24 @@ export function readDerivations(file: string, source: string): Derivation[] {
 	return out;
 }
 
-/** Every model file's derivations. */
+/** Every model file's derivations; from its text (`texts`) where the engine couldn't read them. */
 export function projectDerivations(
+	analyses: Iterable<Analysis>,
 	texts: Record<string, string>,
 	include: (path: string) => boolean = () => true
 ): Derivation[] {
-	return Object.entries(texts)
-		.filter(([path]) => /\.(sysml|kerml)$/.test(path) && include(path))
-		.flatMap(([path, text]) => readDerivations(path, text));
+	return [...analyses].flatMap(({ model }) => {
+		if (!include(model.file)) return [];
+		if (!model.derivations) return readDerivations(model.file, texts[model.file] ?? '');
+		return model.derivations.map((d) => ({
+			original: d.original,
+			derived: d.derived,
+			ids: { original: d.original_id, derived: d.derived_ids },
+			file: model.file,
+			...(d.span.from !== undefined ? { from: d.span.from } : {}),
+			...(d.span.to !== undefined ? { to: d.span.to } : {})
+		}));
+	});
 }
 
 export interface DerivationLink {
@@ -87,7 +99,7 @@ export interface DerivationLink {
 	at: Derivation;
 }
 
-/** Derivations between requirement rows: each name found by title or ID, in its own file first. */
+/** Derivations between requirement rows: by the ids resolved, else each name by title or ID, in its own file first. */
 export function derivationLinks(
 	requirements: readonly RequirementRow[],
 	derivations: readonly Derivation[]
@@ -110,16 +122,17 @@ export function derivationEnds(
 	for (const r of requirements)
 		for (const name of new Set([r.title, r.id ?? '']))
 			if (name) byName.set(name, [...(byName.get(name) ?? []), r]);
+	const byElement = new Map(requirements.flatMap((r) => (r.elementId ? [[r.elementId, r]] : [])));
 	const find = (reference: string, file: string) => {
 		const name = unescapeName(lastSegment(reference));
 		const matches = byName.get(name) ?? [];
 		return matches.find((r) => r.file === file) ?? matches[0];
 	};
 	return derivations.flatMap((d) => {
-		const original = find(d.original, d.file);
+		const original = d.ids ? byElement.get(d.ids.original) : find(d.original, d.file);
 		if (!original) return [];
-		return d.derived.flatMap((name) => {
-			const derived = find(name, d.file) ?? null;
+		return d.derived.flatMap((name, i) => {
+			const derived = (d.ids ? byElement.get(d.ids.derived[i] ?? '') : find(name, d.file)) ?? null;
 			return derived !== original ? [{ original, derived, at: d }] : [];
 		});
 	});

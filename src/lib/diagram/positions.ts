@@ -11,8 +11,10 @@
  *
  * The file says which version of this format it is in (`"#format": 1`);
  * files written before it did are version 1. Readers ignore keys they
- * don't know, so an addition keeps the number; a change older readers
- * would misread raises it.
+ * don't know and writers keep them, so an addition keeps the number; a
+ * change older readers would misread raises it. A file of a newer format, or
+ * one that can't be read (Git's conflict marks in it, say), is never written
+ * over: `changeLayout` refuses.
  */
 
 export const LAYOUT_FILE = 'layout/diagrams.json';
@@ -29,6 +31,55 @@ export function layoutFormat(text: string | undefined): number {
 	} catch {
 		return 1;
 	}
+}
+
+/** The layout file as it is written: its entries by key, or null when it can't be read. */
+function rawLayout(text: string | undefined): Record<string, unknown> | null {
+	if (!text?.trim()) return {};
+	try {
+		const raw: unknown = JSON.parse(text);
+		return isRecord(raw) ? raw : null;
+	} catch {
+		return null;
+	}
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isPoint(value: unknown): value is Point {
+	return (
+		Array.isArray(value) &&
+		value.length === 2 &&
+		value.every((n) => typeof n === 'number' && Number.isFinite(n))
+	);
+}
+
+/** Why the layout file can't be written, in words for the person; null when it can. */
+export function layoutRefusal(text: string | undefined): string | null {
+	if (!rawLayout(text))
+		return `Can’t save changes to diagrams: ${LAYOUT_FILE} is damaged. Correct its text or delete it.`;
+	if (layoutFormat(text) > LAYOUT_FORMAT)
+		return `Can’t save changes to diagrams: a newer version of Tessera wrote ${LAYOUT_FILE}. Reload the page to get the newer version.`;
+	return null;
+}
+
+/**
+ * The layout file's text with its positions, and what diagrams hide and add,
+ * changed; what this version doesn't know in it stays. Refused when the
+ * file is damaged or of a newer format, rather than losing what is in it.
+ */
+export function changeLayout(
+	text: string | undefined,
+	change: (file: LayoutFile, shown: ShownFile) => { file?: LayoutFile; shown?: ShownFile }
+): { text: string } | { refused: string } {
+	const refused = layoutRefusal(text);
+	if (refused) return { refused };
+	const file = parseLayout(text);
+	const shown = parseShown(text);
+	const next = change(file, shown);
+	return { text: serializeLayout(next.file ?? file, next.shown ?? shown, text) };
 }
 
 export type Point = [number, number];
@@ -66,27 +117,12 @@ export function diagramKey(view: string, scope: string | null): string {
 
 /** Read the layout file, ignoring anything that is not a position. */
 export function parseLayout(text: string | undefined): LayoutFile {
-	if (!text?.trim()) return {};
-	let raw: unknown;
-	try {
-		raw = JSON.parse(text);
-	} catch {
-		return {};
-	}
-	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
 	const file: LayoutFile = {};
-	for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-		if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+	for (const [key, value] of Object.entries(rawLayout(text) ?? {})) {
+		if (!isRecord(value)) continue;
 		const positions: DiagramPositions = {};
-		for (const [id, point] of Object.entries(value as Record<string, unknown>)) {
-			if (
-				Array.isArray(point) &&
-				point.length === 2 &&
-				point.every((n) => typeof n === 'number' && Number.isFinite(n))
-			) {
-				positions[id] = [point[0], point[1]];
-			}
-		}
+		for (const [id, point] of Object.entries(value))
+			if (isPoint(point)) positions[id] = [point[0], point[1]];
 		if (Object.keys(positions).length) file[key] = positions;
 	}
 	return file;
@@ -94,20 +130,11 @@ export function parseLayout(text: string | undefined): LayoutFile {
 
 /** Read what each diagram hides and adds, ignoring anything else. */
 export function parseShown(text: string | undefined): ShownFile {
-	if (!text?.trim()) return {};
-	let raw: unknown;
-	try {
-		raw = JSON.parse(text);
-	} catch {
-		return {};
-	}
-	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
 	const names = (list: unknown) =>
 		Array.isArray(list) ? list.filter((s): s is string => typeof s === 'string' && !!s) : [];
 	const file: ShownFile = {};
-	for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-		if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
-		const entry = value as Record<string, unknown>;
+	for (const [key, entry] of Object.entries(rawLayout(text) ?? {})) {
+		if (!isRecord(entry)) continue;
 		const shown = { hidden: names(entry[HIDDEN]), added: names(entry[ADDED]) };
 		if (shown.hidden.length || shown.added.length) file[key] = shown;
 	}
@@ -117,31 +144,47 @@ export function parseShown(text: string | undefined): ShownFile {
 /**
  * Stable, diff-friendly JSON: the format version, then one node per line,
  * keys sorted; what is hidden or added first. Nothing to keep is `{}`.
+ * What `was` (the text it replaces) has that this version doesn't know is kept.
  */
-export function serializeLayout(file: LayoutFile, shown: ShownFile = {}): string {
-	const keys = [...new Set([...Object.keys(file), ...Object.keys(shown)])]
+export function serializeLayout(file: LayoutFile, shown: ShownFile = {}, was?: string): string {
+	const others: Record<string, string> = {};
+	const unknown: Record<string, Record<string, unknown>> = {};
+	for (const [key, value] of Object.entries(rawLayout(was) ?? {})) {
+		if (key === FORMAT) continue;
+		if (!isRecord(value)) others[key] = `\t${JSON.stringify(key)}: ${JSON.stringify(value)}`;
+		else
+			unknown[key] = Object.fromEntries(
+				Object.entries(value).filter(([id, v]) => id !== HIDDEN && id !== ADDED && !isPoint(v))
+			);
+	}
+	const keys = [...new Set([...Object.keys(file), ...Object.keys(shown), ...Object.keys(unknown)])]
 		.filter(
-			(k) => Object.keys(file[k] ?? {}).length || shown[k]?.hidden.length || shown[k]?.added.length
+			(k) =>
+				Object.keys({ ...unknown[k], ...file[k] }).length ||
+				shown[k]?.hidden.length ||
+				shown[k]?.added.length
 		)
 		.sort();
-	if (!keys.length) return '{}\n';
+	if (!keys.length && !Object.keys(others).length) return '{}\n';
 	const list = (names: string[]) =>
 		`[${[...names]
 			.sort()
 			.map((n) => JSON.stringify(n))
 			.join(', ')}]`;
 	const diagrams = keys.map((key) => {
-		const positions = file[key] ?? {};
+		const entries: Record<string, unknown> = { ...unknown[key], ...file[key] };
 		const lines: string[] = [];
 		if (shown[key]?.added.length) lines.push(`\t\t"${ADDED}": ${list(shown[key].added)}`);
 		if (shown[key]?.hidden.length) lines.push(`\t\t"${HIDDEN}": ${list(shown[key].hidden)}`);
-		for (const id of Object.keys(positions).sort()) {
-			const [x, y] = positions[id]!;
-			lines.push(`\t\t${JSON.stringify(id)}: [${Math.round(x)}, ${Math.round(y)}]`);
+		for (const id of Object.keys(entries).sort()) {
+			const value = entries[id];
+			lines.push(
+				`\t\t${JSON.stringify(id)}: ${isPoint(value) ? `[${Math.round(value[0])}, ${Math.round(value[1])}]` : JSON.stringify(value)}`
+			);
 		}
 		return `\t${JSON.stringify(key)}: {\n${lines.join(',\n')}\n\t}`;
 	});
-	return `{\n\t"${FORMAT}": ${LAYOUT_FORMAT},\n${diagrams.join(',\n')}\n}\n`;
+	return `{\n\t"${FORMAT}": ${LAYOUT_FORMAT},\n${[...Object.values(others), ...diagrams].join(',\n')}\n}\n`;
 }
 
 /** The file with one diagram's hidden and added elements changed (unknown ids kept as they are). */

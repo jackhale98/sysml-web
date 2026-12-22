@@ -95,7 +95,7 @@
 		}
 		open = false;
 		// An import above it moves the case in its file: keep it selected once it is read again.
-		for (let i = 0; i < 100 && !workspace.settled; i++) await new Promise((r) => setTimeout(r, 80));
+		await workspace.whenSettled();
 		const moved = workspace.elements.find(
 			(e) => e.id === recorded.id && e.key !== recorded.key && e.kind === recorded.kind
 		);

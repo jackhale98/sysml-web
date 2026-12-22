@@ -384,7 +384,7 @@ export function extractModel(
 			name: record.written ?? record.name,
 			span: record.span,
 			qualified_name: record.qualifiedName,
-			...(parent?.written ? { parent_def: parent.written } : {}),
+			...(parent?.written ? { parent_def: parent.written, parent_id: parent.id } : {}),
 			...(record.shortName ? { short_name: spell.name(record.shortName) } : {}),
 			...(record.docs.length ? { doc: record.docs.join('\n\n') } : {})
 		};

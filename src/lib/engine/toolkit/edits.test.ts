@@ -513,7 +513,7 @@ describe('in the workspace', () => {
 		const workspace = new Workspace();
 		await workspace.open({ id: 'demo', info: { name: 'Demo' }, files: demoFiles() }, engine);
 		const before = { ...workspace.files };
-		const error = await workspace.transact('Renamed', () =>
+		const error = await workspace.transact('Renamed', (workspace) =>
 			workspace.edit(C, {
 				op: 'rename',
 				path: C,
@@ -524,7 +524,7 @@ describe('in the workspace', () => {
 		);
 		expect(error).toBeNull();
 		expect(workspace.text(A)).toContain('part battery : Pack;');
-		await workspace.transact('Deleted', () =>
+		await workspace.transact('Deleted', (workspace) =>
 			workspace.edit(C, { op: 'remove', path: C, source: workspace.text(C)!, name: 'Camera' })
 		);
 		expect(workspace.warnings[0]).toMatch(/references to Camera no longer resolve/);

@@ -383,8 +383,7 @@
 	async function bringIn(result: WeaveResult, files: { path: string; text: string }[]) {
 		if (!result.files.length) return files;
 		const label = 'Brought in changes from the server';
-		const before = workspace.lastEdit;
-		const error = await workspace.transact(label, async () => {
+		const { error, edit } = await workspace.transaction(label, async (workspace) => {
 			for (const f of result.files) {
 				if (f.status === 'added') await workspace.createFile(f.path, f.text);
 				else if (f.status === 'removed') await workspace.deleteFile(f.path);
@@ -396,8 +395,7 @@
 			return null;
 		});
 		if (error) throw new Error(error);
-		const edit = workspace.lastEdit;
-		if (edit !== undefined && edit !== before)
+		if (edit !== undefined)
 			toasts.show(`${label}.`, { tone: 'success', action: undoAction(workspace, edit) });
 		const byPath = new Map(result.files.map((f) => [f.path, f]));
 		return [

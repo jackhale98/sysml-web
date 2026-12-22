@@ -14,7 +14,7 @@
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import { flatten } from '#lib/create/model.ts';
 	import { nextControlId, planLineLinks, type Linked } from '#lib/create/plans.ts';
-	import { annotationAt } from '#lib/create/riskControls.ts';
+	import { annotationAt, sameLine } from '#lib/create/riskControls.ts';
 	import { applySteps } from './actions.ts';
 	import { ZONE_WORDS, levelTone } from './risk.ts';
 	import RiskLinkAdd, { type RiskLink } from './RiskLinkAdd.svelte';
@@ -94,29 +94,45 @@
 
 	/** The hazard as the line writes it, for a new control on it. */
 	function hazardWritten(line: FmeaLineInfo): string | null {
-		const text = workspace.text(line.file) ?? '';
+		const text = workspace.analysedText(line.file) ?? '';
 		const at = annotationAt(text, line.line);
 		const own = at ? text.slice(at.from, at.to) : '';
 		return /\bhazard\s*=\s*([^;]+);/.exec(own)?.[1]?.trim() ?? null;
 	}
 
+	interface Links {
+		controls: Linked[];
+		mitigations: Linked[];
+	}
+
+	/** Change a line's links, from what it links and where it is written once the model is read. */
 	async function change(
 		line: FmeaLineInfo,
-		next: {
-			controls: Linked[];
-			mitigations: Linked[];
-			newControl?: string;
-			newMitigation?: string;
-		},
+		edit: (now: Links) => Links & { newControl?: string; newMitigation?: string },
 		label: string
 	) {
+		busy = true;
+		const error = await write(line, edit, label).catch((e: unknown) =>
+			e instanceof Error ? e.message : String(e)
+		);
+		busy = false;
+		if (error) toasts.show(error, { tone: 'error' });
+		else picking = null;
+	}
+
+	async function write(
+		shown: FmeaLineInfo,
+		edit: Parameters<typeof change>[1],
+		label: string
+	): Promise<string | null> {
+		const were = lines;
+		await workspace.whenSettled();
+		const found = element.id ? await engine.fmeaLines(workspace.sourceFiles(), element.id) : [];
+		const line = sameLine(shown, were, found);
+		if (!line) return 'This line has changed; try again.';
+		const next = edit(current(line));
 		const pkg = packageOf(line);
-		if (!pkg) {
-			toasts.show('This line is not in a package, so it can’t be changed from here.', {
-				tone: 'error'
-			});
-			return;
-		}
+		if (!pkg) return 'This line is not in a package, so it can’t be changed from here.';
 		const ids = workspace.elements.map((e) => e.shortName);
 		const plan = planLineLinks(workspace, {
 			file: line.file,
@@ -147,15 +163,7 @@
 				: {}),
 			label
 		});
-		if (typeof plan === 'string') {
-			toasts.show(plan, { tone: 'error' });
-			return;
-		}
-		busy = true;
-		const error = await applySteps(workspace, plan.label, plan.steps);
-		busy = false;
-		if (error) toasts.show(error, { tone: 'error' });
-		else picking = null;
+		return typeof plan === 'string' ? plan : applySteps(workspace, plan.label, plan.steps);
 	}
 
 	const current = (line: FmeaLineInfo) => ({
@@ -166,13 +174,13 @@
 	});
 
 	function pick(line: FmeaLineInfo, link: RiskLink) {
-		const now = current(line);
 		const linked = linkedOf(link);
 		void change(
 			line,
-			link.kind === 'control'
-				? { ...now, controls: [...now.controls, linked] }
-				: { ...now, mitigations: [...now.mitigations, linked] },
+			(now) =>
+				link.kind === 'control'
+					? { ...now, controls: [...now.controls, linked] }
+					: { ...now, mitigations: [...now.mitigations, linked] },
 			`Linked ${link.label} to “${line.failureMode}”`
 		);
 	}
@@ -180,10 +188,10 @@
 	function create(line: FmeaLineInfo, kind: 'control' | 'mitigation', name: string) {
 		void change(
 			line,
-			{
-				...current(line),
+			(now) => ({
+				...now,
 				...(kind === 'control' ? { newControl: name } : { newMitigation: name })
-			},
+			}),
 			`Added the ${kind === 'control' ? 'risk control' : 'mitigation'} ${name} to “${line.failureMode}”`
 		);
 	}
@@ -194,12 +202,15 @@
 		qualifiedName: string,
 		label: string
 	) {
-		const now = current(line);
 		void change(
 			line,
-			kind === 'control'
-				? { ...now, controls: now.controls.filter((c) => c.qualifiedName !== qualifiedName) }
-				: { ...now, mitigations: now.mitigations.filter((m) => m.qualifiedName !== qualifiedName) },
+			(now) =>
+				kind === 'control'
+					? { ...now, controls: now.controls.filter((c) => c.qualifiedName !== qualifiedName) }
+					: {
+							...now,
+							mitigations: now.mitigations.filter((m) => m.qualifiedName !== qualifiedName)
+						},
 			`Unlinked ${label} from “${line.failureMode}”`
 		);
 	}

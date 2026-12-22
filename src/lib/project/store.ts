@@ -77,26 +77,67 @@ const STORE = 'projects';
 
 let db: Promise<IDBDatabase> | undefined;
 
+/** The connection to the database, kept open; one that failed or was closed is opened again when next needed. */
 function open(): Promise<IDBDatabase> {
-	db ??= new Promise((resolve, reject) => {
+	if (db) return db;
+	const opening = new Promise<IDBDatabase>((resolve, reject) => {
 		const request = indexedDB.open(DB, 1);
 		request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
-		request.onsuccess = () => resolve(request.result);
+		request.onsuccess = () => {
+			const database = request.result;
+			// The browser can drop the connection (a phone coming back from the background).
+			database.onclose = () => forget(opening);
+			// Another tab is changing or deleting the database: don't hold it up.
+			database.onversionchange = () => {
+				database.close();
+				forget(opening);
+			};
+			resolve(database);
+		};
 		request.onerror = () => reject(request.error ?? new Error('Browser storage is unavailable.'));
 	});
-	return db;
+	db = opening;
+	opening.catch(() => forget(opening));
+	return opening;
 }
 
-async function run<T>(
+function forget(connection: Promise<IDBDatabase>) {
+	if (db === connection) db = undefined;
+}
+
+/** Whether an error says the connection is gone, not that the storage refused (it is full, say). */
+function connectionLost(error: unknown): boolean {
+	return (
+		error instanceof Error &&
+		['InvalidStateError', 'UnknownError', 'AbortError'].includes(error.name)
+	);
+}
+
+/** Use the database; when its connection turns out to be gone, once more with a new one. */
+async function connected<T>(work: (database: IDBDatabase) => Promise<T>): Promise<T> {
+	const connection = open();
+	const database = await connection;
+	try {
+		return await work(database);
+	} catch (error) {
+		if (!connectionLost(error)) throw error;
+		forget(connection);
+		return work(await open());
+	}
+}
+
+function run<T>(
 	mode: IDBTransactionMode,
 	action: (store: IDBObjectStore) => IDBRequest<T>
 ): Promise<T> {
-	const database = await open();
-	return new Promise((resolve, reject) => {
-		const request = action(database.transaction(STORE, mode).objectStore(STORE));
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => reject(request.error ?? new Error('Browser storage failed.'));
-	});
+	return connected(
+		(database) =>
+			new Promise((resolve, reject) => {
+				const request = action(database.transaction(STORE, mode).objectStore(STORE));
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error ?? new Error('Browser storage failed.'));
+			})
+	);
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {
@@ -134,27 +175,33 @@ export async function saveProject(
 	expected?: string | null
 ): Promise<string> {
 	const updated = new Date().toISOString();
-	const database = await open();
-	await new Promise<void>((resolve, reject) => {
-		const transaction = database.transaction(STORE, 'readwrite');
-		const store = transaction.objectStore(STORE);
-		// Both requests are made at once (a page being closed may not get to make
-		// a second); the check aborts the transaction, put included, when stale.
-		if (expected !== undefined) {
-			const current = store.get(project.id);
-			current.onsuccess = () => {
-				const stored = current.result as StoredProject | undefined;
-				if (stored && stored.updated !== expected) {
-					reject(new Error(SAVED_ELSEWHERE));
-					transaction.abort();
-				}
-			};
-		}
-		store.put({ ...project, format: PROJECT_FORMAT, updated });
-		transaction.oncomplete = () => resolve();
-		transaction.onerror = transaction.onabort = () =>
-			reject(transaction.error ?? new Error('Browser storage failed.'));
-	});
+	let again = false;
+	const write = (database: IDBDatabase) =>
+		new Promise<void>((resolve, reject) => {
+			const retried = again;
+			again = true;
+			const transaction = database.transaction(STORE, 'readwrite');
+			const store = transaction.objectStore(STORE);
+			// Both requests are made at once (a page being closed may not get to make
+			// a second); the check aborts the transaction, put included, when stale.
+			if (expected !== undefined) {
+				const current = store.get(project.id);
+				current.onsuccess = () => {
+					const stored = current.result as StoredProject | undefined;
+					// Tried again: this very save may have worked before the connection went.
+					const mine = retried && stored?.updated === updated;
+					if (stored && stored.updated !== expected && !mine) {
+						reject(new Error(SAVED_ELSEWHERE));
+						transaction.abort();
+					}
+				};
+			}
+			store.put({ ...project, format: PROJECT_FORMAT, updated });
+			transaction.oncomplete = () => resolve();
+			transaction.onerror = transaction.onabort = () =>
+				reject(transaction.error ?? new Error('Browser storage failed.'));
+		});
+	await connected(write);
 	void keepStorage();
 	return updated;
 }
