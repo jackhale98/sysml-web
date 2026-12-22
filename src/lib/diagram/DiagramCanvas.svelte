@@ -607,17 +607,17 @@
 				placed = true;
 				if (!flow || !bounds || !host) return void flow?.fitView({ ...FIT, duration });
 				const { clientWidth: width, clientHeight: height } = host;
-				// On a narrow screen the toolbar (and the frame's title below it) cover the
-				// diagram's top: fit it into the room beneath them.
+				// The toolbar (and the frame's title, when it is below it) cover the canvas's
+				// top: fit the diagram into the room beneath them.
 				const narrow = width < NARROW;
-				const top = narrow ? toolbarHeight + (frameTitle && frameBelow ? 44 : 12) : 0;
+				const top = toolbarHeight + (frameTitle && frameBelow ? 44 : 12);
 				let viewport = getViewportForBounds(
 					bounds,
 					width,
 					height - top,
 					0.15,
 					FIT.maxZoom,
-					FIT.padding
+					narrow ? FIT.padding : 0.08
 				);
 				viewport = { ...viewport, y: viewport.y + top };
 				if (narrow && viewport.zoom < READABLE_ZOOM) {
@@ -2313,7 +2313,13 @@
 	>
 		<FlowBridge onready={(api) => (flow = api)} />
 		<Background gap={20} />
-		<Controls showLock={false} />
+		<Controls
+			showLock={false}
+			fitViewOptions={{
+				maxZoom: FIT.maxZoom,
+				padding: { top: `${toolbarHeight + 20}px`, x: 0.08, bottom: 0.08 }
+			}}
+		/>
 		{#if reviewMarks.shown && (markedHere || removedHere.length)}
 			<Panel position="bottom-right">
 				<div class="review-legend" role="note" aria-label="Review changes">
