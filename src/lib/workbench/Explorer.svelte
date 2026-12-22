@@ -1053,6 +1053,7 @@
 		white-space: nowrap;
 	}
 	.id {
+		flex: none;
 		font-family: var(--font-mono);
 		font-size: var(--text-xs);
 		color: var(--text-3);
@@ -1067,21 +1068,23 @@
 		padding: var(--space-2);
 		color: var(--text-3);
 	}
-	.result .where {
-		margin-left: auto;
-		padding-left: var(--space-2);
-		color: var(--text-3);
-		font-size: var(--text-xs);
-		white-space: nowrap;
+	.result {
+		width: 100%;
 	}
+	/* The name first: what it is part of has what is left. */
 	.result .label {
-		flex-shrink: 0;
-		max-width: 75%;
+		flex: 0 1 auto;
+		min-width: 0;
 	}
 	.result .where {
+		flex: 1 1000 3rem;
 		min-width: 0;
 		overflow: hidden;
+		color: var(--text-3);
+		font-size: var(--text-xs);
+		text-align: right;
 		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	h3 {
 		margin: var(--space-3) var(--space-2) var(--space-1);
