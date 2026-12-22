@@ -71,18 +71,29 @@ async function add(
 	diagram: Locator,
 	what: string,
 	name: string | null,
-	options: { start?: boolean; type?: string } = {}
+	options: {
+		start?: boolean;
+		type?: string;
+		/** Where it goes, when not in the flow itself. */
+		into?: string;
+		/** What it does: the fields of its form, by label. */
+		does?: Record<string, string>;
+	} = {}
 ) {
 	await diagram.getByRole('button', { name: 'Add', exact: true }).first().click();
 	const form = diagram.getByRole('form', { name: /^Add to/ });
 	await form.getByText(what, { exact: true }).click();
+	if (options.into) await form.getByLabel('Put it in').selectOption({ label: options.into });
 	if (name !== null) await form.getByLabel('Name').fill(name);
+	for (const [label, value] of Object.entries(options.does ?? {}))
+		await form.getByLabel(label, { exact: true }).fill(value);
 	const start = form.getByRole('checkbox', { name: 'Starts here' });
 	if ((await start.count()) && (await start.isChecked()) !== !!options.start) await start.click();
 	if (options.type) await form.getByLabel('Kind of value').selectOption(options.type);
 	await form.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(form).toBeHidden();
-	if (name !== null && what !== 'Value') await expect(nodeOf(diagram, name)).toBeVisible();
+	if (name !== null && what !== 'Value' && !options.into)
+		await expect(nodeOf(diagram, name)).toBeVisible();
 }
 
 /**
@@ -287,6 +298,59 @@ test('an action flow with a decision is drawn step by step', async ({ page }) =>
 	await expectAccessible(page);
 });
 
+test('steps that choose, repeat, send and wait are added and changed on the flow', async ({
+	page
+}) => {
+	const diagram = await newBehavior(page, 'Charge bench', 'action def', 'Charge');
+
+	await add(diagram, 'Value', 'level', { type: 'Real' });
+	await add(diagram, 'Accept', 'waitForPlug', { start: true, does: { What: 'PluggedIn' } });
+	await add(diagram, 'If', 'check', { does: { Condition: 'level < 0.9' } });
+	await expect(nodeOf(diagram, 'check').getByText('«if»')).toBeVisible();
+	await expect(nodeOf(diagram, 'check').getByText('level < 0.9')).toBeVisible();
+
+	// The new step is selected: the next goes inside it, in either branch.
+	await add(diagram, 'Loop', 'keepCharging', {
+		into: 'check, then',
+		does: { While: 'level < 0.9' }
+	});
+	await expect(nodeOf(diagram, 'check.then.keepCharging')).toBeVisible();
+	await add(diagram, 'Assign', 'countUp', {
+		into: 'Inside keepCharging',
+		does: { Set: 'level', To: 'level + 0.1' }
+	});
+	await expect(
+		nodeOf(diagram, 'check.then.keepCharging.countUp').getByText('level := level + 0.1')
+	).toBeVisible();
+	await add(diagram, 'Send', 'report', { into: 'check, else', does: { What: 'Full' } });
+	await expect(nodeOf(diagram, 'check.else.report').getByText('«send»')).toBeVisible();
+	await connect(page, diagram, 'waitForPlug', 'check');
+	await expect(
+		page.locator('.toast').filter({ hasText: 'waitForPlug is now followed by check' })
+	).toBeVisible();
+
+	// A branch takes steps from its own menu; what a step does changes from its menu.
+	await nodeOf(diagram, 'check.else').click({ button: 'right', position: { x: 12, y: 12 } });
+	await page.getByRole('menuitem', { name: 'Add a step here' }).click();
+	const adding = diagram.getByRole('form', { name: /^Add to/ });
+	await expect(adding.getByLabel('Put it in').locator('option:checked')).toHaveText('check, else');
+	await adding.getByRole('button', { name: 'Cancel' }).click();
+	await nodeOf(diagram, 'waitForPlug').click({ button: 'right' });
+	await page.getByRole('menuitem', { name: 'What it does…' }).click();
+	const form = page.getByRole('dialog', { name: 'What waitForPlug does' });
+	await expect(form.getByLabel('What', { exact: true })).toHaveValue('PluggedIn');
+	await form.getByText('Time passes').click();
+	await form.getByLabel('Seconds').fill('30');
+	await expect(form.getByLabel('SysML that will be written')).toHaveText(
+		'action waitForPlug accept after 30 [s];'
+	);
+	await expectAccessible(page);
+	await form.getByRole('button', { name: 'Save' }).click();
+	await expect(nodeOf(diagram, 'waitForPlug').getByText('after 30 [s]')).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Problems: 0 errors/ })).toBeVisible();
+	await expectAccessible(page);
+});
+
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -347,6 +411,41 @@ test.describe('on a phone', () => {
 		await expect(page.getByRole('dialog', { name: 'Transition from idle to landing' })).toHaveClass(
 			/sheet/
 		);
+		const widths = await page.evaluate(() => ({
+			scroll: document.documentElement.scrollWidth,
+			client: document.documentElement.clientWidth
+		}));
+		expect(widths.scroll).toBe(widths.client);
+	});
+
+	test('a step that waits is added inside another, in the sheet', async ({ page }) => {
+		await page.goto('/p/demo');
+		await expect(page.getByRole('status').filter({ hasText: 'Model ready' })).toBeVisible({
+			timeout: 30_000
+		});
+		await page.getByRole('button', { name: /Switch view$/ }).click();
+		await page
+			.getByRole('dialog', { name: 'Views' })
+			.getByRole('button', { name: /Delivery flight flow/ })
+			.click();
+		const diagram = page.getByRole('region', { name: /Delivery flight flow diagram/ });
+		await expect(nodeOf(diagram, 'land')).toBeVisible({ timeout: 15_000 });
+
+		await longPress(nodeOf(diagram, 'land').locator('.box'));
+		await page.getByRole('menuitem', { name: 'Add a step inside' }).tap();
+		const form = page.getByRole('form', { name: /^Add to/ });
+		await expect(form.getByLabel('Put it in').locator('option:checked')).toHaveText('Inside land');
+		await form.getByText('Accept', { exact: true }).tap();
+		await form.getByText('Time passes').tap();
+		await form.getByLabel('Seconds').fill('3');
+		await form.getByLabel('Name').fill('settle');
+		await expect(form.getByLabel('SysML that will be added')).toContainText(
+			'action settle accept after 3 [SI::s];'
+		);
+		await expectAccessible(page);
+		await form.getByRole('button', { name: 'Add', exact: true }).tap();
+		await expect(form).toBeHidden();
+		await expect(nodeOf(diagram, 'land.settle').getByText('after 3 [SI::s]')).toBeVisible();
 		const widths = await page.evaluate(() => ({
 			scroll: document.documentElement.scrollWidth,
 			client: document.documentElement.clientWidth

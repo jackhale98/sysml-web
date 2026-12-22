@@ -24,7 +24,8 @@ const ICON_ATTRS = [
 	'y2',
 	'width',
 	'height',
-	'points'
+	'points',
+	'fill'
 ];
 
 /** The kind icon a node shows, as shapes (Lucide draws it as plain SVG). */

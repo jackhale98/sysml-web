@@ -1,6 +1,18 @@
 <script lang="ts" module>
+	import type { ModelElement } from '#lib/project/elements.ts';
+	import type { FlowNodeKind } from './behaviorEdits.ts';
+	import { emptyStep, isStepKind, type StepSpec } from './flowSteps.ts';
+
 	/** What the Add form puts in a state machine or an action flow. */
-	export type BehaviorAddKind = 'state' | 'value' | 'action' | 'decide' | 'merge' | 'fork' | 'join';
+	export type BehaviorAddKind = 'state' | 'value' | FlowNodeKind;
+
+	/** Somewhere it can go: the machine or flow, inside a state or step, or one branch of an `if`. */
+	export interface AddPlace {
+		key: string;
+		label: string;
+		owner: ModelElement;
+		clause?: string;
+	}
 
 	export interface BehaviorAddChoice {
 		kind: BehaviorAddKind;
@@ -10,24 +22,27 @@
 		/** A value's type and starting value. */
 		type: string;
 		value: string;
+		/** What a step that says more than a name does. */
+		step: StepSpec;
 	}
 </script>
 
 <script lang="ts">
 	/**
 	 * Add to a state machine (a state, a value it keeps) or an action flow (an
-	 * action, a decision, a merge, a fork, a join), in plain words, with the
-	 * SysML it will write.
+	 * action, one that sends, waits, chooses or repeats, a decision, a fork, …),
+	 * in plain words, with the SysML it will write.
 	 */
 	import { untrack } from 'svelte';
-	import type { ModelElement } from '#lib/project/elements.ts';
 	import type { Plan } from './relationships.ts';
+	import StepFields, { type StepHelp } from './StepFields.svelte';
 
 	let {
 		view,
-		owners,
+		places,
 		flat = false,
-		initialOwner = null,
+		initialPlace = null,
+		help,
 		plan,
 		suggest,
 		starts,
@@ -36,20 +51,22 @@
 		oncancel
 	}: {
 		view: 'states' | 'actions';
-		/** Where it can go: the machine or flow, and the selected state it can go inside. */
-		owners: ModelElement[];
+		/** Where it can go: the machine or flow first, then inside what is selected. */
+		places: AddPlace[];
 		/** Inside a sheet: no card of its own. */
 		flat?: boolean;
-		/** The owner to start with (`owners[0]` when not given). */
-		initialOwner?: string | null;
-		plan: (owner: ModelElement, choice: BehaviorAddChoice) => Plan | string;
+		/** The key of the place to start with (the first when not given). */
+		initialPlace?: string | null;
+		/** What a step's fields can suggest there. */
+		help: (owner: ModelElement) => StepHelp;
+		plan: (place: AddPlace, choice: BehaviorAddChoice) => Plan | string;
 		/** A name for a new control node (`decision1`). */
 		suggest: (owner: ModelElement, kind: BehaviorAddKind) => string;
 		/** Whether `owner` already says where it starts. */
-		starts: (owner: ModelElement) => boolean;
+		starts: (place: AddPlace) => boolean;
 		/** Waits until the model is up to date with the text, before the plan is made. */
 		prepare?: () => Promise<void>;
-		onapply: (plan: Plan, choice: BehaviorAddChoice, owner: ModelElement) => Promise<string | null>;
+		onapply: (plan: Plan, choice: BehaviorAddChoice, place: AddPlace) => Promise<string | null>;
 		oncancel: () => void;
 	} = $props();
 
@@ -62,6 +79,11 @@
 				]
 			: [
 					{ kind: 'action', label: 'Action', placeholder: 'e.g. boilWater' },
+					{ kind: 'send', label: 'Send', placeholder: 'e.g. sendPicture' },
+					{ kind: 'accept', label: 'Accept', placeholder: 'e.g. waitForGo' },
+					{ kind: 'assign', label: 'Assign', placeholder: 'e.g. countUp' },
+					{ kind: 'if', label: 'If', placeholder: 'e.g. checkLevel' },
+					{ kind: 'loop', label: 'Loop', placeholder: 'e.g. keepCharging' },
 					{ kind: 'decide', label: 'Decision', placeholder: 'e.g. isHot' },
 					{ kind: 'merge', label: 'Merge', placeholder: 'e.g. ready' },
 					{ kind: 'fork', label: 'Fork', placeholder: 'e.g. split' },
@@ -73,6 +95,11 @@
 		state: 'A situation the machine can be in, like "off" or "flying".',
 		value: 'Something the machine keeps track of, which conditions can test.',
 		action: 'A step of the flow.',
+		send: 'A step that sends something: a message, a command, a reading.',
+		accept: 'A step that waits: for something to arrive, to become true, or for time to pass.',
+		assign: 'A step that gives one of the values a new value.',
+		if: 'Steps that run only if something holds, and others if not.',
+		loop: 'Steps that run again and again.',
 		decide: 'Where the flow takes one of several ways, each "only if" something holds.',
 		merge: 'Where the ways a decision split come back together.',
 		fork: 'Where the flow splits into steps that run at the same time.',
@@ -88,10 +115,10 @@
 	// svelte-ignore state_referenced_locally
 	let kind = $state<BehaviorAddKind>(view === 'states' ? 'state' : 'action');
 	// svelte-ignore state_referenced_locally
-	let ownerKey = $state(
-		initialOwner && owners.some((o) => o.key === initialOwner)
-			? initialOwner
-			: (owners[0]?.key ?? '')
+	let placeKey = $state(
+		initialPlace && places.some((p) => p.key === initialPlace)
+			? initialPlace
+			: (places[0]?.key ?? '')
 	);
 	let name = $state('');
 	let type = $state('Integer');
@@ -100,12 +127,15 @@
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
-	const owner = $derived(owners.find((o) => o.key === ownerKey) ?? owners[0]);
+	let step = $state(emptyStep());
+
+	const place = $derived(places.find((p) => p.key === placeKey) ?? places[0]);
+	const owner = $derived(place?.owner);
 	const option = $derived(KINDS.find((k) => k.kind === kind) ?? KINDS[0]!);
-	const canStart = $derived(kind === 'state' || kind === 'action');
+	const canStart = $derived(kind === 'state' || kind === 'action' || isStepKind(kind));
 	// "Starts here" begins checked while the machine doesn't say where it starts.
 	$effect.pre(() => {
-		if (owner) start = canStart && !starts(owner);
+		if (place) start = canStart && !starts(place);
 	});
 	// Control nodes get a name to start from; people rarely care what a fork is called.
 	let suggested = '';
@@ -114,18 +144,28 @@
 		if (['decide', 'merge', 'fork', 'join'].includes(kind)) name = suggested = suggest(owner, kind);
 		else if (untrack(() => name) === suggested) name = suggested = '';
 	});
-	const choice = $derived<BehaviorAddChoice>({ kind, name, start: canStart && start, type, value });
-	const result = $derived(owner && name.trim() ? plan(owner, choice) : null);
+	const choice = $derived<BehaviorAddChoice>({
+		kind,
+		name,
+		start: canStart && start,
+		type,
+		value,
+		step
+	});
+	const result = $derived(place && name.trim() ? plan(place, choice) : null);
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
-		if (!owner) return;
+		if (!place) return;
 		busy = true;
 		await prepare?.();
-		const p = plan(owner, choice);
-		error = typeof p === 'string' ? p : await onapply(p, choice, owner);
+		const p = plan(place, choice);
+		error = typeof p === 'string' ? p : await onapply(p, choice, place);
 		busy = false;
-		if (!error) name = '';
+		if (!error) {
+			name = '';
+			step = emptyStep();
+		}
 	}
 </script>
 
@@ -147,12 +187,12 @@
 		</div>
 	</fieldset>
 	<p class="hint">{HINTS[kind]}</p>
-	{#if owners.length > 1}
+	{#if places.length > 1}
 		<label class="field">
 			<span>Put it in</span>
-			<select bind:value={ownerKey}>
-				{#each owners as o, i (o.key)}
-					<option value={o.key}>{i === 0 ? o.label : `Inside ${o.label}`}</option>
+			<select bind:value={placeKey}>
+				{#each places as p (p.key)}
+					<option value={p.key}>{p.label}</option>
 				{/each}
 			</select>
 		</label>
@@ -169,7 +209,9 @@
 			required
 		/>
 	</label>
-	{#if kind === 'value'}
+	{#if isStepKind(kind) && owner}
+		<StepFields {kind} bind:spec={step} help={help(owner)} />
+	{:else if kind === 'value'}
 		<div class="row">
 			<label class="field">
 				<span>Kind of value</span>
@@ -223,7 +265,7 @@
 		border: 0;
 		box-shadow: none;
 	}
-	fieldset {
+	.add-form :global(fieldset) {
 		display: grid;
 		gap: 4px;
 		min-width: 0;
@@ -231,20 +273,20 @@
 		padding: 0;
 		border: 0;
 	}
-	legend,
-	.field > span {
+	.add-form :global(legend),
+	.add-form :global(.field > span) {
 		margin-bottom: 2px;
 		padding: 0;
 		color: var(--text-2);
 		font-size: var(--text-xs);
 		font-weight: 600;
 	}
-	.choices {
+	.add-form :global(.choices) {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px;
 	}
-	.choice {
+	.add-form :global(.choice) {
 		position: relative;
 		display: inline-flex;
 		align-items: center;
@@ -255,23 +297,23 @@
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
-	.choice:has(input:checked) {
+	.add-form :global(.choice:has(input:checked)) {
 		border-color: var(--accent);
 		background: var(--accent-weak);
 		color: var(--accent);
 		font-weight: 600;
 	}
-	.choice:has(input:focus-visible) {
+	.add-form :global(.choice:has(input:focus-visible)) {
 		outline: 2px solid var(--focus);
 		outline-offset: 1px;
 	}
-	.choice input {
+	.add-form :global(.choice input) {
 		position: absolute;
 		opacity: 0;
 		width: 1px;
 		height: 1px;
 	}
-	.hint {
+	.add-form :global(.hint) {
 		margin: 0;
 		color: var(--text-3);
 		font-size: var(--text-xs);
@@ -281,13 +323,13 @@
 		grid-template-columns: 1fr 1fr;
 		gap: var(--space-2);
 	}
-	.field {
+	.add-form :global(.field) {
 		display: grid;
 		gap: 4px;
 		min-width: 0;
 	}
-	.field input,
-	.field select {
+	.add-form :global(.field input),
+	.add-form :global(.field select) {
 		width: 100%;
 		min-width: 0;
 		height: 2.25rem;
@@ -298,16 +340,16 @@
 		color: var(--text);
 		font: inherit;
 	}
-	.field input.code {
+	.add-form :global(.field input.code) {
 		font-family: var(--font-mono);
 		font-size: var(--text-sm);
 	}
-	.field input:focus,
-	.field select:focus {
+	.add-form :global(.field input:focus),
+	.add-form :global(.field select:focus) {
 		outline: 2px solid var(--focus);
 		outline-offset: 0;
 	}
-	.check {
+	.add-form :global(.check) {
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -315,7 +357,7 @@
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
-	.check input {
+	.add-form :global(.check input) {
 		width: 1.1rem;
 		height: 1.1rem;
 		margin: 0;

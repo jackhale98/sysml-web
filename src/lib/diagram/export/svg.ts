@@ -726,7 +726,9 @@ class Drawing {
 						.filter(([k]) => ICON_ATTRS.has(k))
 						.map(([k, v]) => `${k}="${escapeXml(v)}"`)
 						.join(' ');
-					return `<${tag} ${a}/>`;
+					// SysML's send and accept symbols are solid.
+					const solid = attrs.fill === 'currentColor' ? ` fill="${colors.ink}"` : '';
+					return `<${tag} ${a}${solid}/>`;
 				})
 				.join('');
 			out.push(

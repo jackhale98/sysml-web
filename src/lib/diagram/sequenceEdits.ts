@@ -10,8 +10,7 @@
  */
 import { byteToUtf16, type ModelElement } from '#lib/project/elements.ts';
 import { sysmlName } from '#lib/project/names.ts';
-import { findSignal, packageOf, signalName, signalSplice } from './behaviorEdits.ts';
-import { referenceFrom } from './model.ts';
+import { findSignal, signalName, signalRef } from './behaviorEdits.ts';
 import { memberNames, type ModelContext, type Plan } from './relationships.ts';
 import {
 	appendMembers,
@@ -103,29 +102,6 @@ function after(text: string, to: number, statement: string): Splice {
 	return { from: to, to, insert: ` ${statement}` };
 }
 
-/** What `payload` is written as in the interaction, with the item def it needs when it is new. */
-function payloadOf(
-	payload: string,
-	subject: ModelElement,
-	text: string,
-	ctx: ModelContext
-): { ref: string; splices: Splice[]; declares: string | null } | string {
-	const name = signalName(payload);
-	if (!name) return { ref: '', splices: [], declares: null };
-	const existing = findSignal(name, ctx);
-	if (existing)
-		return {
-			ref: referenceFrom(existing, subject, ctx.owners, ctx.textOf),
-			splices: [],
-			declares: null
-		};
-	if (name.includes('::')) return { ref: name, splices: [], declares: null };
-	const pkg = packageOf(subject, ctx);
-	const splice = pkg?.file === subject.file ? signalSplice(text, pkg, name) : null;
-	if (!splice) return `There is no package to declare ${name} in; add it as an item def first.`;
-	return { ref: name, splices: [splice], declares: name };
-}
-
 /** Whether a payload typed in the form is new: it will be declared as an item definition. */
 export function newPayload(payload: string, ctx: ModelContext): string | null {
 	const name = signalName(payload);
@@ -153,7 +129,7 @@ export function planAddMessage(
 	const name = sysmlName(spec.name);
 	if (memberNames(subject, ctx).includes(name))
 		return `${subject.label} already has something called ${labelOf(name)}.`;
-	const payload = payloadOf(spec.payload, subject, text, ctx);
+	const payload = signalRef(spec.payload, subject, text, ctx);
 	if (typeof payload === 'string') return payload;
 	const message =
 		`message ${name}${payload.ref ? ` of ${payload.ref}` : ''}` +
@@ -254,7 +230,7 @@ export function planEditMessage(
 	let declares: string | null = null;
 	const inside: Splice[] = [];
 	if (spec.payload.trim() !== (message.payload ?? '')) {
-		const payload = payloadOf(spec.payload, subject, text, ctx);
+		const payload = signalRef(spec.payload, subject, text, ctx);
 		if (typeof payload === 'string') return payload;
 		declares = payload.declares;
 		splices.push(...payload.splices);

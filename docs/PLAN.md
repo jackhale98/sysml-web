@@ -269,7 +269,7 @@ Missing entries fall back to automatic layout, so a diagram always renders.
 | General View | Built, read and edit: definitions (square) and usages (rounded), compartments, composition, specialization, satisfy/verify/allocate edges |
 | Interconnection View | Built, read and edit: nested parts, ports on borders, connections, interfaces, bindings, flows, inherited ports |
 | Grid View | Built: tables (`@TableRendering`), trace and verification matrices, dependency matrices (`@MatrixRendering`) |
-| Action Flow View | Built, read and edit: start/done, decide/merge, fork/join, successions |
+| Action Flow View | Built, read and edit: start/done, decide/merge, fork/join, successions, `if`, loops, send/accept, assign |
 | State Transition View | Built, read and edit: states, transitions with trigger, guard and effect; run in the simulator |
 | Sequence View | Built, read and edit: lifelines and messages in time order; draw, change, reorder and delete messages |
 | Use case view (`ModelViews::UseCaseView`, a General View kept to use cases) | Built, read and edit: use cases as ellipses in their subject's boundary, actors as stick figures outside, «include», specialization; add a use case or an actor, connect an actor or an include |

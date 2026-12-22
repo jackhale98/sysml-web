@@ -30,7 +30,8 @@
 	}
 
 	function focusInput(input: HTMLInputElement) {
-		draft = data.name ?? node.label;
+		// A step without a name is drawn by what it does: nothing to start from.
+		draft = data.name ?? (data.editable ? node.label : '');
 		input.focus();
 		input.select();
 	}
@@ -217,7 +218,7 @@
 		<span
 			class="name"
 			class:abstract={n.isAbstract}
-			title={editable ? 'Double-click to rename' : undefined}
+			title={editable ? 'Double-click to rename' : node.label}
 			ondblclick={startRename}>{node.label}</span
 		>
 	{/if}

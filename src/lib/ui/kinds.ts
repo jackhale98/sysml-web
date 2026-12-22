@@ -9,6 +9,7 @@ import {
 	Cable,
 	Calculator,
 	CircleDot,
+	Equal,
 	Eye,
 	FileText,
 	FlaskConical,
@@ -16,13 +17,17 @@ import {
 	ListChecks,
 	Package,
 	Puzzle,
+	Repeat,
 	Shapes,
 	SlidersHorizontal,
+	Split,
 	Target,
 	Users,
 	Workflow
 } from '@lucide/svelte';
 import type { Component } from 'svelte';
+import Accept from './icons/Accept.svelte';
+import Send from './icons/Send.svelte';
 
 export type Family =
 	'structure' | 'interface' | 'behavior' | 'requirement' | 'analysis' | 'package' | 'view';
@@ -49,6 +54,13 @@ const FAMILY: Record<string, Family> = {
 	exhibit: 'behavior',
 	use_case: 'behavior',
 	'use case': 'behavior',
+	if: 'behavior',
+	else_if: 'behavior',
+	loop: 'behavior',
+	for: 'behavior',
+	send: 'behavior',
+	accept: 'behavior',
+	assign: 'behavior',
 	requirement: 'requirement',
 	concern: 'requirement',
 	verification: 'requirement',
@@ -90,6 +102,13 @@ const ICON: Record<string, Component> = {
 	transition: Activity,
 	use_case: Users,
 	'use case': Users,
+	if: Split,
+	else_if: Split,
+	loop: Repeat,
+	for: Repeat,
+	send: Send,
+	accept: Accept,
+	assign: Equal,
 	requirement: ListChecks,
 	concern: Target,
 	verification: FlaskConical,

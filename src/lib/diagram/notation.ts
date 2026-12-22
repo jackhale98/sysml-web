@@ -82,7 +82,11 @@ const PLURAL: Record<string, string> = {
 	entry: 'state actions',
 	do: 'state actions',
 	exit: 'state actions',
-	render: 'rendering'
+	render: 'rendering',
+	condition: 'condition',
+	'while condition': 'while condition',
+	'until condition': 'until condition',
+	'for each': 'for each'
 };
 
 const DIRECTIONS = new Set(['in', 'out', 'inout']);

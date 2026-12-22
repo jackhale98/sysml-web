@@ -142,6 +142,9 @@ type Row = Record<string, unknown> & { errors?: Record<string, string> };
 const MAX_DEPTH = 64;
 const MAX_ELEMENTS = 2_000_000;
 
+/** What can hold steps without having a name. */
+const STEP_BODY = /^(?:Action|IfAction|WhileLoopAction|ForLoopAction)Usage$/;
+
 export function extractModel(
 	tk: Toolkit,
 	session: TkSession,
@@ -343,11 +346,44 @@ export function extractModel(
 		byId.set(id, record);
 	}
 
+	/**
+	 * A step inside a body without a name (`else { … }`, `while c { … }`) has no
+	 * qualified name, though it is an element like any other: it gets the path
+	 * of its owners, as the toolkit writes it for a `then` (`check::thenClause::fly`).
+	 */
+	const thenClauses = new Set<string>();
+	const ifsSeen = new Set<string>();
+	for (const id of order) {
+		const holder = ownerOf.get(id) ?? '';
+		if (metaclassOf.get(holder) !== 'IfActionUsage' || ifsSeen.has(holder)) continue;
+		if (!STEP_BODY.test(metaclassOf.get(id) ?? '')) continue;
+		// The first body of an `if` is its `then`; what follows is its `else`.
+		ifsSeen.add(holder);
+		thenClauses.add(id);
+	}
+	const pathOf = (record: ElementRecord): string | null => {
+		if (record.qualifiedName || !record.name) return record.qualifiedName;
+		const between: string[] = [];
+		for (let id = record.ownerId; id; id = ownerOf.get(id) ?? null) {
+			const metaclass = metaclassOf.get(id) ?? '';
+			const owner = byId.get(id);
+			const path = owner?.name ? pathOf(owner) : null;
+			if (path) return [path, ...between, record.name].join('::');
+			if (!STEP_BODY.test(metaclass)) return null;
+			const holder = metaclassOf.get(ownerOf.get(id) ?? '') ?? '';
+			if (holder === 'IfActionUsage')
+				between.unshift(thenClauses.has(id) ? 'thenClause' : 'elseClause');
+			else if (/LoopActionUsage$/.test(holder)) between.unshift('body');
+		}
+		return null;
+	};
+	const paths = new Map(records.map((r) => [r.id, pathOf(r)]));
+
 	// The nearest named ancestor of each element (anonymous ones are see-through).
 	const named = (id: string | null): ElementRecord | null => {
 		for (let at = id; at; at = ownerOf.get(at) ?? null) {
 			const record = byId.get(at);
-			if (record?.name && record.qualifiedName) return record;
+			if (record?.name && paths.get(record.id)) return record;
 		}
 		return null;
 	};
@@ -376,14 +412,15 @@ export function extractModel(
 
 	for (const record of records) {
 		const model = modelOf(record.path);
-		if (!record.name || !record.qualifiedName) continue;
+		const qualifiedName = paths.get(record.id);
+		if (!record.name || !qualifiedName) continue;
 		const parent = record.parentId ? byId.get(record.parentId) : undefined;
 		const common = {
 			id: record.id,
 			kind: record.kind,
 			name: record.written ?? record.name,
 			span: record.span,
-			qualified_name: record.qualifiedName,
+			qualified_name: qualifiedName,
 			...(parent?.written ? { parent_def: parent.written, parent_id: parent.id } : {}),
 			...(record.shortName ? { short_name: spell.name(record.shortName) } : {}),
 			...(record.docs.length ? { doc: record.docs.join('\n\n') } : {})

@@ -260,6 +260,8 @@ An action flow is a process, step by step: `then` for the next step, `fork` and 
 
 > **Succession**: A succession says one step must finish before the next one starts.
 
+**Add** on its diagram also makes steps that say what they do: **Send** and **Accept** (wait for something to arrive, to become true, or for time to pass), **Assign** a value, **If** and **Loop**. Select an `if` or a loop and the next step can go inside it. **What it does…** in a step’s menu changes it.
+
 Run an action flow from **Simulations** in the explorer, or with **Run** on its diagram. Each **Step** ends the steps that are running and starts the ones that follow: the diagram shows what runs, what is done and what waits. A `fork` starts its branches together and a `join` waits for all of them; a `decide` takes the branch whose condition holds, `else` when none does. When none holds, or several do, the run stops at the decision and says so, rather than choosing for you: set a value under **Values**, or choose the branch.
 
 A step that waits for a signal (`accept TakeOffCommand`) waits until you send it with the button that appears; `accept after 5 [s]` waits for the time, which a Step lets pass. A `perform` runs the action it names, step by step, and the diagram follows it inside. Loops, `assign`, `if` and values passed along `flow`s run too; what the run cannot do is listed before it starts.

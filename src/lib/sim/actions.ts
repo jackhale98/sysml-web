@@ -417,7 +417,8 @@ function parseNamedAction(text: string, statement: string): ActionStep[] {
 	}
 	// `action a accept Go;`: the step, with its name.
 	if (name && /^(accept|send|assign|if|while|loop|for|perform)\b/.test(tail)) {
-		return parseStep(tail).map((s) => ({ ...s, name }));
+		// With its body, which `trailingBlock` took off (`action a while c { … }`).
+		return parseStep(header(rest).rest).map((s) => ({ ...s, name }));
 	}
 	if (!rest || NAMED.test(rest)) return [{ kind: 'named', text: statement }];
 	return parseStep(rest);

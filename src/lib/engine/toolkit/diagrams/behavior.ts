@@ -7,10 +7,11 @@
  *
  * Ids are paths inside the machine or action (`flying`, `flying.cruise`),
  * `__initial__` / `__final__` for its start and end, and `fork#1`,
- * `decide#1`, … for unnamed control nodes, numbered in declaration order.
+ * `decide#1`, `if#1`, … for unnamed nodes, numbered in declaration order.
  */
-import type { DiagramGraph, NodeKind } from '../../types';
-import { actionText, transitionParts, triggerText } from '../machines';
+import type { DiagramGraph, DiagramNode, NodeKind } from '../../types';
+import { parseAction, type ActionStep } from '#lib/sim/actions.ts';
+import { actionText, clean, transitionParts, triggerText } from '../machines';
 import type { ElementRecord } from '../model';
 import { type DiagramContext, GraphBuilder, includedUseCase, squash } from './context';
 import { labelName, toGraph, TkTree, type TkGraphNode } from './tkgraph';
@@ -47,6 +48,44 @@ const CONTROL: Record<string, { kind: NodeKind; word: string }> = {
 	MergeNode: { kind: 'decision', word: 'merge' }
 };
 
+/** Steps the diagram draws with what they do: their keyword, as SysML writes it. */
+const STEPS: Record<string, string> = {
+	IfActionUsage: 'if',
+	WhileLoopActionUsage: 'loop',
+	ForLoopActionUsage: 'for',
+	SendActionUsage: 'send',
+	AcceptActionUsage: 'accept',
+	AssignmentActionUsage: 'assign'
+};
+const isLoop = (metaclass: string | undefined) =>
+	metaclass === 'WhileLoopActionUsage' || metaclass === 'ForLoopActionUsage';
+
+/** What a step does, a line per compartment: its title there, and the text. */
+function doing(step: ActionStep): [title: string, text: string][] {
+	switch (step.kind) {
+		case 'loop':
+			return [
+				...(step.condition ? [['while condition', step.condition] as [string, string]] : []),
+				...(step.until ? [['until condition', step.until] as [string, string]] : [])
+			];
+		case 'for':
+			return [['for each', `${step.variable} in ${step.collection}`]];
+		case 'send': {
+			const args = step.args.length ? `(${step.args.join(', ')})` : '';
+			const via = step.via ? ` via ${step.via}` : '';
+			return [['sends', `${step.signal}${args}${via}${step.to ? ` to ${step.to}` : ''}`]];
+		}
+		case 'accept': {
+			const what = /\baccept\s+([\s\S]+?)(?:\s*\{[\s\S]*)?$/.exec(step.text)?.[1];
+			return [['accepts', what ?? step.trigger]];
+		}
+		case 'assign':
+			return [['assigns', `${step.target} := ${step.value}`]];
+		default:
+			return [];
+	}
+}
+
 class Behavior {
 	private readonly ctx: DiagramContext;
 	private readonly g: GraphBuilder;
@@ -56,6 +95,8 @@ class Behavior {
 	/** Toolkit node id → the app's node id. */
 	private readonly ids = new Map<string, string>();
 	private readonly counters = new Map<string, number>();
+	/** Toolkit node id → the succession that leads to it (`then if … { … }`). */
+	private readonly before = new Map<string, string>();
 
 	constructor(
 		ctx: DiagramContext,
@@ -73,6 +114,8 @@ class Behavior {
 
 	build() {
 		const root = this.tree.byId.get(this.subject.id);
+		for (const e of this.tree.graph.edges)
+			if (e.id && e.kind === 'succession') this.before.set(e.target, e.id);
 		for (const n of this.tree.graph.nodes) {
 			if (n === root || n.kind === 'note') continue;
 			if (n.kind === 'param') continue;
@@ -81,6 +124,8 @@ class Behavior {
 		// Parameters, as rows of their action.
 		for (const n of this.tree.graph.nodes) {
 			if (n.kind !== 'param' || !n.parent) continue;
+			// What it accepts, or goes over, is drawn as what it does.
+			if (STEPS[this.tree.byId.get(n.parent)?.metaclass ?? '']) continue;
 			const owner = this.g.nodes.find((x) => x.id === this.ids.get(n.parent!));
 			const kind = this.ctx.byId.get(n.id)?.kind ?? 'parameter';
 			owner?.attributes.push([`${n.direction ? `${n.direction} ` : ''}${kind}`, n.label]);
@@ -133,14 +178,27 @@ class Behavior {
 			return;
 		}
 		const control = CONTROL[n.metaclass];
-		const named = record?.written ?? (control && /^\(/.test(n.label) ? null : labelName(n.label));
+		const keyword = STEPS[n.metaclass];
+		const unnamed = !record?.written && /^\(/.test(n.label);
+		const holder = n.parent ? this.tree.byId.get(n.parent) : undefined;
+		// The steps of a loop are drawn right inside it.
+		if (unnamed && !keyword && isLoop(holder?.metaclass) && parent) {
+			this.ids.set(n.id, parent);
+			return;
+		}
+		const clause = holder?.metaclass === 'IfActionUsage' ? this.clauseOf(n, holder) : null;
+		const named = record?.written ?? (unnamed ? null : labelName(n.label));
 		let local: string;
 		if (named) local = named;
 		else {
-			const word = control?.word ?? 'action';
-			const count = (this.counters.get(word) ?? 0) + 1;
-			this.counters.set(word, count);
-			local = `${word}#${count}`;
+			const word = control?.word ?? clause ?? keyword ?? 'action';
+			// An `if` has one `then` and one `else`; the rest are counted.
+			if (clause) local = word;
+			else {
+				const count = (this.counters.get(word) ?? 0) + 1;
+				this.counters.set(word, count);
+				local = `${word}#${count}`;
+			}
 		}
 		const id = this.g.freeId(parent ? `${parent}.${local}` : local, record?.qualifiedName);
 		if (control) {
@@ -151,12 +209,32 @@ class Behavior {
 				return rest.length ? [keyword!.trim(), rest.join(' / ').trim()] : ['do', r.label];
 			});
 			this.g.add({ id, label: named ?? n.label, kind: 'state', attributes: rows }, record);
+		} else if (keyword) {
+			const lines =
+				keyword === 'if'
+					? [['condition', this.conditionOf(n)] as [string, string | null]]
+					: doing(this.stepOf(n) ?? { kind: 'other', text: '' });
+			const rows = lines.filter((l): l is [string, string] => !!l[1]);
+			// Without a name it is called by what it does.
+			const [title, does] = (!named && rows.shift()) || ['', keyword];
+			const label = named ?? (/ condition$/.test(title) ? `${title.split(' ')[0]} ${does}` : does);
+			this.g.add(
+				{
+					id,
+					label,
+					kind: 'action',
+					stereotype: `<<${clause ? 'else if' : keyword}>>`,
+					attributes: rows,
+					...(!record && !clause ? this.whereOf(n) : {})
+				},
+				record
+			);
 		} else {
 			const plain = n.stereo === 'action' || n.stereo === 'action def';
 			this.g.add(
 				{
 					id,
-					label: n.label,
+					label: unnamed ? (clause ?? 'action') : n.label,
 					kind: 'action',
 					stereotype: plain ? null : `<<${n.stereo}>>`
 				},
@@ -165,6 +243,41 @@ class Behavior {
 		}
 		this.ids.set(n.id, id);
 		if (parent) this.g.edge(parent, id, 'containment');
+	}
+
+	/** A step as written: its own statement, else the `then …` that declares it. */
+	private stepOf(n: TkGraphNode): ActionStep | undefined {
+		const record = this.ctx.byId.get(n.id) ?? this.ctx.byId.get(this.before.get(n.id) ?? '');
+		if (!record) return undefined;
+		const keyword = STEPS[n.metaclass];
+		return parseAction(clean(this.ctx.textOf(record))).find((s) => s.kind === keyword);
+	}
+
+	/** Where a step without a record of its own is written, so that it can be shown and named. */
+	private whereOf(n: TkGraphNode): Pick<DiagramNode, 'element'> {
+		const record = this.ctx.byId.get(this.before.get(n.id) ?? '');
+		return record ? { element: { file: record.path, start_byte: record.span.start_byte } } : {};
+	}
+
+	/** Which clause of an `if` a node is: its first body `then`, what follows `else`. */
+	private clauseOf(n: TkGraphNode, holder: TkGraphNode): 'then' | 'else' {
+		return this.tree.children(holder.id).filter((c) => c.kind !== 'param')[0] === n
+			? 'then'
+			: 'else';
+	}
+
+	/** What an `if` tests; an `else if` is one of the branches of the `if` around it. */
+	private conditionOf(n: TkGraphNode): string | null {
+		let first = n;
+		let branch = 0;
+		for (;;) {
+			const holder = first.parent ? this.tree.byId.get(first.parent) : undefined;
+			if (holder?.metaclass !== 'IfActionUsage') break;
+			first = holder;
+			branch++;
+		}
+		const step = this.stepOf(first);
+		return step?.kind === 'if' ? (step.branches[branch]?.condition ?? null) : null;
 	}
 
 	/**

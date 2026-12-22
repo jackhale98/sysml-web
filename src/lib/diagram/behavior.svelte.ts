@@ -22,6 +22,7 @@ import {
 	type FlowEnd,
 	type TransitionSpec
 } from './behaviorEdits.ts';
+import { readStep, type StepKind, type StepSpec } from './flowSteps.ts';
 import type { DrawnEdge, DrawnNode } from './drawing.ts';
 import type { ModelContext, Plan } from './relationships.ts';
 import type { XY } from './positions.ts';
@@ -68,6 +69,7 @@ export type BehaviorForm = XY & {
 		  })
 		| (Form & { kind: 'branch'; initial: string; plan: (guard: string) => Plan | string })
 		| { kind: 'state'; state: ModelElement }
+		| { kind: 'step'; step: ModelElement; does: StepKind; initial: StepSpec }
 	);
 
 /** A drawn line by what it joins, which an edit elsewhere doesn't change. */
@@ -286,5 +288,16 @@ export class Behavior {
 		await canvas.settle();
 		const state = canvas.elementOf(id);
 		if (state && isState(state)) this.form = { kind: 'state', state, ...at, focus: id };
+	}
+
+	/** What a step of a flow sends, waits for, sets or tests. */
+	async openStep(id: string, point?: XY) {
+		const canvas = this.#canvas;
+		const at = canvas.formAt(point ?? canvas.underNode(id));
+		await canvas.settle();
+		const step = canvas.elementOf(id);
+		const read = step && readStep(step, canvas.ctx);
+		if (read)
+			this.form = { kind: 'step', step, does: read.kind, initial: read.spec, ...at, focus: id };
 	}
 }

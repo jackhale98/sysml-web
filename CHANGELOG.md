@@ -28,6 +28,10 @@ copy you are running.
 - **Sequence diagrams can be edited**: add who takes part, drag from one
   lifeline to another to draw a message, and change, reorder or delete it, on a
   computer or a phone. Before, they could only be read.
+- **Action flows draw every kind of step**: `if` with its branches, loops, and
+  steps that send, wait or set a value, each showing what it does. Add them
+  and change them on the diagram. Steps inside an `else` or a loop are now in
+  the explorer and in search too.
 - **Move to** another package, part or file, and **Move up** or **down**;
   references follow.
 

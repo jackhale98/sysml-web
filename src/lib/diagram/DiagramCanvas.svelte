@@ -39,7 +39,8 @@
 	import type { Engine } from '#lib/engine/client.ts';
 	import { latestOnly } from '#lib/engine/latest.ts';
 	import type { DiagramGraph, DiagramView } from '#lib/engine/types.ts';
-	import type { ModelElement } from '#lib/project/elements.ts';
+	import { byteToUtf16, type ModelElement } from '#lib/project/elements.ts';
+	import { lineEnd } from './splices.ts';
 	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import { theme } from '#lib/ui/theme.svelte.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
@@ -91,9 +92,18 @@
 	import { provideLabels } from './labels.svelte.ts';
 	import { MAX_NODES, nodeSize } from './layout.ts';
 	import { ownersOf, qualifiedName, resolveNode } from './model.ts';
-	import BehaviorAddForm, { type BehaviorAddChoice } from './BehaviorAddForm.svelte';
+	import BehaviorAddForm, { type AddPlace, type BehaviorAddChoice } from './BehaviorAddForm.svelte';
 	import { Behavior, refOf, type Canvas } from './behavior.svelte.ts';
 	import BehaviorForms from './BehaviorForms.svelte';
+	import {
+		insidePlace,
+		isStepKind,
+		planAddStep,
+		planNameStep,
+		readStep,
+		stepHelp,
+		stepPlaces
+	} from './flowSteps.ts';
 	import FormPanel from './FormPanel.svelte';
 	import HiddenPanel from './HiddenPanel.svelte';
 	import ConfigurationPicker from '#lib/workbench/ConfigurationPicker.svelte';
@@ -229,9 +239,12 @@
 		new DiagramEditing({
 			rename: (id, name) => {
 				const element = elementOf(id);
-				return element
-					? renameElement(workspace, element, name)
-					: Promise.resolve('This node is not an element of the model.');
+				if (element) return renameElement(workspace, element, name);
+				const at = unnamedStep(id);
+				const plan = at ? planNameStep(at, name, ctx) : 'This node is not an element of the model.';
+				return typeof plan === 'string'
+					? Promise.resolve(plan)
+					: applySteps(workspace, plan.label, plan.steps, checkSyntax);
 			},
 			menu: (id, point) => openNodeMenu(id, point),
 			editEdge: (id, point) => void behaviors.edit(id, point)
@@ -318,15 +331,17 @@
 		return false;
 	}
 	/** Where Add puts a new state or step: the machine, or (a nested state) the selected state. */
-	const behaviorOwners = $derived.by(() => {
+	const addPlaces = $derived.by((): AddPlace[] => {
 		if (!subject) return [];
-		const inside =
-			view === 'states' && selected && isState(selected) && within(selected, subject)
-				? [selected]
-				: [];
-		return [subject, ...inside];
+		if (view === 'actions') return stepPlaces(subject, selected, ctx);
+		const inside = selected && isState(selected) && within(selected, subject) ? [selected] : [];
+		return [subject, ...inside].map((o, i) => ({
+			key: o.key,
+			label: i ? `Inside ${o.label}` : o.label,
+			owner: o
+		}));
 	});
-	/** Add, opened from a state's menu, puts the new state inside it. */
+	/** Add, opened from a state's or a step's menu, puts the new one inside it (the key of the place). */
 	let addInside = $state<string | null>(null);
 	// ---- Use case diagrams: boundaries drawn around their use cases, wherever they are ----
 
@@ -401,6 +416,27 @@
 			if (known && named(known)) return known;
 		}
 		return resolveNode(id, node?.data.node.is_definition, scope, workspace.elements, owners);
+	}
+
+	/** Where a step without a name is written, on an action flow. */
+	function unnamedStep(id: string) {
+		const node = nodes.find((n) => n.id === id)?.data;
+		const at = node?.elementKey ? undefined : node?.node.element;
+		return view === 'actions' && !configuration && at && !at.file.startsWith('libraries/')
+			? at
+			: undefined;
+	}
+
+	/** The branch of an `if` a `then` or `else` box is, as a place to add to. */
+	function branchAt(id: string): { of: ModelElement; place: string } | undefined {
+		const node = nodes.find((n) => n.id === id)?.data.node;
+		if (view !== 'actions' || configuration || !node || node.stereotype || node.element) return;
+		const box = /^(.+?)((?:\.else)*)\.(then|else)$/.exec(id);
+		const of = box ? elementOf(box[1]!) : undefined;
+		if (!box || !of || isLibrary(of)) return;
+		const depth = box[2]!.length / '.else'.length;
+		const clause = box[3] === 'then' && depth ? `else if${depth > 1 ? ` ${depth}` : ''}` : box[3];
+		return { of, place: `${of.key}#${clause}` };
 	}
 
 	const isLibrary = (e: ModelElement) => e.file.startsWith('libraries/');
@@ -879,15 +915,17 @@
 	}
 
 	/** The Add form's plan for a state, a value, an action or a control node. */
-	function planAdd(owner: ModelElement, choice: BehaviorAddChoice): Plan | string {
+	function planAdd({ owner, clause }: AddPlace, choice: BehaviorAddChoice): Plan | string {
 		const o = fresh(owner);
+		if (isStepKind(choice.kind))
+			return planAddStep(o, choice.kind, choice.name, choice.step, choice.start, ctx, clause);
 		switch (choice.kind) {
 			case 'state':
 				return planAddState(o, choice.name, choice.start, ctx);
 			case 'value':
 				return planAddValue(o, choice.name, choice.type, choice.value, ctx);
 			default:
-				return planAddFlowNode(o, choice.kind, choice.name, choice.start, ctx);
+				return planAddFlowNode(o, choice.kind, choice.name, choice.start, ctx, { clause });
 		}
 	}
 
@@ -895,7 +933,7 @@
 	async function addBehavior(
 		plan: Plan,
 		choice: BehaviorAddChoice,
-		o: ModelElement
+		{ owner: o }: AddPlace
 	): Promise<string | null> {
 		const error = await applySteps(workspace, plan.label, plan.steps, checkSyntax);
 		if (error) return error;
@@ -920,6 +958,15 @@
 		return null;
 	}
 
+	/** The Add form, for something that goes inside a state or a step (`place`: see `addPlaces`). */
+	function openAddInside(element: ModelElement, place: string) {
+		menu = null;
+		ui.select(element.key, 'diagram');
+		addInside = place;
+		lastClick = null;
+		popover = 'add';
+	}
+
 	// ---- Menus, rename, delete ----
 
 	function openNodeMenu(id: string, point?: XY) {
@@ -928,6 +975,8 @@
 		if (!node) return;
 		const items: MenuItem[] = [];
 		const own = element && !isLibrary(element);
+		const unnamed = unnamedStep(id);
+		const branch = element ? undefined : branchAt(id);
 		if (own && behavior && view === 'states' && isState(element)) {
 			const region = owners.get(element.key);
 			items.push({
@@ -947,16 +996,17 @@
 				{
 					label: 'Add a state inside',
 					icon: Plus,
-					run: () => {
-						ui.select(element.key, 'diagram');
-						addInside = element.key;
-						lastClick = null;
-						popover = 'add';
-					}
+					run: () => openAddInside(element, element.key)
 				},
 				{ label: 'Rename', icon: Pencil, shortcut: 'F2', run: () => editing.startRename(id) }
 			);
 		} else if (own && behavior && view === 'actions' && isFlowNode(element)) {
+			if (readStep(element, ctx))
+				items.push({
+					label: 'What it does…',
+					icon: ListTodo,
+					run: () => void behaviors.openStep(id, point)
+				});
 			items.push({
 				label: element.kind === 'decision_node' ? 'Add a branch from here' : 'Add what comes next',
 				icon: ArrowRight,
@@ -977,12 +1027,36 @@
 					icon: CircleStop,
 					run: behaviors.onSettled(id, (e) => planSuccession(e, 'done', null, ctx))
 				});
+			const inside = insidePlace(element, ctx);
+			if (inside)
+				items.push({
+					label: 'Add a step inside',
+					icon: Plus,
+					run: () => openAddInside(element, inside)
+				});
 			items.push({
 				label: 'Rename',
 				icon: Pencil,
 				shortcut: 'F2',
 				run: () => editing.startRename(id)
 			});
+		} else if (branch) {
+			items.push({
+				label: 'Add a step here',
+				icon: Plus,
+				run: () => openAddInside(branch.of, branch.place)
+			});
+		} else if (unnamed) {
+			items.push(
+				{
+					label: 'Give it a name',
+					detail: 'So lines can be drawn to it',
+					icon: Pencil,
+					shortcut: 'F2',
+					run: () => editing.startRename(id)
+				},
+				{ label: 'Show in text', icon: FileCode, run: () => showAt(unnamed) }
+			);
 		} else if (own) {
 			if (canOwnMembers(element.kind, element.isDefinition) && !configuration)
 				items.push({
@@ -1094,6 +1168,13 @@
 	function showInText(element: ModelElement) {
 		ui.open({ kind: 'file', path: element.file });
 		ui.select(element.key, 'diagram');
+	}
+
+	/** Show where a step without a name of its own is written: its line. */
+	function showAt(at: { file: string; start_byte: number }) {
+		const text = ctx.textOf(at.file) ?? '';
+		const from = byteToUtf16(text, at.start_byte);
+		ui.revealText(at.file, from, lineEnd(text, from));
 	}
 
 	function startRenameSelected() {
@@ -1640,7 +1721,7 @@
 		}
 		if (
 			(event.key === 'F2' || (event.key === 'Enter' && node?.data.selected)) &&
-			node?.data.editable
+			(node?.data.editable || (event.key === 'F2' && unnamedStep(id)))
 		) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -1765,7 +1846,7 @@
 				The elements are still in the model; this diagram only leaves them out.
 			</EmptyState>
 		</div>
-	{:else if status === 'ready' && nodes.length === 0}
+	{:else if status === 'ready' && nodes.length === 0 && popover !== 'add'}
 		<div class="empty-diagram">
 			<EmptyState
 				title="Nothing to show in this view yet."
@@ -2096,16 +2177,20 @@
 {#snippet behaviorAdd()}
 	<BehaviorAddForm
 		view={view as 'states' | 'actions'}
-		owners={behaviorOwners}
+		places={addPlaces}
 		flat={narrow}
-		initialOwner={addInside}
+		initialPlace={addInside}
+		help={(o) => stepHelp(o, ctx)}
 		plan={planAdd}
-		suggest={(o, kind) =>
-			suggestName(o, kind === 'decide' ? 'decision' : kind === 'action' ? 'step' : kind, ctx)}
-		starts={(o) => (view === 'states' ? !!startOf(o, ctx) : flowStarts(o, ctx))}
+		suggest={(o, kind) => suggestName(o, kind === 'decide' ? 'decision' : kind, ctx)}
+		starts={(p) =>
+			view === 'states' ? !!startOf(p.owner, ctx) : flowStarts(p.owner, ctx, p.clause)}
 		prepare={settle}
 		onapply={addBehavior}
-		oncancel={() => (popover = null)}
+		oncancel={() => {
+			popover = null;
+			addInside = null;
+		}}
 	/>
 {/snippet}
 

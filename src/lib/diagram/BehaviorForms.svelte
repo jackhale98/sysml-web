@@ -3,7 +3,9 @@
 	import type { Behavior, Canvas } from './behavior.svelte.ts';
 	import { planStateAction, signalChoices, stateActions, valuesAround } from './behaviorEdits.ts';
 	import BranchForm from './BranchForm.svelte';
+	import { planEditStep, stepHelp } from './flowSteps.ts';
 	import StateActionsForm from './StateActionsForm.svelte';
+	import StepForm from './StepForm.svelte';
 	import TransitionForm from './TransitionForm.svelte';
 
 	let {
@@ -51,6 +53,16 @@
 		current={stateActions(state, canvas.ctx)}
 		values={valuesAround(state, canvas.ctx)}
 		plan={(kind, action) => planStateAction(state, kind, action, canvas.ctx)}
+		{...shared}
+	/>
+{:else if form?.kind === 'step'}
+	{@const step = behavior.fresh(form.step)}
+	<StepForm
+		name={step.label}
+		kind={form.does}
+		initial={form.initial}
+		help={stepHelp(canvas.ctx.owners.get(step.key) ?? step, canvas.ctx)}
+		plan={(spec) => planEditStep(behavior.fresh(step), spec, canvas.ctx)}
 		{...shared}
 	/>
 {/if}

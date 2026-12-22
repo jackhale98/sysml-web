@@ -183,6 +183,14 @@ describe('buildSvg', () => {
 		expect(svg).toContain(`stroke="${requirement.line}"`);
 	});
 
+	it('fills an icon that is solid on the screen, like the send symbol', () => {
+		const node = placed(graphNode({ id: 'a', label: 'a', stereotype: '<<send>>' }), 0, 0);
+		node.icon = [['path', { d: 'M2 5H14L22 12Z', fill: 'currentColor' }]];
+		const { svg } = buildSvg({ title: 'afv [A]', view: 'actions', nodes: [node], edges: [] });
+		const [path] = /<path d="M2 5H14L22 12Z"[^>]*>/.exec(svg)!;
+		expect(path).toMatch(/fill="#[0-9a-f]{6}"/);
+	});
+
 	it('draws the kind icon from its shapes, keeping only geometry', () => {
 		const node = placed(graphNode({ id: 'a', label: 'a', stereotype: '<<part>>' }), 0, 0);
 		node.icon = [

@@ -38,6 +38,7 @@ import {
 	STATEMENT,
 	patchPlan
 } from './splices.ts';
+import { clauseAround, clausesIn, within } from './flowClauses.ts';
 import { bodyOf, removeStatement } from './textpatch.ts';
 
 const INDENT = '    ';
@@ -112,14 +113,20 @@ function unique(base: string, taken: Iterable<string>): string {
 }
 
 /** Names of the members `owner` declares. */
-function memberNames(owner: ModelElement, ctx: ModelContext): string[] {
+export function memberNames(owner: ModelElement, ctx: ModelContext): string[] {
 	return ctx.elements.filter((e) => ctx.owners.get(e.key)?.key === owner.key).map((e) => e.name);
 }
 
-/** Direct members of `owner` that satisfy `test`, in text order. */
+/** Direct members of `owner` that satisfy `test`, in text order; of one clause of an `if`, only its own. */
 function membersOf(owner: ModelElement, ctx: ModelContext, test: (e: ModelElement) => boolean) {
 	return ctx.elements
-		.filter((e) => ctx.owners.get(e.key)?.key === owner.key && test(e))
+		.filter(
+			(e) =>
+				ctx.owners.get(e.key)?.key === owner.key &&
+				e.span.start_byte >= owner.span.start_byte &&
+				e.span.end_byte <= owner.span.end_byte &&
+				test(e)
+		)
 		.sort((a, b) => a.span.start_byte - b.span.start_byte);
 }
 
@@ -141,7 +148,7 @@ export function transitionName(
 }
 
 /** A condition or value as the emulator reads it; a message when it can't. */
-function checkExpression(text: string, what: string): string | null {
+export function checkExpression(text: string, what: string): string | null {
 	try {
 		parseExpr(text);
 		return null;
@@ -379,7 +386,7 @@ export function effectDisplay(written: string): string {
 }
 
 /** The trigger, as `accept` writes it (without `accept`); a message when it is not valid. */
-function triggerClause(
+export function triggerClause(
 	trigger: Trigger,
 	signalRef: string,
 	seconds = 'SI::s'
@@ -444,7 +451,7 @@ export function signalChoices(ctx: ModelContext): ModelElement[] {
 }
 
 /** How seconds are written where `element` is: `s` under `import SI::*;`, else `SI::s`. */
-function secondsUnit(element: ModelElement, ctx: ModelContext): string {
+export function secondsUnit(element: ModelElement, ctx: ModelContext): string {
 	for (const at of ownerChain(element, ctx)) {
 		if (at.kind !== 'package') continue;
 		const text = ctx.textOf(at.file);
@@ -464,7 +471,7 @@ export function packageOf(element: ModelElement, ctx: ModelContext): ModelElemen
 }
 
 /** The chain of owners of `e`, nearest first. */
-function ownerChain(e: ModelElement, ctx: ModelContext): ModelElement[] {
+export function ownerChain(e: ModelElement, ctx: ModelContext): ModelElement[] {
 	const out: ModelElement[] = [];
 	for (let at = ctx.owners.get(e.key); at; at = ctx.owners.get(at.key)) out.push(at);
 	return out;
@@ -555,6 +562,29 @@ function clausesOf(
 export function signalSplice(text: string, pkg: ModelElement, name: string): Splice | null {
 	const [from, to] = rangeOf(text, pkg);
 	return appendMembers(text, from, to, [`item def ${name};`]);
+}
+
+/** How a signal or payload is written inside `subject`, with the item def it needs when it is new. */
+export function signalRef(
+	payload: string,
+	subject: ModelElement,
+	text: string,
+	ctx: ModelContext
+): { ref: string; splices: Splice[]; declares: string | null } | string {
+	const name = signalName(payload);
+	if (!name) return { ref: '', splices: [], declares: null };
+	const existing = findSignal(name, ctx);
+	if (existing)
+		return {
+			ref: referenceFrom(existing, subject, ctx.owners, ctx.textOf),
+			splices: [],
+			declares: null
+		};
+	if (name.includes('::')) return { ref: name, splices: [], declares: null };
+	const pkg = packageOf(subject, ctx);
+	const splice = pkg?.file === subject.file ? signalSplice(text, pkg, name) : null;
+	if (!splice) return `There is no package to declare ${name} in; add it as an item def first.`;
+	return { ref: name, splices: [splice], declares: name };
 }
 
 /**
@@ -812,10 +842,13 @@ export function planSuccession(
 	ctx: ModelContext
 ): Plan | string {
 	if (from === 'done' || to === 'start') return 'A flow ends at done and begins at start.';
-	const owner = flowOwner(from, to, ctx);
-	if (!owner) return 'These are not steps of the same action.';
-	const text = ctx.textOf(owner.file);
-	if (text === undefined) return `${owner.file} is not in the project.`;
+	const around = flowOwner(from, to, ctx);
+	if (!around) return 'These are not steps of the same action.';
+	const text = ctx.textOf(around.file);
+	if (text === undefined) return `${around.file} is not in the project.`;
+	const ends = [from, to].filter((e) => typeof e !== 'string');
+	const owner = clauseAround(text, around, ends);
+	if (!owner) return `These are in different branches of ${around.label}.`;
 	const name = (e: FlowEnd) => (typeof e === 'string' ? e : referenceWithin(e, owner, ctx));
 	const label = (e: FlowEnd) => (typeof e === 'string' ? e : e.label);
 	const a = name(from);
@@ -906,30 +939,51 @@ function nodeSplice(
 }
 
 /** What the Add form can put in an action flow. */
-export type FlowNodeKind = 'action' | 'decide' | 'merge' | 'fork' | 'join';
+export type FlowNodeKind =
+	'action' | 'send' | 'accept' | 'assign' | 'if' | 'loop' | 'decide' | 'merge' | 'fork' | 'join';
 
-/** Add an action or control node to `owner`; `start` also makes the flow begin with it. */
+/** A step as it will be written (`flowSteps.ts`): its lines, and a definition it needs. */
+export interface WrittenStep {
+	lines: string[];
+	splices?: Splice[];
+	declares?: string | null;
+}
+
+/**
+ * Add a step or control node to `owner` (in one `clause` of it, for an `if`);
+ * `start` also makes the flow begin with it. `written` is for steps that say more than a name.
+ */
 export function planAddFlowNode(
-	owner: ModelElement,
+	whole: ModelElement,
 	kind: FlowNodeKind,
 	rawName: string,
 	start: boolean,
-	ctx: ModelContext
+	ctx: ModelContext,
+	{ clause, written }: { clause?: string | undefined; written?: WrittenStep | undefined } = {}
 ): Plan | string {
 	if (!rawName.trim()) return 'Give it a name.';
 	const name = formatName(rawName);
-	if (memberNames(owner, ctx).includes(name)) return `${owner.label} already has ${name}.`;
-	const text = ctx.textOf(owner.file);
-	if (text === undefined) return `${owner.file} is not in the project.`;
-	const statement = `${kind} ${name};`;
+	if (memberNames(whole, ctx).includes(name)) return `${whole.label} already has ${name}.`;
+	const text = ctx.textOf(whole.file);
+	if (text === undefined) return `${whole.file} is not in the project.`;
+	const lines = written?.lines ?? [`${kind} ${name};`];
+	const place = clause ? clausesIn(text, whole).find((c) => c.id === clause) : undefined;
+	if (clause && !place) return `${whole.label} no longer has this branch.`;
+	const owner = place ? within(text, whole, place) : whole;
 	const succession = `first start then ${name};`;
-	const members = [statement, ...(start ? [succession] : [])];
+	const members = [...lines, ...(start ? [succession] : [])];
 	const [from, to] = rangeOf(text, owner);
-	const splices: Splice[] = [];
-	const node = nodeSplice(text, owner, ctx, [statement]);
-	const append = node ? [] : [statement];
+	const splices: Splice[] = [...(written?.splices ?? [])];
+	const node = place?.missing ? null : nodeSplice(text, owner, ctx, lines);
+	const append = node ? [] : [...lines];
 	if (node) splices.push(node);
-	if (start) {
+	if (place?.missing) {
+		// Its first step: the `else` comes with it.
+		const indent = indentOf(text, from - 1);
+		const body = members.map((m) => `${indent}${INDENT}${m}\n`).join('');
+		splices.push({ from, to: from, insert: ` else {\n${body}${indent}}` });
+		append.length = 0;
+	} else if (start) {
 		const s = successionSplice(text, owner, [succession]);
 		if (s) splices.push(s);
 		else append.push(succession);
@@ -939,16 +993,13 @@ export function planAddFlowNode(
 		if (!s) return `Could not read the body of ${owner.label}.`;
 		splices.push(s);
 	}
-	const splice = splices;
-	const what = { action: 'action', decide: 'decision', merge: 'merge', fork: 'fork', join: 'join' }[
-		kind
-	];
+	const what = kind === 'decide' ? 'decision' : written ? 'step' : kind;
 	return patchPlan(
 		owner.file,
 		text,
-		applySplices(text, splice),
+		applySplices(text, splices),
 		start ? `Added ${what} ${name}, where ${owner.label} starts` : `Added ${what} ${name}`,
-		members.join('\n')
+		(written?.declares ? `item def ${written.declares};\n` : '') + members.join('\n')
 	);
 }
 
@@ -1087,8 +1138,11 @@ export function planRemoveNode(
 // ---------------------------------------------------------------- for the forms
 
 /** Whether an action flow says where it starts (`first start …`). */
-export function flowStarts(owner: ModelElement, ctx: ModelContext): boolean {
-	const text = ctx.textOf(owner.file);
+export function flowStarts(whole: ModelElement, ctx: ModelContext, clause?: string): boolean {
+	const text = ctx.textOf(whole.file);
+	const place = text && clause ? clausesIn(text, whole).find((c) => c.id === clause) : undefined;
+	if (place?.missing) return false;
+	const owner = place ? within(text!, whole, place) : whole;
 	return !!text && statementsIn(text, owner, /first\s+start\b[^;{}]*;/).found.length > 0;
 }
 
