@@ -114,6 +114,7 @@
 	} from './behaviorEdits.ts';
 	import NodeMenu, { type MenuItem } from './NodeMenu.svelte';
 	import {
+		changeLayout,
 		LAYOUT_FILE,
 		NOTHING_CHANGED,
 		diagramKey,
@@ -122,7 +123,6 @@
 		parseShown,
 		placeAround,
 		renamedNode,
-		serializeLayout,
 		withPositions,
 		withShown,
 		type DiagramShown,
@@ -495,17 +495,30 @@
 
 	/** Pin positions (merged), or clear this diagram's with `null`. */
 	function savePositions(update: Record<string, XY> | null, drop: string[] = []) {
+		const refused = writeLayout(workspace, (file) => {
+			if (drop.length && file[layoutKey]) {
+				const kept = { ...file[layoutKey] };
+				for (const id of drop) delete kept[id];
+				file = { ...file, [layoutKey]: kept };
+			}
+			return { file: withPositions(file, layoutKey, update) };
+		});
+		// Said once: positions are saved with every drag.
+		if (refused && refused !== positionsRefused) toasts.show(refused, { tone: 'error' });
+		positionsRefused = refused;
+	}
+	let positionsRefused: string | null = null;
+
+	/** Change the layout file, or say why it can't be written. */
+	function writeLayout(
+		workspace: Workspace,
+		change: Parameters<typeof changeLayout>[1]
+	): string | null {
 		const current = workspace.text(LAYOUT_FILE);
-		let file = parseLayout(current);
-		if (drop.length && file[layoutKey]) {
-			const kept = { ...file[layoutKey] };
-			for (const id of drop) delete kept[id];
-			file = { ...file, [layoutKey]: kept };
-		}
-		file = withPositions(file, layoutKey, update);
-		const text = serializeLayout(file, parseShown(current));
-		if (text === (current ?? '{}\n')) return;
-		workspace.setText(LAYOUT_FILE, text);
+		const next = changeLayout(current, change);
+		if ('refused' in next) return next.refused;
+		if (next.text !== (current ?? '{}\n')) workspace.setText(LAYOUT_FILE, next.text);
+		return null;
 	}
 
 	/** What this diagram hides, and adds to what its scope draws (kept in the layout file). */
@@ -514,13 +527,8 @@
 	);
 
 	/** Change what this diagram hides or adds; part of the undoable step `workspace` belongs to. */
-	function saveShown(workspace: Workspace, change: Partial<DiagramShown>) {
-		const current = workspace.text(LAYOUT_FILE);
-		const text = serializeLayout(
-			parseLayout(current),
-			withShown(parseShown(current), layoutKey, change)
-		);
-		if (text !== (current ?? '{}\n')) workspace.setText(LAYOUT_FILE, text);
+	function saveShown(workspace: Workspace, change: Partial<DiagramShown>): string | null {
+		return writeLayout(workspace, (_, shown) => ({ shown: withShown(shown, layoutKey, change) }));
 	}
 
 	/**
@@ -1735,8 +1743,8 @@
 				if (refused) return refused;
 			}
 			if (wasAdded.length)
-				saveShown(workspace, { added: shown.added.filter((q) => !wasAdded.includes(q)) });
-			else if (unexposed.stillShown) saveShown(workspace, { hidden: [...shown.hidden, id] });
+				return saveShown(workspace, { added: shown.added.filter((q) => !wasAdded.includes(q)) });
+			if (unexposed.stillShown) return saveShown(workspace, { hidden: [...shown.hidden, id] });
 			return null;
 		});
 		if (error) toasts.show(error, { tone: 'error' });
@@ -1808,11 +1816,11 @@
 				const refused = await applySteps(workspace, label, exposed.steps, checkSyntax);
 				if (refused) return refused;
 			}
-			saveShown(workspace, {
+			if (savedView && !unhide.length) return null;
+			return saveShown(workspace, {
 				hidden: shown.hidden.filter((h) => !unhide.some((u) => u.id === h)),
 				added: savedView ? shown.added : [...shown.added, ...rest.map((n) => n.qualified)]
 			});
-			return null;
 		});
 		if (error) return error;
 		if (savedView) addedCheck = { keys: [...keys], after };
@@ -1906,24 +1914,18 @@
 		const error = await undoable(workspace, plan.label, async (workspace) => {
 			const refused = await applySteps(workspace, plan.label, plan.steps, checkSyntax);
 			if (refused) return refused;
-			if (nextKey && nextKey !== layoutKey) {
-				const current = workspace.text(LAYOUT_FILE);
-				const positions = parseLayout(current);
-				const kept = parseShown(current);
-				const moved = withPositions(
+			if (!nextKey || nextKey === layoutKey) return null;
+			if (!Object.keys(storedPositions()).length && shown === NOTHING_CHANGED) return null;
+			return writeLayout(workspace, (positions, kept) => ({
+				file: withPositions(
 					positions,
 					nextKey,
 					Object.fromEntries(
 						Object.entries(positions[layoutKey] ?? {}).map(([id, [x, y]]) => [id, { x, y }])
 					)
-				);
-				const text = serializeLayout(
-					moved,
-					kept[layoutKey] ? withShown(kept, nextKey, kept[layoutKey]) : kept
-				);
-				if (text !== (current ?? '{}\n')) workspace.setText(LAYOUT_FILE, text);
-			}
-			return null;
+				),
+				...(kept[layoutKey] ? { shown: withShown(kept, nextKey, kept[layoutKey]) } : {})
+			}));
 		});
 		if (error) toasts.show(error, { tone: 'error' });
 	}
@@ -1935,12 +1937,12 @@
 			names.length === 1
 				? `Showed ${names[0]} again on this diagram`
 				: `Showed ${names.length} hidden elements again on this diagram`;
-		await undoable(workspace, label, async (workspace) => {
+		const error = await undoable(workspace, label, async (workspace) =>
 			saveShown(workspace, {
 				hidden: ids === 'all' ? [] : shown.hidden.filter((h) => !ids.includes(h))
-			});
-			return null;
-		});
+			})
+		);
+		if (error) toasts.show(error, { tone: 'error' });
 	}
 
 	function askDeleteEdge(edge: Edge<SysmlEdgeData>) {
