@@ -15,7 +15,24 @@
  *       :>> status = MitigationStatus::proposed;
  *   }
  */
+import type { FmeaLineInfo } from '#lib/engine/types.ts';
 import { docComment, name as sysmlName, skipTrivia } from './sysml';
+
+/**
+ * The line that was shown, as the model has it now (`now`, of the same element
+ * as `were`): lines move while someone types above them. Undefined when lines
+ * of its failure mode came or went, so it can't be told which one it is.
+ */
+export function sameLine(
+	shown: FmeaLineInfo,
+	were: readonly FmeaLineInfo[],
+	now: readonly FmeaLineInfo[]
+): FmeaLineInfo | undefined {
+	const alike = (list: readonly FmeaLineInfo[]) =>
+		list.filter((l) => l.file === shown.file && l.failureMode === shown.failureMode);
+	const [before, after] = [alike(were), alike(now)];
+	return before.length === after.length ? after[before.indexOf(shown)] : undefined;
+}
 
 /** The `@…` annotation written at a line (1-based): from its `@` to its closing `}` (or `;`). */
 export function annotationAt(

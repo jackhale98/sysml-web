@@ -39,7 +39,7 @@
 		duplicateElement,
 		renameElement
 	} from './actions.ts';
-	import { ownersOf } from '#lib/diagram/model.ts';
+	import { modelContext } from '#lib/diagram/modelContext.ts';
 	import { planLinkRemoval } from '#lib/diagram/relationships.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import AddForm from './AddForm.svelte';
@@ -86,18 +86,10 @@
 	/** Take a satisfy or verify statement out of the model (one undoable step, with a toast). */
 	async function unlink(kind: 'satisfy' | 'verify', by: string) {
 		if (!element) return;
-		const plan = planLinkRemoval(
-			kind,
-			element,
-			by,
-			{
-				elements: workspace.elements,
-				owners: ownersOf(workspace.tree),
-				textOf: (path) => workspace.text(path),
-				analyses: Object.values(workspace.analyses)
-			},
-			requirement?.linkIds[by]
-		);
+		const [asked, byId] = [element, requirement?.linkIds[by]];
+		await workspace.whenSettled();
+		const now = workspace.current(asked) ?? asked;
+		const plan = planLinkRemoval(kind, now, by, modelContext(workspace), byId);
 		const error =
 			typeof plan === 'string' ? plan : await applySteps(workspace, plan.label, plan.steps);
 		if (error) toasts.show(error, { tone: 'error' });
@@ -378,7 +370,6 @@
 						kind="satisfy"
 						linked={requirement.satisfiedBy.map(traceTarget)}
 						{workspace}
-						{engine}
 						bind:open={satisfyOpen}
 					/>
 				{/if}
@@ -401,7 +392,6 @@
 						kind="verify"
 						linked={requirement.verifiedBy.map(traceTarget)}
 						{workspace}
-						{engine}
 					/>
 				{/if}
 			</section>

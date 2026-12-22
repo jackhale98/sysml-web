@@ -1,5 +1,6 @@
 /**
- * The model as the diagram edits read it (`ModelContext`), and the check
+ * The model as the diagram edits read it (`ModelContext`): the elements,
+ * and the texts their places are in, even while someone types. And the check
  * that refuses a text patch adding syntax errors: shared by the canvas and
  * the inspector.
  */
@@ -12,7 +13,7 @@ export function modelContext(workspace: Workspace): ModelContext {
 	return {
 		elements: workspace.elements,
 		owners: ownersOf(workspace.tree),
-		textOf: (path: string) => workspace.text(path),
+		textOf: (path: string) => workspace.analysedText(path),
 		analyses: Object.values(workspace.analyses)
 	};
 }

@@ -100,6 +100,8 @@ const ANALYSIS_DELAY_MS = 250;
  */
 const SLOW_ANALYSIS_MS = 2000;
 const SLOW_DELAY_MS = 1000;
+/** How long an edit waits for the model to be read again before it gives up (ms). */
+const SETTLE_PATIENCE_MS = 30_000;
 const UNDO_LIMIT = 50;
 
 /**
@@ -279,6 +281,7 @@ export class Workspace {
 				this.queued = false;
 				void this.analyse();
 			}
+			this.tellWaiting();
 		}
 	}
 
@@ -302,6 +305,7 @@ export class Workspace {
 			if (files.some((f) => this.files[f.path] !== f.text)) return;
 			this.analyses = Object.fromEntries(files.map((f, i) => [f.path, results[i]!]));
 			this.analysedTexts = Object.fromEntries(files.map((f) => [f.path, f.text]));
+			this.tellWaiting();
 			// For measurements (tests/perf): when each analysis reached the page.
 			performance.mark('sysml:analysed');
 			if (this.engineError) {
@@ -371,14 +375,89 @@ export class Workspace {
 		return this.modelPaths.every((p) => this.analysedTexts[p] === this.files[p]);
 	}
 
+	/**
+	 * A file's text as the analysis read it: what the places of its elements
+	 * are in, so what an edit planned from them is made against. Planned on it,
+	 * an edit is refused when the file has changed since (`applySteps`).
+	 */
+	analysedText(path: string): string | undefined {
+		return path in this.files ? (this.analysedTexts[path] ?? this.files[path]) : undefined;
+	}
+
+	/**
+	 * Wait until the analyses are of the files as they are now, before planning
+	 * an edit from the elements and their places. A pending analysis starts at
+	 * once. False when there won't be one soon (it failed, or typing goes on).
+	 */
+	async whenSettled(patience = SETTLE_PATIENCE_MS): Promise<boolean> {
+		const until = performance.now() + patience;
+		while (!this.settled) {
+			if (this.timer !== undefined) this.analyseSoon(0);
+			else if (!this.inFlight && !this.queued) return false;
+			const left = until - performance.now();
+			if (left <= 0) return false;
+			let stop: ReturnType<typeof setTimeout> | undefined;
+			await new Promise<void>((resolve) => {
+				this.waiting.add(resolve);
+				stop = setTimeout(resolve, left);
+			});
+			clearTimeout(stop);
+		}
+		return true;
+	}
+
+	// Bookkeeping, deliberately not reactive.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	private waiting = new Set<() => void>();
+
+	/** An analysis came in, or ended without one: those waiting (`whenSettled`) look again. */
+	private tellWaiting() {
+		const waiting = [...this.waiting];
+		this.waiting.clear();
+		for (const resolve of waiting) resolve();
+	}
+
+	/** An element as the model has it now (its id survives edits that move it in the text). */
+	current(element: ModelElement): ModelElement | undefined {
+		return element.id
+			? this.elements.find((e) => e.id === element.id)
+			: this.elements.find((e) => e.key === element.key);
+	}
+
+	/** Why a changed text can't be written: it has more syntax errors than before. Null when it hasn't. */
+	async syntaxRefusal(path: string, before: string, after: string): Promise<string | null> {
+		const engine = this.engine;
+		if (!engine || !isModelFile(path)) return null;
+		try {
+			const [was, now] = await Promise.all([
+				engine.analyze(path, before),
+				engine.analyze(path, after)
+			]);
+			return now.model.syntax_errors.length > was.model.syntax_errors.length
+				? `That change would make the SysML invalid: ${now.model.syntax_errors[0]?.message ?? 'syntax error'}`
+				: null;
+		} catch (error) {
+			return error instanceof Error ? error.message : String(error);
+		}
+	}
+
 	/** Record new text for a file (typed or applied) and re-analyse shortly. */
 	setText(path: string, text: string) {
 		if (this.files[path] === text) return;
 		this.files = { ...this.files, [path]: text };
 		this.dirty.add(path);
-		if (!isModelFile(path)) return;
+		if (isModelFile(path)) this.analyseSoon();
+	}
+
+	/** Analyse the project after a pause in typing (or `delay`). */
+	private analyseSoon(delay = this.analysisDelay()) {
 		clearTimeout(this.timer);
-		this.timer = setTimeout(() => void this.analyse(), this.analysisDelay());
+		const run = () => {
+			this.timer = undefined;
+			void this.analyse();
+		};
+		if (delay) this.timer = setTimeout(run, delay);
+		else run();
 	}
 
 	/** Editors register while open so engine edits go through their history. */
@@ -696,9 +775,7 @@ export class Workspace {
 
 	/** Analyse again soon, after files came or went. */
 	private reanalyse(...paths: string[]) {
-		if (!paths.some(isModelFile)) return;
-		clearTimeout(this.timer);
-		this.timer = setTimeout(() => void this.analyse(), this.analysisDelay());
+		if (paths.some(isModelFile)) this.analyseSoon();
 	}
 
 	/**

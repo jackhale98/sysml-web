@@ -144,15 +144,15 @@ export async function duplicateElement(
 ): Promise<{ error: string | null; copy?: ModelElement }> {
 	if (element.file.startsWith('libraries/'))
 		return { error: 'Library elements can’t be changed here.' };
+	await workspace.whenSettled();
+	element = workspace.current(element) ?? element;
 	const ctx = modelContext(workspace);
 	const owner = ctx.owners.get(element.key);
 	const plan = planDuplicate(element, ctx);
 	if (typeof plan === 'string') return { error: plan };
 	const error = await applySteps(workspace, plan.label, plan.steps, check);
 	if (error) return { error };
-	for (let i = 0; i < 200 && !workspace.settled; i++) {
-		await new Promise((done) => setTimeout(done, 40));
-	}
+	await workspace.whenSettled();
 	const now = modelContext(workspace);
 	const copy = workspace.elements.find(
 		(e) =>
@@ -306,18 +306,37 @@ export type EditStep =
 /** An edit step, or a new file of the project (undo removes it again). */
 export type WriteStep = EditStep | { kind: 'file'; path: string; text: string };
 
+const CHANGED_MEANWHILE = 'The file changed meanwhile; try again.';
+
+/**
+ * Whether a step was planned on a text its file no longer has. The engine
+ * finds an element by its id wherever it is now; without one it is found by
+ * its line, and what a declaration is set to was read from the old text.
+ */
+function outOfDate(workspace: Workspace, step: WriteStep): boolean {
+	const now = workspace.text(step.path);
+	if (step.kind === 'file' || now === undefined) return false;
+	if (step.kind === 'patch') return now !== step.before;
+	const element = step.kind === 'member' ? step.parent : step.element;
+	return (step.kind === 'declaration' || !element.id) && now !== workspace.analysedText(step.path);
+}
+
 /**
  * Apply edit steps as one undoable change, confirmed by a toast with Undo
- * ("Battery is now part of DeliveryDrone"). `check` can refuse a patched
- * text, e.g. when it would not parse.
+ * ("Battery is now part of DeliveryDrone"). Refused, with nothing changed,
+ * when a file is no longer as the plan read it. A patched text that would not
+ * parse is refused too, unless `check` decides otherwise.
  */
 export async function applySteps(
 	workspace: Workspace,
 	label: string,
 	steps: WriteStep[],
-	check?: (path: string, before: string, after: string) => Promise<string | null>
+	check: (path: string, before: string, after: string) => Promise<string | null> = (...text) =>
+		workspace.syntaxRefusal(...text)
 ): Promise<string | null> {
 	if (!steps.length) return 'Nothing to change.';
+	const changed = steps.find((s) => outOfDate(workspace, s));
+	if (changed) return CHANGED_MEANWHILE;
 	return undoable(workspace, label, async () => {
 		for (const step of steps) {
 			if (step.kind === 'file') {
@@ -363,12 +382,10 @@ export async function applySteps(
 				if (error) return error;
 				continue;
 			}
-			if (source !== step.before) return 'The file changed meanwhile; try again.';
-			const refused = check ? await check(step.path, step.before, step.after) : null;
+			if (source !== step.before) return CHANGED_MEANWHILE;
+			const refused = await check(step.path, step.before, step.after);
 			if (refused) return refused;
-			if (workspace.text(step.path) !== step.before) {
-				return 'The file changed meanwhile; try again.';
-			}
+			if (workspace.text(step.path) !== step.before) return CHANGED_MEANWHILE;
 			// Lines it adds end as the file's other lines do.
 			const change = minimalChange(step.before, step.after);
 			workspace.setText(

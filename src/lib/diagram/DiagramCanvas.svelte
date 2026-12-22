@@ -295,7 +295,7 @@
 	const ctx: ModelContext = $derived({
 		elements: workspace.elements,
 		owners,
-		textOf: (path: string) => workspace.text(path),
+		textOf: (path: string) => workspace.analysedText(path),
 		analyses: Object.values(workspace.analyses)
 	});
 
@@ -1234,9 +1234,7 @@
 	 * write in the wrong place.
 	 */
 	async function settle(): Promise<void> {
-		for (let i = 0; i < 200 && !workspace.settled; i++) {
-			await new Promise((done) => setTimeout(done, 40));
-		}
+		await workspace.whenSettled();
 		const now = workspace.sourceFiles().map((f) => f.text);
 		if (drawnTexts.length !== now.length || drawnTexts.some((t, i) => t !== now[i])) {
 			clearTimeout(timer);
@@ -1246,11 +1244,7 @@
 
 	/** The element as the model has it now (ids survive edits that move it in the text). */
 	function fresh(e: ModelElement): ModelElement {
-		return (
-			(e.id ? workspace.elements.find((x) => x.id === e.id) : undefined) ??
-			workspace.elements.find((x) => x.key === e.key) ??
-			e
-		);
+		return workspace.current(e) ?? workspace.elements.find((x) => x.key === e.key) ?? e;
 	}
 
 	/** A drawn line by what it joins, as the diagram has it now. */
@@ -1983,20 +1977,18 @@
 			};
 			return;
 		}
-		const [from, to] = edge.data?.reversed
-			? [edge.target, edge.source]
-			: [edge.source, edge.target];
-		const source = elementOf(from);
-		const target = elementOf(to);
-		if (!source || !target || !edge.data) return;
-		const plan = planEdgeRemoval(
-			edge.data.kind,
-			edge.data.label,
-			source,
-			target,
-			ctx,
-			edge.data.element
-		);
+		const planFor = (line: Edge<SysmlEdgeData>) => {
+			const [from, to] = line.data?.reversed
+				? [line.target, line.source]
+				: [line.source, line.target];
+			const source = elementOf(from);
+			const target = elementOf(to);
+			if (!source || !target || !line.data) return null;
+			const { kind, label, element } = line.data;
+			return planEdgeRemoval(kind, label, source, target, ctx, element);
+		};
+		const plan = planFor(edge);
+		if (!plan) return;
 		if (typeof plan === 'string') {
 			toasts.show(plan);
 			return;
@@ -2007,7 +1999,16 @@
 			detail: plan.label + '.',
 			statement: plan.statement,
 			action: 'Remove',
-			run: () => applySteps(workspace, plan.label, plan.steps, checkSyntax)
+			run: async () => {
+				const ref = refOf(edge);
+				await settle();
+				const now = edgeNow(ref);
+				const again = (now && planFor(now)) ?? 'This line is no longer in the model.';
+				if (typeof again === 'string') return again;
+				// Only what was shown when asked: another line may join the same two by now.
+				if (again.statement !== plan.statement) return 'This line has changed; try again.';
+				return applySteps(workspace, again.label, again.steps, checkSyntax);
+			}
 		};
 	}
 
