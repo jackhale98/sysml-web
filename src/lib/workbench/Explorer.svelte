@@ -35,6 +35,7 @@
 	import { reportEntries, reportKindOf } from '#lib/reports/kinds.ts';
 	import FilesPanel from './files/FilesPanel.svelte';
 	import { duplicateAndSelect } from './actions.ts';
+	import { addableIn, optionsFor, type AddKind } from './templates.ts';
 
 	let { workspace, ui }: { workspace: Workspace; ui: WorkbenchUi } = $props();
 
@@ -93,8 +94,21 @@
 	);
 	const viewGroups = $derived(groupViews(savedViews, (v) => v.info));
 	const runnableFlows = $derived(workspace.flows.filter((f) => f.runnable));
-	/** The "New" menu (a view, a trade study). */
+	/** The kinds "New" lists itself; "Other element" has the rest. */
+	const NEW_KINDS: AddKind[] = ['requirement', 'part', 'package', 'part def'];
+	function add(kind?: AddKind) {
+		newOpen = false;
+		ui.add(kind ? { kind } : {});
+	}
+	/** The "New" menu (an element, a view, a trade study). */
 	let newOpen = $state(false);
+	/** A menu opened low in the explorer is scrolled up, so all of it can be read. */
+	function showWhole(list: HTMLElement) {
+		const pane = list.closest('.explorer');
+		if (!pane) return;
+		const below = list.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom + 8;
+		if (below > 0) pane.scrollTop += below;
+	}
 	function create(request: NonNullable<WorkbenchUi['create']>) {
 		newOpen = false;
 		ui.create = request;
@@ -198,6 +212,12 @@
 			run();
 		};
 		const items: MenuItem[] = [];
+		if (editable && addableIn(element).length)
+			items.push({
+				label: 'Add inside…',
+				icon: Plus,
+				run: then(() => ui.add({ owner: element.key }))
+			});
 		if (editable)
 			items.push(
 				{
@@ -605,7 +625,23 @@
 							<Plus size={13} aria-hidden="true" /> New
 						</button>
 						{#if newOpen}
-							<ul id="explorer-new" class="new-list" aria-label="New">
+							<ul id="explorer-new" class="new-list" aria-label="New" {@attach showWhole}>
+								{#each optionsFor(NEW_KINDS) as o (o.kind)}
+									<li>
+										<button type="button" class="item" onclick={() => add(o.kind)}>
+											<KindGlyph
+												kind={o.kind.replace(/ def$/, '')}
+												isDefinition={o.kind.endsWith(' def') || o.kind === 'package'}
+											/>
+											<span class="label">{o.label}…</span>
+										</button>
+									</li>
+								{/each}
+								<li class="last">
+									<button type="button" class="item" onclick={() => add()}>
+										<Plus size={14} /> <span class="label">Other element…</span>
+									</button>
+								</li>
 								<li>
 									<button type="button" class="item" onclick={() => create({ kind: 'view' })}>
 										<Table2 size={14} /> <span class="label">View…</span>
@@ -938,6 +974,16 @@
 		border-radius: var(--radius-md);
 		background: var(--surface);
 		box-shadow: var(--shadow-lg);
+	}
+	/* The icons and the kinds' chips take the same width, so the names line up. */
+	.new-list :global(.item > svg) {
+		box-sizing: content-box;
+		padding: 0 2px;
+	}
+	.new-list .last {
+		margin-bottom: var(--space-1);
+		padding-bottom: var(--space-1);
+		border-bottom: 1px solid var(--border);
 	}
 	@media (pointer: coarse) {
 		.item,

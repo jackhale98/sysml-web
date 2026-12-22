@@ -110,9 +110,7 @@ function requirementOwner(workspace: Workspace): ModelElement | undefined {
 }
 
 function openAdd(ui: WorkbenchUi, kind: AddKind, owner: ModelElement | undefined) {
-	ui.addKind = kind;
-	ui.addOwner = owner?.key ?? null;
-	ui.addSheet = true;
+	ui.add({ kind, ...(owner ? { owner: owner.key } : {}) });
 }
 
 /** A saved view of a kind (`TraceMatrix`), if the project has one. */

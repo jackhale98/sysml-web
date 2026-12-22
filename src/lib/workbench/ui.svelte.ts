@@ -177,6 +177,13 @@ export class WorkbenchUi {
 	 */
 	configuration = $state<string | null>(null);
 
+	/** Open the form for a new element: of a kind, inside an element (`ModelElement.key`). */
+	add(request: { kind?: AddKind; owner?: string } = {}) {
+		this.addKind = request.kind ?? null;
+		this.addOwner = request.owner ?? null;
+		this.addSheet = true;
+	}
+
 	/** Open the help, at a topic (`add-part`) or at the start. */
 	showHelp(topic: string | null = null) {
 		this.helpTopic = topic;

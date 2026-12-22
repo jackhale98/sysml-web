@@ -7,6 +7,7 @@ import {
 	selectionItems,
 	fuzzyMatch,
 	matchItem,
+	newElementItems,
 	search,
 	segments,
 	tableRowItems,
@@ -38,6 +39,23 @@ function sources(elements: PaletteItem[] = [], files: string[] = []): PaletteSou
 function labels(sources_: PaletteSources, query: string): string[] {
 	return search(sources_, query).map((r) => r.item.label);
 }
+
+describe('new elements', () => {
+	it('finds "new requirement", "add package" and "new part", and what fits the selection', () => {
+		const sources = { elements: [], views: [], files: [], commands: newElementItems() };
+		const first = (q: string) => search(sources, q)[0]?.item;
+		expect(first('new requirement')?.action).toEqual({ type: 'add', kind: 'requirement' });
+		expect(first('add package')?.action).toEqual({ type: 'add', kind: 'package' });
+		expect(first('new part')?.label).toBe('New part…');
+		expect(first('part def')?.action).toEqual({ type: 'add', kind: 'part def' });
+		// Before anything is typed: the everyday ones only.
+		expect(search(sources, '').map((r) => r.item.label)).toEqual([
+			'New requirement…',
+			'New part…',
+			'New package…'
+		]);
+	});
+});
 
 describe('fuzzyMatch', () => {
 	const score = (q: string, text: string) => fuzzyMatch(q, text)?.score ?? null;
@@ -300,13 +318,16 @@ describe('selectionItems', () => {
 	const part = {
 		key: 'model.sysml@10',
 		label: 'battery',
+		kind: 'part',
+		isDefinition: false,
 		file: 'model.sysml'
 	} as unknown as ModelElement;
 	const isLibrary = (file: string) => file.startsWith('libraries/');
 
-	it('offers to duplicate the selected element, found by "copy" too', () => {
+	it('offers to add inside and duplicate the selected element, found by "copy" too', () => {
 		const items = selectionItems(part, isLibrary);
 		expect(items.map((i) => [i.label, i.action])).toEqual([
+			['Add inside battery…', { type: 'add', owner: 'model.sysml@10' }],
 			['Duplicate battery', { type: 'duplicate', key: 'model.sysml@10' }]
 		]);
 		const sources_ = { ...sources([]), commands: [...items, ...commandItems('system')] };

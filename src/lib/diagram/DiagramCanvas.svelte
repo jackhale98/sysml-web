@@ -51,7 +51,7 @@
 	} from '#lib/workbench/actions.ts';
 	import AddForm from '#lib/workbench/AddForm.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
-	import { canOwnMembers, formatName, type AddKind } from '#lib/workbench/templates.ts';
+	import { addableIn, canOwnMembers, formatName } from '#lib/workbench/templates.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
 	import ConnectPicker, { type ConnectTarget } from './ConnectPicker.svelte';
 	import ConnectedForm from './ConnectedForm.svelte';
@@ -310,11 +310,7 @@
 	const owner = $derived(
 		selected && canOwnMembers(selected.kind, selected.isDefinition) ? selected : scopeElement
 	);
-	const ownerKinds: AddKind[] = $derived(
-		owner?.kind === 'package'
-			? ['part def', 'port def', 'item def', 'requirement', 'action def', 'state def', 'package']
-			: ['part', 'port', 'attribute', 'action', 'requirement']
-	);
+	const ownerKinds = $derived(owner ? addableIn(owner) : []);
 	/** The node that draws the selected element, if this diagram shows it. */
 	const selectedNode = $derived(nodes.find((n) => n.data.selected));
 
@@ -1562,6 +1558,12 @@
 				run: () => editing.startRename(id)
 			});
 		} else if (own) {
+			if (canOwnMembers(element.kind, element.isDefinition) && !configuration)
+				items.push({
+					label: 'Add inside…',
+					icon: Plus,
+					run: () => ui.add({ owner: element.key })
+				});
 			items.push(
 				{ label: 'Rename', icon: Pencil, shortcut: 'F2', run: () => editing.startRename(id) },
 				{ label: 'Connect…', icon: Cable, shortcut: 'C', run: () => startConnect(id) }
