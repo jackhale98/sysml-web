@@ -1,4 +1,4 @@
-package Reliability {
+library package Reliability {
     doc
     /*
      * Failure rates and the reliability budget, for SysML v2.
@@ -78,7 +78,7 @@ package Reliability {
         attribute minimumMtbf :> duration [0..1];
     }
 
-    view def ReliabilityBudget {
+    view def ReliabilityBudget :> StandardViewDefinitions::GridView {
         doc
         /*
          * How often each part fails (its failure rate), how many there are,

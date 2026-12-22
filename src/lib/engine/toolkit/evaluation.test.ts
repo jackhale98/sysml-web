@@ -57,8 +57,8 @@ describe('the demo’s checks', () => {
 			by: 'drone',
 			constraint: 'system.endurance >= 25 [min]',
 			file: 'system/Satisfaction.sysml',
-			span: { start_row: 12 },
-			constraintAt: { file: 'requirements/SystemRequirements.sysml', span: { start_row: 32 } },
+			span: { start_row: 13 },
+			constraintAt: { file: 'requirements/SystemRequirements.sysml', span: { start_row: 40 } },
 			requirement: {
 				name: 'Flight endurance',
 				qualifiedName: "SystemRequirements::'Flight endurance'",
@@ -479,7 +479,7 @@ describe('the budget and checks tables', () => {
 			// What the value comes from: the expression, where it's written, the values it reads.
 			'drone.endurance = HoverEndurance(battery.usableEnergy, hoverPower), with battery.usableEnergy = 183.6 W·h (capacity * usableFraction in Battery, with capacity = 216 W·h (default in Battery) and usableFraction = 0.85 (default in Battery)) and hoverPower = 400 W'
 		]);
-		expect(table.sources[2]).toMatchObject({ file: 'system/Satisfaction.sysml', line: 12 });
+		expect(table.sources[2]).toMatchObject({ file: 'system/Satisfaction.sysml', line: 13 });
 		expect(typeof table.sources[2]!.byte).toBe('number');
 	});
 });

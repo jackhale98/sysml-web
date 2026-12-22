@@ -55,10 +55,18 @@ Diagram: **`DroneViews::deliverySequence`** (Sequence View).
 `SYS-001` has a subject, the drone it is about, and a `require constraint` that states
 the requirement as a check with units: `system.endurance >= 25 [min]`. The subject,
 `DroneRequirement::system`, comes from `SystemRequirements::DroneRequirement`, a
-requirement kind that specializes `EngineeringRequirement`. At the bottom of the file, `#derivation`
+requirement kind that specializes `EngineeringRequirement`. Some requirements are about one component
+instead: the subject of `SystemRequirements::'Battery protection'` is a `Battery`, so it is the
+battery that satisfies it, not the drone. At the bottom of the file, `#derivation`
 connections link each system requirement to the need it comes from, so every
 requirement can be traced to someone who asked for it.
 Diagram: **`DroneViews::requirementTree`**.
+
+To look at one kind of requirement, write a view. `expose` picks a package, and a condition
+in square brackets keeps some of its elements: **`DroneViews::safetyRequirements`** exposes
+`SystemRequirements::*[@Safety]`, the requirements marked `@Safety`, with the risk controls.
+**`DroneViews::requirementsByComponent`** lists the system requirements by the component each is about.
+In any table, **Sort** also groups the rows, by kind for example.
 
 Requirements often live in a requirements tool as well. To hand them to DOORS,
 Polarion or Jama, open **`DroneViews::systemRequirements`** and use **Export › ReqIF**;
@@ -107,7 +115,8 @@ failsafe. Each transition says what triggers it (`accept LinkLost`), an optional
 guard (`if preflightChecksPassed`) and where it goes. Time matters too:
 `accept after 5 [SI::min]` fires 5 minutes after the state was entered, and its
 `do assign stateOfCharge := ...` uses up some of the battery each time.
-`accept when stateOfCharge < ...` fires on its own when the battery runs low, and
+`accept when stateOfCharge < ...` fires on its own when the battery runs low,
+`MissionDone` says the parcel is down and it is time to fly home, and
 on the ground `charging` adds charge every 10 minutes until the drone is ready.
 The flight controller runs it (`exhibit state` in `DroneComponents::FlightController`).
 Diagram: **`DroneViews::flightModeStates`**.
@@ -127,8 +136,9 @@ controller's `preflightChecksPassed` on first, or it refuses to arm.)
 
 ## 10. Meeting the requirements: `RequirementSatisfaction` and `DronePerformance`
 
-`satisfy 'Battery protection' by drone.battery` assigns each requirement to the part
-responsible. `DronePerformance::HoverEndurance` is a calculation with units, and the
+`satisfy 'Battery protection' by drone.battery` assigns each requirement to what meets it:
+the drone, or one of its components. Where the drone meets a requirement through one
+component, `allocate 'Geofencing' to drone.flightController` says which. `DronePerformance::HoverEndurance` is a calculation with units, and the
 analyses `massBudget` and `enduranceBudget` state the margins: 0.23 kg below the
 mass limit and 2.5 minutes above the endurance target.
 
@@ -160,8 +170,8 @@ Diagram: **`DroneViews::requirementCoverage`**. This table shows the gaps left i
 purpose: nothing satisfies or verifies `'Ingress protection'` (SYS-005) or
 `'Acoustic noise'` (SYS-006), and `'Controlled parcel release'` (SYS-011) is not
 verified yet. A need counts as met when every requirement derived from it is, so the
-needs those two come from, `'Flying in typical weather'` (STK-003) and
-`'Quiet neighbour'` (STK-005), are gaps too.
+needs the first two come from, `'Flying in typical weather'` (STK-003) and
+`'Quiet neighbour'` (STK-005), are gaps too, and `'Safe hand-over'` (STK-006) is not verified.
 
 When the test has been run, select `DroneVerification::enduranceFlightTest` and use
 **Record a result** in the inspector: the verdict, the date, who ran it, the commit of the
@@ -181,8 +191,8 @@ Follow one thread through it:
 3. **Harm**: `impactInjury`, critical (8 on the severity scale), at the end of the chain.
 4. **Risk controls**: requirements on the hazard. `RC-005 Release height interlock` is
    safe by design (the hook cannot open above 2 m); `RC-007 Drop-zone clearance check`
-   is a protective measure. Other hazards have a guard (`RC-004 Propeller guards`) and
-   information for safety (`RC-006 Hand-over warnings`).
+   is a protective measure, like the guards on another hazard (`RC-004 Propeller guards`).
+   Last comes information for safety (`RC-006 Hand-over warnings`).
 5. **What implements each control**: a `satisfy` from a part (`drone.payloadRelease`)
    or a `Mitigation` action (`dropZoneScan`, in progress).
 6. **What verifies it**: a verification case in `DroneVerification` (`releaseInterlockTest`).
@@ -240,7 +250,7 @@ function works out what each pack gives the drone (its take-off mass, hover powe
 endurance, margin to the 4 kg limit and price) and `BatteryTrade::BatteryScore`
 weighs them: endurance 50 %, mass margin 20 %, price 30 %. The objective,
 `MaximizeObjective`, selects the semi-solid-state pack (0.59), well ahead of today's
-(0.39), though it costs almost three times as much; the three-cell pack would put the
+(0.39), though it costs almost three times as much; the larger lithium-ion pack would put the
 drone over 4 kg and scores nothing. Raise the semi-solid-state pack's price,
 `semiSolidState::price`, to `2500.0` and today's battery comes out on top; Undo puts it back.
 Table: **`DroneViews::batteryTrade`**.

@@ -34,12 +34,12 @@ test('a sequence view draws the lifelines and the messages in time order', async
 	const messages = diagram
 		.getByRole('list', { name: 'Messages, in time order' })
 		.getByRole('button');
-	await expect(messages).toHaveCount(8);
+	await expect(messages).toHaveCount(9);
 	await expect(messages.first()).toHaveAccessibleName(
 		'Message 1: planDelivery of FlightPlan, from operator to groundStation'
 	);
-	await expect(messages.nth(6)).toHaveAccessibleName(
-		'Message 7: handOver of Parcel, from drone to recipient'
+	await expect(messages.nth(7)).toHaveAccessibleName(
+		'Message 8: handOver of Parcel, from drone to recipient'
 	);
 	// Top to bottom in that order, and each message between the lifelines it joins.
 	const tops = await messages.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
@@ -214,7 +214,7 @@ test('in a review, the sequence marks the messages that are new or changed', asy
 		.click();
 	const diagram = page.getByRole('group', { name: 'Delivery sequence diagram' });
 	await expect(
-		diagram.getByRole('button', { name: /^Message 9: landed .*, added in this review$/ })
+		diagram.getByRole('button', { name: /^Message 10: landed .*, added in this review$/ })
 	).toBeVisible({ timeout: 15_000 });
 	await expect(
 		diagram.getByRole('button', {

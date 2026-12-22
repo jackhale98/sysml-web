@@ -44,6 +44,7 @@ describe('sequence view', () => {
 			'groundStation -> drone: uploadPlan of FlightPlan',
 			'drone -> groundStation: preflightReport of Telemetry',
 			'operator -> groundStation: launch of TakeOffCommand',
+			'groundStation -> drone: arm of ArmCommand',
 			'groundStation -> drone: takeOff of TakeOffCommand',
 			'drone -> groundStation: flightStatus of Telemetry',
 			'drone -> recipient: handOver of Parcel',

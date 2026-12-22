@@ -1,5 +1,5 @@
 library package EngineeringBasics {
-    doc /* General-purpose vocabulary for engineering requirements: kind, priority and verification method. */
+    doc /* General-purpose vocabulary for engineering requirements: kind, priority, verification method, and a mark for safety. */
 
     enum def RequirementKind {
         doc /* The nature of a requirement. */
@@ -31,5 +31,11 @@ library package EngineeringBasics {
         attribute kind : RequirementKind[0..1];
         attribute priority : Priority[0..1];
         attribute verificationMethod : VerificationMethod[0..*];
+    }
+
+    metadata def Safety {
+        doc /* Marks a requirement that keeps people safe, whatever its kind. A view picks the
+             * marked ones: `expose SystemRequirements::*[@Safety];`. */
+        :> annotatedElement : SysML::RequirementUsage;
     }
 }

@@ -1,4 +1,4 @@
-package FaultTreeAnalysis {
+library package FaultTreeAnalysis {
     doc
     /*
      * Fault tree analysis (FTA) for SysML v2, in the terms of IEC 61025 and
@@ -168,7 +168,7 @@ package FaultTreeAnalysis {
         render Views::asTreeDiagram;
     }
 
-    view def FaultTreeSummary {
+    view def FaultTreeSummary :> StandardViewDefinitions::GridView {
         doc
         /*
          * One row per top event: its hazard, its probability (exact, from
@@ -181,7 +181,7 @@ package FaultTreeAnalysis {
         }
     }
 
-    view def MinimalCutSets {
+    view def MinimalCutSets :> StandardViewDefinitions::GridView {
         doc
         /*
          * The minimal cut sets of each top event: the smallest combinations
@@ -195,7 +195,7 @@ package FaultTreeAnalysis {
         }
     }
 
-    view def BasicEventImportance {
+    view def BasicEventImportance :> StandardViewDefinitions::GridView {
         doc
         /*
          * How much each basic event matters to its top event:

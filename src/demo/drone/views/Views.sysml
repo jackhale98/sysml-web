@@ -15,6 +15,7 @@ package DroneViews {
     private import RiskAnalysis::FmeaRiskReduction;
     private import RiskAnalysis::RiskMatrix;
     private import HazardAnalysis::HazardLog;
+    private import EngineeringBasics::Safety;
     private import ModelViews::*;
     private import DependencyMatrices::*;
 
@@ -25,6 +26,21 @@ package DroneViews {
     view systemRequirements : RequirementsTable {
         doc /* The system requirements with their classification, status and trace links. */
         expose SystemRequirements::*;
+    }
+
+    // Other requirements to look at are other views: a package (expose), or the ones a
+    // condition in square brackets keeps.
+
+    view safetyRequirements : RequirementsTable {
+        doc /* What keeps people safe: the requirements marked @Safety, and the risk controls. */
+        expose SystemRequirements::*[@Safety];
+        expose DroneFmea::*[@SysML::RequirementUsage];
+    }
+
+    view requirementsByComponent : RequirementsTable {
+        doc /* The system requirements by what they are about: the drone, or the component that has to meet them. */
+        expose SystemRequirements::*;
+        @TableRendering { columns = "subject; id; title; text; kind; status; satisfiedBy; verifiedBy"; sortBy = "subject; id"; }
     }
 
     view droneInterfaces : InterfaceTable {
@@ -110,14 +126,26 @@ package DroneViews {
 
     view requirementCoverage : RequirementsTraceMatrix {
         doc /* Which requirements are satisfied by the design and verified, and which are not yet. */
+        expose StakeholderNeeds::*;
+        expose SystemRequirements::*;
+        expose DroneReliability::*;
+        expose DroneFmea::*;
     }
 
     view traceMatrix : TraceMatrix {
         doc /* Every requirement down the side, the parts of the design that satisfy it across the top. */
+        expose StakeholderNeeds::*;
+        expose SystemRequirements::*;
+        expose DroneReliability::*;
+        expose DroneFmea::*;
     }
 
     view verificationMatrix : VerificationMatrix {
         doc /* Every requirement down the side, the tests that check it across the top. */
+        expose StakeholderNeeds::*;
+        expose SystemRequirements::*;
+        expose DroneReliability::*;
+        expose DroneFmea::*;
     }
 
     // Dependency matrices (libraries/DependencyMatrices.sysml): the same elements down the

@@ -11,7 +11,6 @@ package DroneConfigurations {
      * drone's diagrams to see that product; the variability matrix lists every choice.
      */
 
-    private import ISQ::*;
     private import SI::*;
     private import DroneComponents::*;
     private import DroneArchitecture::drone;

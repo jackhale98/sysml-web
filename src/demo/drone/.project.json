@@ -21,6 +21,14 @@
 			"versionConstraint": "2.0.0"
 		},
 		{
+			"resource": "https://www.omg.org/spec/SysML/20250201/Analysis-Domain-Library.kpar",
+			"versionConstraint": "2.0.0"
+		},
+		{
+			"resource": "https://www.omg.org/spec/SysML/20250201/Cause-and-Effect-Domain-Library.kpar",
+			"versionConstraint": "2.0.0"
+		},
+		{
 			"resource": "https://www.omg.org/spec/SysML/20250201/Metadata-Domain-Library.kpar",
 			"versionConstraint": "2.0.0"
 		},

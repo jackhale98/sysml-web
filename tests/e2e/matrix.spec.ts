@@ -64,13 +64,11 @@ test.describe('on a desktop', () => {
 			'ascending'
 		);
 		// The element's declared name in words, with the owner it is written under.
-		await expect(
-			grid.getByRole('columnheader', { name: 'Flight controller (drone)' })
-		).toBeVisible();
+		await expect(grid.getByRole('columnheader', { name: 'Payload release (drone)' })).toBeVisible();
 		await expect(
 			grid.getByRole('columnheader', { name: 'Battery management system' })
 		).toBeVisible();
-		await expect(grid.getByRole('columnheader', { name: /flightController/ })).toHaveCount(0);
+		await expect(grid.getByRole('columnheader', { name: /payloadRelease/ })).toHaveCount(0);
 		// Every requirement is a row: 25, and a total row.
 		await expect(grid.getByRole('rowheader')).toHaveCount(26);
 		const gap = grid.getByRole('row').filter({ hasText: 'SYS-005' });
@@ -91,15 +89,14 @@ test.describe('on a desktop', () => {
 		const need = grid.getByRole('row').filter({ hasText: 'STK-001' });
 		await expect(need.getByRole('rowheader')).toContainText('Through derived requirements');
 		await expect(need.getByRole('rowheader')).not.toContainText('Not satisfied');
-		// The column totals: the drone satisfies four.
+		// The column totals: the drone satisfies seven.
 		const totals = grid
 			.getByRole('row')
 			.filter({ has: page.getByRole('rowheader', { name: 'Total' }) });
 		await expect(totals.getByRole('cell')).toHaveText([
 			'1',
-			'4',
+			'7',
 			'1',
-			'3',
 			'2',
 			'1',
 			'1',
@@ -119,18 +116,18 @@ test.describe('on a desktop', () => {
 		const view = await openView(page, 'Trace matrix');
 		await view
 			.getByRole('button', {
-				name: 'SYS-004 Wind tolerance is satisfied by drone.flightController'
+				name: 'SYS-010 Command and telemetry link is satisfied by drone.radio'
 			})
 			.click();
 		await expect(inspector(page).getByRole('heading', { level: 2 })).toContainText(
-			'Wind tolerance'
+			'Command and telemetry link'
 		);
-		await expect(inspector(page)).toContainText('drone.flightController');
+		await expect(inspector(page)).toContainText('drone.radio');
 		// The link chosen, said in words, with the way to its SysML.
 		const picked = view.locator('.picked');
-		await expect(picked).toContainText('Wind tolerance');
+		await expect(picked).toContainText('Command and telemetry link');
 		await expect(picked).toContainText('is satisfied by');
-		await expect(view.getByRole('row').filter({ hasText: 'SYS-004' })).toHaveClass(/selected/);
+		await expect(view.getByRole('row').filter({ hasText: 'SYS-010' })).toHaveClass(/selected/);
 
 		await view.getByRole('columnheader', { name: 'Battery (drone)' }).getByRole('button').click();
 		await expect(inspector(page).getByRole('heading', { level: 2 })).toContainText('battery');
@@ -155,7 +152,7 @@ test.describe('on a desktop', () => {
 		await expect(grid.locator('thead th[data-c]')).toHaveCount(0);
 		await view.getByRole('checkbox', { name: 'Show only gaps' }).uncheck();
 		await expect(body).toHaveCount(25);
-		await expect(grid.locator('thead th[data-c]')).toHaveCount(11);
+		await expect(grid.locator('thead th[data-c]')).toHaveCount(10);
 
 		// Sorted by how many: the most first, then fewest first.
 		await grid.getByRole('button', { name: 'Total' }).click();
@@ -192,13 +189,13 @@ test.describe('on a desktop', () => {
 			.trim()
 			.split(/\r?\n/);
 		expect(header).toBe(
-			'ID,Requirement,Battery abuse test,Endurance flight test,Failsafe flight test,Hand over warning review,Link range test,Mass and payload check,Propeller guard inspection,Release interlock test,Rotor failure test,Wind hold test,Total'
+			'ID,Requirement,Battery abuse test,Endurance flight test,Failsafe flight test,Hand over warning review,Link range test,Mass and payload check,Propeller guard inspection,Release interlock test,Reliability analysis,Rotor failure test,Wind hold test,Total'
 		);
 		expect(lines).toHaveLength(25);
-		expect(lines).toContain(`SYS-001,Flight endurance,,✓${','.repeat(8)},1`);
-		expect(lines).toContain(`SYS-011,Controlled parcel release${','.repeat(10)},0`);
+		expect(lines).toContain(`SYS-001,Flight endurance,,✓${','.repeat(9)},1`);
+		expect(lines).toContain(`SYS-011,Controlled parcel release${','.repeat(11)},0`);
 		// Two risk controls are not verified yet, on purpose.
-		expect(lines).toContain(`RC-007,Drop-zone clearance check${','.repeat(10)},0`);
+		expect(lines).toContain(`RC-007,Drop-zone clearance check${','.repeat(11)},0`);
 	});
 
 	test('requirement coverage names who satisfies and verifies, and what is not yet', async ({
@@ -261,10 +258,10 @@ test.describe('on a phone', () => {
 		const view = page.getByRole('region', { name: 'Trace matrix view' });
 		const cards = view.getByRole('list', { name: /Requirements and what they are satisfied by/ });
 		await expect(cards.locator(':scope > li')).toHaveCount(25, { timeout: 15_000 });
-		const wind = cards.locator(':scope > li').filter({ hasText: 'SYS-004' });
-		await expect(wind).toContainText('Wind tolerance');
+		const release = cards.locator(':scope > li').filter({ hasText: 'SYS-011' });
+		await expect(release).toContainText('Controlled parcel release');
 		await expect(
-			wind.getByRole('button', { name: 'Flight controller (drone), select' })
+			release.getByRole('button', { name: 'Payload release (drone), select' })
 		).toBeVisible();
 		const gap = cards.locator(':scope > li').filter({ hasText: 'SYS-005' });
 		await expect(gap).toContainText('Not satisfied');

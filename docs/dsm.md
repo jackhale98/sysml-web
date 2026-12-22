@@ -16,8 +16,8 @@ its rows are and which relationships count:
 
 ```sysml
 metadata def MatrixRendering {
-    attribute elements : String;          // "parts", "actions" or "requirements"
-    attribute dependencies : String;      // the kinds that count, ;-separated
+    attribute elements : String[0..1];    // "parts", "actions" or "requirements"
+    attribute dependencies : String[0..1]; // the kinds that count, ;-separated
     attribute order : String[0..1];       // "model" or "clustered"
     attribute cells : String[0..1];       // "marks" or "names"
     attribute levels : Natural[0..1];     // with `expose X::**`: how deep

@@ -28,7 +28,10 @@ package DeliveryMission {
         then done;
 
         // Checking the drop zone is part of every delivery (behaviour/DeliveryUseCases.sysml).
-        include use case verifyDropZone : DeliveryUseCases::VerifyDropZone;
+        include use case verifyDropZone : DeliveryUseCases::VerifyDropZone {
+            subject :>> drone = DeliverParcel::drone;
+            actor :>> recipient = DeliverParcel::recipient;
+        }
     }
 
     action def DeliveryFlight {
@@ -52,7 +55,7 @@ package DeliveryMission {
             then descend;
             then checkDropZone;
 
-        action descend { doc /* Descend to 3 m above the drop point and hover. */ }
+        action descend { doc /* Descend to 1.5 m above the drop point and hover. */ }
         then atDropPoint;
 
         action checkDropZone {

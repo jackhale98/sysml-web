@@ -1,4 +1,4 @@
-package HazardAnalysis {
+library package HazardAnalysis {
     doc
     /*
      * Hazard analysis for SysML v2, in the terms of ISO 14971 (and the
@@ -104,11 +104,12 @@ package HazardAnalysis {
         attribute p2 : ProbabilityLevel[0..1];
     }
 
-    connection def Causation {
+    connection def Causation :> CausationConnections::Causation {
         doc
         /*
          * Directed causal link between risk events: the cause contributes
-         * to bringing about the effect. Chains typically run
+         * to bringing about the effect. It is the standard library's
+         * Causation between risk events. Chains typically run
          *   FailureMode -> Hazard -> HazardousSituation -> Harm.
          * These links are also the substrate for future fault tree
          * analysis (an FTA is this causation graph plus gate semantics).
@@ -164,7 +165,7 @@ package HazardAnalysis {
         }
     }
 
-    view def HazardLog {
+    view def HazardLog :> StandardViewDefinitions::GridView {
         doc
         /*
          * One row per hazard, with its causal chain and its controls: the

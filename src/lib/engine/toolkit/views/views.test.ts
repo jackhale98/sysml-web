@@ -722,8 +722,9 @@ describe('the demo’s tables', () => {
 		// The use case view (its view def and the demo's delivery use cases), the
 		// variability matrix (a view def and the demo's usage), and the reliability budget
 		// and the fault tree's diagram and three tables (five view defs and the demo's five).
-		expect(views).toHaveLength(81);
-		expect(views.filter((v) => v.hasTable)).toHaveLength(53);
+		// The demo's safety requirements and its requirements by component.
+		expect(views).toHaveLength(83);
+		expect(views.filter((v) => v.hasTable)).toHaveLength(55);
 		expect(views.every((v) => !v.builtin)).toBe(true);
 		expect(views.find((v) => v.name === 'droneBreakdown')).toEqual({
 			name: 'droneBreakdown',
@@ -789,7 +790,7 @@ describe('the demo’s tables', () => {
 		expect(t.sources[col(t, 'id').indexOf('SYS-007')]).toEqual({
 			element: 'SystemRequirements::Geofencing',
 			file: 'requirements/SystemRequirements.sysml',
-			line: 85
+			line: 93
 		});
 		expect(t.editable?.map((e) => e?.field ?? null)).toEqual([
 			'shortName',
@@ -823,9 +824,8 @@ describe('the demo’s tables', () => {
 
 	it('gaps, coverage and the trace and verification matrices', () => {
 		// By the coverage rule: three stakeholder needs whose derived requirements are all
-		// satisfied and verified are not gaps (STK-001, STK-002, STK-004). The reliability
-		// requirement (REL-001) is not verified yet.
-		expect(shape(table('RequirementGaps'))).toEqual([9, 8]);
+		// satisfied and verified are not gaps (STK-001, STK-002, STK-004).
+		expect(shape(table('RequirementGaps'))).toEqual([8, 8]);
 		expect(col(table('RequirementGaps'), 'id')).not.toContain('STK-001');
 		const gaps = table('RequirementGaps');
 		expect(col(gaps, 'id').filter((id) => id.startsWith('SYS'))).toEqual([
@@ -856,12 +856,11 @@ describe('the demo’s tables', () => {
 		]);
 		// Every requirement is a row of the matrices, linked or not.
 		const trace = table('TraceMatrix');
-		expect(shape(trace)).toEqual([25, 12]);
+		expect(shape(trace)).toEqual([25, 11]);
 		expect(trace.columns.slice(1)).toEqual([
 			'batteryManagementSystem',
 			'drone',
 			'drone.battery',
-			'drone.flightController',
 			'drone.payloadRelease',
 			'drone.radio',
 			'dropZoneScan',
@@ -875,7 +874,7 @@ describe('the demo’s tables', () => {
 			'SYS-002 Payload capacity',
 			'',
 			'1',
-			...Array(9).fill('')
+			...Array(8).fill('')
 		]);
 		expect(
 			traceRow('SYS-005 Ingress protection')!
@@ -893,13 +892,13 @@ describe('the demo’s tables', () => {
 			'SYS-006 Acoustic noise'
 		]);
 		expect(trace.matrix?.elements[3]).toMatchObject({
-			written: 'drone.flightController',
-			name: 'flightController',
+			written: 'drone.payloadRelease',
+			name: 'payloadRelease',
 			path: ['drone']
 		});
 		expect(trace.matrix?.links).toHaveLength(17);
 		const verification = table('VerificationMatrix');
-		expect(shape(verification)).toEqual([25, 11]);
+		expect(shape(verification)).toEqual([25, 12]);
 		expect(verification.rows.find((r) => r[0] === 'SYS-010 Command and telemetry link')).toEqual([
 			'SYS-010 Command and telemetry link',
 			'',
@@ -907,6 +906,7 @@ describe('the demo’s tables', () => {
 			'',
 			'',
 			'1',
+			'',
 			'',
 			'',
 			'',
@@ -952,9 +952,11 @@ describe('the demo’s tables', () => {
 		expect(connections.rows[0]).toEqual(['battery.powerOut', 'powerDistribution.powerIn']);
 		// A named connection is the element behind its row (the earlier engine gave none).
 		expect(connections.sources[0]!.element).toBe('DroneArchitecture::drone::batteryPower');
+		// The delivery's eight steps, and three requirements the flight controller answers.
 		const allocations = table('AllocationMatrix');
-		expect(shape(allocations)).toEqual([8, 2]);
-		expect(allocations.rows[0]).toEqual(['drone.deliveryFlight.checkDropZone', 'drone.camera']);
+		expect(shape(allocations)).toEqual([11, 2]);
+		expect(allocations.rows[0]).toEqual(["'Geofencing'", 'drone.flightController']);
+		expect(allocations.rows[3]).toEqual(['drone.deliveryFlight.checkDropZone', 'drone.camera']);
 		const fmea = table('fmeaWorksheet');
 		// The figures come right after the failure, then the controls, so they stay in view in
 		// a narrow pane.

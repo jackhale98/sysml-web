@@ -26,7 +26,7 @@ library package ModelViews {
 
     private import Reporting::*;
 
-    view def RequirementsTable {
+    view def RequirementsTable :> StandardViewDefinitions::GridView {
         doc /* Every requirement with its ID, statement, classification, status, trace links, whether the design meets it and how its verification went. */
         @TableRendering {
             rows = "requirements";
@@ -35,7 +35,7 @@ library package ModelViews {
         }
     }
 
-    view def RequirementGaps {
+    view def RequirementGaps :> StandardViewDefinitions::GridView {
         doc /* Requirements that nothing in the design satisfies yet, or that no verification case checks. */
         @TableRendering {
             rows = "requirements";
@@ -45,7 +45,7 @@ library package ModelViews {
         }
     }
 
-    view def TraceMatrix {
+    view def TraceMatrix :> StandardViewDefinitions::GridView {
         doc /* Requirements down the side, the design elements that satisfy them across the top. */
         @TableRendering {
             rows = "relation:satisfy";
@@ -54,7 +54,7 @@ library package ModelViews {
         }
     }
 
-    view def VerificationMatrix {
+    view def VerificationMatrix :> StandardViewDefinitions::GridView {
         doc /* Requirements down the side, the verification cases that check them across the top. */
         @TableRendering {
             rows = "relation:verify";
@@ -63,7 +63,7 @@ library package ModelViews {
         }
     }
 
-    view def InterfaceTable {
+    view def InterfaceTable :> StandardViewDefinitions::GridView {
         doc /* Every port: which part owns it, what flows through it, and what it is connected to. */
         @TableRendering {
             rows = "kind:port";
@@ -72,7 +72,7 @@ library package ModelViews {
         }
     }
 
-    view def BillOfMaterials {
+    view def BillOfMaterials :> StandardViewDefinitions::GridView {
         doc /* What the system is made of: each part with how many are used, per assembly and in total. */
         @TableRendering {
             rows = "composition";
@@ -81,7 +81,7 @@ library package ModelViews {
         }
     }
 
-    view def MassBudget {
+    view def MassBudget :> StandardViewDefinitions::GridView {
         doc /* What each part weighs, how many there are, and what each assembly and the whole add up to. */
         @TableRendering {
             rows = "budget:mass";
@@ -89,7 +89,7 @@ library package ModelViews {
         }
     }
 
-    view def PowerBudget {
+    view def PowerBudget :> StandardViewDefinitions::GridView {
         doc /* The electrical power each part draws, how many there are, and what each assembly and the whole draw. */
         @TableRendering {
             rows = "budget:powerDraw";
@@ -97,7 +97,7 @@ library package ModelViews {
         }
     }
 
-    view def ConstraintChecks {
+    view def ConstraintChecks :> StandardViewDefinitions::GridView {
         doc
         /*
          * Does the design meet its requirements? Every requirement constraint,
@@ -116,7 +116,7 @@ library package ModelViews {
         }
     }
 
-    view def TradeStudyTable {
+    view def TradeStudyTable :> StandardViewDefinitions::GridView {
         doc
         /*
          * A trade study's alternatives side by side: what each gives on every
@@ -153,7 +153,7 @@ library package ModelViews {
         filter @SysML::UseCaseDefinition or @SysML::UseCaseUsage;
     }
 
-    view def VariabilityMatrix {
+    view def VariabilityMatrix :> StandardViewDefinitions::GridView {
         doc
         /*
          * The product's configurations down the side, its variation points

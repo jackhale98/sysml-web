@@ -108,7 +108,8 @@ describe('on the demo', { timeout: 60_000 }, () => {
 			'',
 			'RC-004 Propeller guards, RC-006 Hand-over warnings',
 			'RC-003 Navigation integrity monitoring',
-			'RC-003 Navigation integrity monitoring',
+			// The radio: losing the link is found and handled, but no risk control is about it.
+			'',
 			'RC-005 Release height interlock'
 		]);
 		expect(sheet.rowInfo?.[at('drone::battery')]?.controls).toEqual([
@@ -135,7 +136,7 @@ describe('on the demo', { timeout: 60_000 }, () => {
 		// The mitigation that implements a line's control counts, though the line doesn't name it.
 		expect(sheet.rowInfo?.[at('drone::rotors::motor')]?.mitigations?.[0]).toMatchObject({
 			name: 'rotorHealthMonitor',
-			status: 'verified',
+			status: 'completed',
 			named: false
 		});
 		const reduction = await render(workspace, 'riskReduction');
@@ -163,7 +164,7 @@ describe('on the demo', { timeout: 60_000 }, () => {
 			'RC-001 Battery thermal protection',
 			'verified',
 			'batteryManagementSystem',
-			'verified'
+			'completed'
 		]);
 		// Every line assessed before its controls is lower now, or as low.
 		for (const r of reduction.rows) expect(Number(r[3]), r[1]).toBeLessThanOrEqual(Number(r[2]));
@@ -234,7 +235,7 @@ describe('on the demo', { timeout: 60_000 }, () => {
 		expect(log.rows.find((r) => r[0] === 'uncontrolledDescent')?.join()).toContain('RC-008');
 		const lines = host.fmeaLines(workspace.sourceFiles(), motorId(workspace));
 		expect(lines[0]!.mitigations.map((m) => `${m.name} ${m.status}`)).toEqual([
-			'rotorHealthMonitor verified',
+			'rotorHealthMonitor completed',
 			'currentLimiter proposed'
 		]);
 	});
@@ -278,10 +279,10 @@ describe('on the demo', { timeout: 60_000 }, () => {
 		const workspace = await openWorkspace(host, demoFiles());
 		const file = 'risk/DesignFmea.sysml';
 		const before = workspace.text(file)!;
-		// The radio's line rated high (severity 9, likelihood 6): its control RC-003 is not verified.
+		// The radio's line rated high (severity 9, likelihood 6), with RC-003, which is not verified.
 		const after = before.replace(
 			'severity = 6; likelihood = 5; detection = 2;',
-			'severity = 9; likelihood = 6; detection = 2;'
+			"severity = 9; likelihood = 6; detection = 2;\n        riskControls = 'RC-003';"
 		);
 		await analysed(workspace, () =>
 			applySteps(workspace, 'Rated', [{ kind: 'patch', path: file, before, after }])

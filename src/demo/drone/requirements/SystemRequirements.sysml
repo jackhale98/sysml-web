@@ -1,10 +1,11 @@
 package SystemRequirements {
     doc
     /*
-     * What the drone shall do and how well, derived from the stakeholder needs.
-     * Each requirement has an ID (the short name in <'...'>), a title, a statement
-     * (its doc text) and classifying attributes. Where a requirement can be checked
-     * by a number, a `require constraint` states it formally, with units.
+     * What the drone and its components shall do and how well, derived from the
+     * stakeholder needs. Each requirement has an ID (the short name in <'...'>), a title,
+     * a statement (its doc text), a subject (what it is about) and classifying
+     * attributes. Where a requirement can be checked by a number, a `require constraint`
+     * states it formally, with units.
      */
 
     private import SI::*;
@@ -12,11 +13,18 @@ package SystemRequirements {
     private import ModelingMetadata::*;
     private import RequirementDerivation::*;
     private import DroneArchitecture::DeliveryDrone;
+    private import DroneComponents::*;
 
     requirement def DroneRequirement :> EngineeringRequirement {
         doc /* A requirement on the delivery drone. Specializing EngineeringRequirement adds a
              * subject: every requirement of this kind is about a DeliveryDrone. */
         subject system : DeliveryDrone;
+    }
+
+    requirement def ComponentRequirement :> EngineeringRequirement {
+        doc /* A requirement on one component of the drone. Each requirement of this kind says
+             * which by redefining the subject, and that component is what satisfies it. */
+        subject component : Component;
     }
 
     // ---- Performance ----
@@ -68,7 +76,7 @@ package SystemRequirements {
         :>> priority = Priority::medium;
         :>> verificationMethod = VerificationMethod::test;
         @StatusInfo { status = StatusKind::tbc; owner = "L. Moreau"; }
-        @Issue { text = "The motor cooling openings may not allow IP54. Nobody owns this in the design yet."; }
+        @Issue { text = "The motor cooling openings may not allow IP54. No part of the design answers this yet."; }
     }
 
     requirement <'SYS-006'> 'Acoustic noise' : DroneRequirement {
@@ -88,6 +96,7 @@ package SystemRequirements {
         :>> kind = RequirementKind::safety;
         :>> priority = Priority::high;
         :>> verificationMethod = VerificationMethod::test;
+        @Safety;
         @StatusInfo { status = StatusKind::done; owner = "R. Tanaka"; }
     }
 
@@ -97,38 +106,44 @@ package SystemRequirements {
              * to fly home plus a 20 % reserve. */
         :>> kind = RequirementKind::safety;
         :>> priority = Priority::high;
-        :>> verificationMethod = (VerificationMethod::test, VerificationMethod::demonstration);
+        :>> verificationMethod = VerificationMethod::test;
+        @Safety;
         @StatusInfo { status = StatusKind::tbr; owner = "R. Tanaka"; }
         @Rationale { text = "A lost link must never leave the drone flying without a defined outcome."; }
     }
 
-    requirement <'SYS-009'> 'Battery protection' : DroneRequirement {
+    requirement <'SYS-009'> 'Battery protection' : ComponentRequirement {
         doc /* The battery shall disconnect its output within 1 s of an over-current,
              * over-temperature or deep-discharge condition. */
+        subject :>> component : Battery;
         :>> kind = RequirementKind::safety;
         :>> priority = Priority::high;
-        :>> verificationMethod = (VerificationMethod::test, VerificationMethod::'analysis');
+        :>> verificationMethod = VerificationMethod::test;
+        @Safety;
         @StatusInfo { status = StatusKind::open; owner = "L. Moreau"; }
-        @Rationale { text = "Battery fire is the most severe hazard of the design; see the design FMEA."; }
+        @Rationale { text = "A battery fire can injure people critically; see the hazard analysis (DroneFmea)."; }
     }
 
     // ---- Functions and interfaces ----
 
-    requirement <'SYS-010'> 'Command and telemetry link' : DroneRequirement {
-        doc /* The drone shall exchange commands and telemetry with the ground station up to
+    requirement <'SYS-010'> 'Command and telemetry link' : ComponentRequirement {
+        doc /* The radio shall exchange commands and telemetry with the ground station up to
              * 5 km away in line of sight, with a round-trip delay below 200 ms. */
+        subject :>> component : TelemetryRadio;
         :>> kind = RequirementKind::'interface';
         :>> priority = Priority::high;
         :>> verificationMethod = VerificationMethod::test;
         @StatusInfo { status = StatusKind::done; owner = "K. Novak"; }
     }
 
-    requirement <'SYS-011'> 'Controlled parcel release' : DroneRequirement {
-        doc /* The drone shall release the parcel only when it is less than 5 m above the
-             * drop point, moving slower than 1 m/s, and the drop zone is clear of people. */
+    requirement <'SYS-011'> 'Controlled parcel release' : ComponentRequirement {
+        doc /* The payload release shall let the parcel go only when it is less than 2 m above
+             * the ground, moving slower than 1 m/s, and the drop zone is clear of people. */
+        subject :>> component : PayloadRelease;
         :>> kind = RequirementKind::functional;
         :>> priority = Priority::high;
         :>> verificationMethod = VerificationMethod::demonstration;
+        @Safety;
         @StatusInfo { status = StatusKind::open; owner = "K. Novak"; }
     }
 

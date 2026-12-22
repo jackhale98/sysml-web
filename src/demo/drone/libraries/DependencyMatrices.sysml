@@ -62,8 +62,8 @@ library package DependencyMatrices {
          *   levels        with `expose X::**`, how many levels of parts below
          *                 X to list (all when left out)
          */
-        attribute elements : String;
-        attribute dependencies : String;
+        attribute elements : String[0..1];
+        attribute dependencies : String[0..1];
         attribute order : String[0..1];
         attribute cells : String[0..1];
         attribute levels : Natural[0..1];

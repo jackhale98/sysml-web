@@ -33,6 +33,7 @@ package DeliverySequence {
         then message launch of TakeOffCommand from operator to groundStation {
             doc /* The operator checks the report and clears the drone for take-off. */
         }
+        then message arm of ArmCommand from groundStation to drone;
         then message takeOff of TakeOffCommand from groundStation to drone;
         then message flightStatus of Telemetry from drone to groundStation {
             doc /* Several times a second, all the way to the drop point and back. */
