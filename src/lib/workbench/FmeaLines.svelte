@@ -32,12 +32,13 @@
 	let generation = 0;
 	$effect(() => {
 		const id = element.id;
-		void workspace.files;
 		const current = ++generation;
 		if (!id) {
 			lines = [];
 			return;
 		}
+		// While text is typed, wait for the model to be read again.
+		if (!workspace.settled) return;
 		void engine
 			.fmeaLines(workspace.sourceFiles(), id)
 			.then((found) => {

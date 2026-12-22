@@ -14,6 +14,40 @@ async function openDemo(page: Page) {
 	});
 }
 
+test('typing right after opening a file asks the engine for little, so the problem shows soon', async ({
+	page
+}) => {
+	// The engine does one thing at a time: a request per key would hold up the analysis.
+	await page.addInitScript(() => {
+		const calls: string[] = [];
+		const post = Worker.prototype.postMessage;
+		Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+			const method = (args[0] as { method?: string } | undefined)?.method;
+			if (method) calls.push(method);
+			return (post as (...a: unknown[]) => void).apply(this, args);
+		} as typeof post;
+		(window as unknown as { engineCalls: string[] }).engineCalls = calls;
+	});
+	const calls = () =>
+		page.evaluate(() => (window as unknown as { engineCalls: string[] }).engineCalls.length);
+	await openDemo(page);
+	await page.getByRole('tab', { name: 'Files' }).click();
+	await page
+		.getByRole('navigation', { name: 'Explorer' })
+		.getByRole('button', { name: /DroneArchitecture/ })
+		.click();
+	await page.locator('.cm-content').getByText('private import ISQ::*;').click();
+	await page.keyboard.press('End');
+	const before = await calls();
+	const typed = '\n    part def Hook { attribute load :> ISQ::mass';
+	await page.keyboard.type(typed, { delay: 20 });
+	await expect(page.getByRole('button', { name: /^Problems:/ })).toHaveAccessibleName(
+		/Problems: [1-9]\d* errors?/,
+		{ timeout: 15_000 }
+	);
+	expect((await calls()) - before).toBeLessThan(typed.length);
+});
+
 test('typing an unfinished declaration keeps the model and counts the problem until it is finished', async ({
 	page
 }) => {

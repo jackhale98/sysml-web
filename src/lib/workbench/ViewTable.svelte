@@ -183,7 +183,8 @@
 	let highFrom = $state<number | null>(null);
 	$effect(() => {
 		if (!fmea) return;
-		void workspace.files;
+		// While text is typed, wait for the model to be read again.
+		if (!workspace.settled) return;
 		void engine
 			.riskPolicy(untrack(() => workspace.sourceFiles()))
 			.then((p) => (highFrom = p.bands.find((b) => b.level === 'high')?.value ?? null))

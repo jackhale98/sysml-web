@@ -24,7 +24,8 @@
 	$effect(() => {
 		const current = ++generation;
 		const id = element.id;
-		void workspace.files;
+		// While text is typed, wait for the model to be read again.
+		if (!workspace.settled) return;
 		void engine
 			.tradeStudies(workspace.sourceFiles())
 			.then((studies) => {

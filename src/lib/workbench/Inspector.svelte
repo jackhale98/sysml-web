@@ -122,11 +122,12 @@
 		const ids = [element, ...children]
 			.filter((e) => e && e.kind === 'attribute' && e.value !== null && e.id)
 			.map((e) => e!.id!);
-		void workspace.files;
 		if (!engine || !ids.length) {
 			values = {};
 			return;
 		}
+		// While text is typed, wait for the model to be read again.
+		if (!workspace.settled) return;
 		void engine
 			.evaluate(workspace.sourceFiles(), ids)
 			.then((result) => {

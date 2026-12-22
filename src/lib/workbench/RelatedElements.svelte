@@ -37,14 +37,16 @@
 
 	let related = $state.raw<RelatedElement[]>([]);
 	let generation = 0;
+	/** The element `related` is about. */
+	let askedFor: string | null | undefined;
 	$effect(() => {
 		const current = ++generation;
 		const id = element.id;
-		void workspace.files;
-		if (!id) {
-			related = [];
-			return;
-		}
+		if (id !== askedFor) related = [];
+		askedFor = id;
+		if (!id) return;
+		// While text is typed, wait for the model to be read again.
+		if (!workspace.settled) return;
 		void engine
 			.related(workspace.sourceFiles(), id)
 			.then((list) => {

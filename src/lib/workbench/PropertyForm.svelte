@@ -47,7 +47,8 @@
 	$effect(() => {
 		const current = ++generation;
 		const { file, span, name } = element;
-		void workspace.files;
+		// While text is typed, wait for the model to be read again.
+		if (!workspace.settled) return;
 		void engine
 			.elementDetails(workspace.sourceFiles(), file, span.start_row, name)
 			.then((d) => {
@@ -175,7 +176,6 @@
 		imports: Reference['imports'] = []
 	) {
 		if (workspace.text(element.file) === undefined) return;
-		const before = workspace.lastEdit;
 		let imported: string[] = [];
 		const made = await workspace.transaction(
 			() => withImported(label, imported),

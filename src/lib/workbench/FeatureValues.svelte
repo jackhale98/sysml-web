@@ -39,11 +39,12 @@
 	$effect(() => {
 		const current = ++generation;
 		const id = element.id;
-		void workspace.files;
 		if (!id || element.isDefinition) {
 			values = [];
 			return;
 		}
+		// While text is typed, wait for the model to be read again.
+		if (!workspace.settled) return;
 		void engine
 			.featureValues(workspace.sourceFiles(), id)
 			.then((v) => {
