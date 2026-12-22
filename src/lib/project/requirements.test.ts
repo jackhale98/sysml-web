@@ -149,6 +149,39 @@ describe('requirements that share a name', () => {
 	});
 });
 
+describe('coverage through derived requirements', () => {
+	it('goes by the requirement a derivation names, as the tables do, when names repeat', () => {
+		const text = (satisfied: string) => `package M {
+    private import RequirementDerivation::*;
+    part drone;
+    package A { requirement mass { doc /* its own */ } }
+    package B { requirement mass { doc /* derived from the need */ } }
+    requirement need { doc /* the need */ }
+    #derivation connection {
+        end #original ::> need;
+        end #derive ::> B::mass;
+    }
+    satisfy ${satisfied} by drone;
+}
+`;
+		for (const [satisfied, covered] of [
+			['A::mass', null],
+			['B::mass', 'derived']
+		] as const) {
+			const files = [{ path: 'm.sysml', text: text(satisfied) }];
+			const analyses = host.analyzeProject(files);
+			expect(analyses.flatMap((a) => a.model.syntax_errors)).toEqual([]);
+			const rows = collectRequirements(analyses, { 'm.sysml': files[0]!.text });
+			const need = rows.find((r) => r.title === 'need')!;
+			expect(need.satisfied).toBe(covered);
+			expect(need.derivedInto).toEqual([rows.find((r) => r.text === 'derived from the need')!.key]);
+			const gaps = host.renderView(files, 'RequirementGaps');
+			const gap = gaps.rows.find((r) => r.includes('need'))!;
+			expect(gap[gaps.columns.indexOf('satisfied')]).toBe(covered ? '1' : '0');
+		}
+	});
+});
+
 describe('names', () => {
 	it('unescapes unrestricted names', () => {
 		expect(unescapeName("'it\\'s'")).toBe("it's");

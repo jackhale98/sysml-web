@@ -42,6 +42,7 @@ import type {
 	Hover,
 	OutlineItem,
 	RenderedTable,
+	RequirementDerivation,
 	DependencyMatrix,
 	RiskPolicy,
 	FaultTreeDrawing,
@@ -807,8 +808,24 @@ export class ToolkitHost {
 			adapterMs: Math.round(adapted - checked)
 		};
 		this.built = { files, session, units, analyses, extracted };
+		if (extracted) this.addDerivations(this.built);
 		if (extracted && hasVariants(extracted.elements)) this.addVariabilityProblems(this.built);
 		return this.built;
+	}
+
+	/** The derivations between requirements, resolved, in the analysis of the file they are written in. */
+	private addDerivations(built: Built) {
+		const byFile = new Map(
+			built.analyses.map((a) => [
+				a.model.file,
+				(a.model.derivations = [] as RequirementDerivation[])
+			])
+		);
+		if (!built.extracted?.elements.some(views.isDerivation)) return;
+		for (const { record, ...derivation } of views.derivationsOf(
+			this.viewContextOf(built, built.files)
+		))
+			byFile.get(record.path)?.push(derivation);
 	}
 
 	/**

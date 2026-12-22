@@ -141,7 +141,11 @@ export function prepareReport(
 		chapters,
 		index: indexModel(source.tree, source.isLibrary),
 		requirements: source.requirements,
-		derivations: projectDerivations(source.texts, (path) => !source.isLibrary(path)),
+		derivations: projectDerivations(
+			source.analyses,
+			source.texts,
+			(path) => !source.isLibrary(path)
+		),
 		analyses: source.analyses,
 		texts: source.texts,
 		tables: {},

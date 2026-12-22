@@ -216,7 +216,10 @@ export class Workspace {
 			...subjectFirstProblems(Object.values(this.analyses)),
 			// Requirements derived, through others, from themselves.
 			...derivationCycleProblems(
-				derivationLinks(this.requirements, projectDerivations(this.analysedTexts)),
+				derivationLinks(
+					this.requirements,
+					projectDerivations(Object.values(this.analyses), this.analysedTexts)
+				),
 				(path) => this.analysedTexts[path]
 			),
 			// A requirement the design doesn't meet, or can't be decided for a reason to act on.

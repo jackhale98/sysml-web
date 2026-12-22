@@ -11,7 +11,7 @@ import { outcomeOf, readResult, type RecordedResult } from '#lib/project/verific
 import type { Quantity } from '../../quantity';
 import type { ElementRecord } from '../model';
 import { connectionEnds, isReference, multiplicityOf } from '../model';
-import type { LineControl, LineMitigation, TradeStudy } from '../../types';
+import type { LineControl, LineMitigation, RequirementDerivation, TradeStudy } from '../../types';
 import { valueProblems } from './assertions';
 import { budgetRows, checkRows } from './budget';
 import { basicEventRows, cutSetRows, faultTreeRows } from './faultTrees';
@@ -468,30 +468,50 @@ const isRequirementUsage = (r: ElementRecord) =>
 	!r.isDefinition && r.kind === 'requirement' && !!r.name;
 const isRequirementDef = (r: ElementRecord) => r.metaclass === 'RequirementDefinition' && !!r.name;
 
+export const isDerivation = (r: ElementRecord) =>
+	/#\s*derivation\b/.test(r.header) && /Connection/.test(r.metaclass);
+
 /**
- * `#derivation connection { end #original ::> a; end #derive ::> b; }`:
- * the requirements derived from each, by element id ('' for an end that
- * doesn't resolve: it covers nothing).
+ * `#derivation connection { end #original ::> a; end #derive ::> b; }`: each
+ * whose original resolves, with where it is written. The one reading of
+ * derivations between requirements, for the tables and (in the analysis) for
+ * the home view, the reports and the problems.
  */
-export function derivedInto(ctx: ViewContext): Map<string, string[]> {
-	const out = new Map<string, string[]>();
-	for (const r of ctx.records) {
-		if (!/#\s*derivation\b/.test(r.header) || !/Connection/.test(r.metaclass)) continue;
+export function derivationsOf(
+	ctx: ViewContext
+): (RequirementDerivation & { record: ElementRecord })[] {
+	return ctx.records.filter(isDerivation).flatMap((r) => {
 		const at = (e: ElementRecord) =>
 			ctx.resolveIn(r.ownerId, e.specializes[0]!) ?? ctx.resolveIn(r.id, e.specializes[0]!);
 		const ends = ctx.ownedBy(r.id).filter((e) => e.end && e.specializes[0]);
 		const original = ends.find((e) => !/#\s*derive\b/.test(e.header));
 		const from = original ? at(original) : null;
-		if (!from) continue;
-		for (const e of ends) {
-			if (e === original || !/#\s*derive\b/.test(e.header)) continue;
-			const to = at(e) ?? '';
+		if (!original || !from) return [];
+		const derived = ends.filter((e) => e !== original && /#\s*derive\b/.test(e.header));
+		return [
+			{
+				original: original.specializes[0]!,
+				derived: derived.map((e) => e.specializes[0]!),
+				original_id: from,
+				derived_ids: derived.map(at),
+				span: r.span,
+				record: r
+			}
+		];
+	});
+}
+
+/** The requirements derived from each, by element id ('' for an end that doesn't resolve: it covers nothing). */
+export function derivedInto(ctx: ViewContext): Map<string, string[]> {
+	const out = new Map<string, string[]>();
+	for (const { original_id: from, derived_ids } of derivationsOf(ctx))
+		for (const id of derived_ids) {
+			const to = id ?? '';
 			if (to === from) continue;
 			const list = out.get(from) ?? [];
 			if (!list.includes(to)) list.push(to);
 			out.set(from, list);
 		}
-	}
 	return out;
 }
 

@@ -62,6 +62,20 @@ export interface TraceLink {
 	by_id?: string;
 }
 
+/**
+ * A `#derivation` connection between requirements, its ends as written and as
+ * the toolkit resolved them.
+ */
+export interface RequirementDerivation {
+	original: string;
+	derived: string[];
+	/** The requirement derived from. */
+	original_id: string;
+	/** Those derived from it, in the order of `derived` (null: it doesn't resolve). */
+	derived_ids: (string | null)[];
+	span: Span;
+}
+
 /** A `connect a to b` (connection or interface usage), ends as written. */
 export interface Connection {
 	name: string | null;
@@ -102,6 +116,8 @@ export interface Model {
 	satisfactions: TraceLink[];
 	verifications: TraceLink[];
 	connections?: Connection[];
+	/** Absent when the engine couldn't read the model (it is then read from the text). */
+	derivations?: RequirementDerivation[];
 	views?: ModelView[];
 	annotations?: MetadataAnnotation[];
 	syntax_errors: SyntaxError[];

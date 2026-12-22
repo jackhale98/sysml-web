@@ -14,4 +14,5 @@ export { faultTreeChecks, faultTreeDrawings } from './faultTrees';
 export { reliabilityChecks } from './reliability';
 export { viewExposure } from './render';
 export { fmeaLines, riskPolicy } from './riskLines';
+export { derivationsOf, isDerivation } from './rows';
 export { dependantsOf, fmeaReferences } from './impact';
