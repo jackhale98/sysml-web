@@ -346,7 +346,7 @@ export const HELP: HelpSection[] = [
 				blocks: [
 					{
 						steps: [
-							'Choose **Add** › **Requirement** (or open the requirements table).',
+							'Choose **Add** › **Requirement**, or **Add requirement** above a requirements table.',
 							'Give it a title and a “shall” statement. The next free ID is filled in.',
 							'To make it checkable, select it and choose **Set a limit**: “mass at most 150 g”.'
 						]

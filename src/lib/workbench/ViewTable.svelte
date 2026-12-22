@@ -40,6 +40,7 @@
 	import KindGlyph from '#lib/ui/KindGlyph.svelte';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import type { WorkbenchUi } from './ui.svelte.ts';
+	import { homeOfRows } from './addPlaces.ts';
 	import { removeAnnotation, renameElement, setField, setTableColumns } from './actions.ts';
 	import ColumnChooser from './ColumnChooser.svelte';
 	import ConfigurationPicker from './ConfigurationPicker.svelte';
@@ -122,6 +123,26 @@
 			!isPivot &&
 			['text', 'satisfiedBy', 'verifiedBy'].every((f) => table?.availableFields?.includes(f))
 	);
+
+	/** Every row is a requirement (a traceability matrix has one per row too). */
+	const requirementRows = $derived(
+		!!table &&
+			!table.opensText &&
+			(listsRequirements ||
+				!!table.matrix ||
+				(!isPivot &&
+					table.rows.length > 0 &&
+					table.sources.every((s, i) => !s.annotation && elementFor(i)?.kind === 'requirement')))
+	);
+
+	/** Add a requirement where this table's are. */
+	function addRequirement() {
+		const rows = table?.matrix
+			? table.matrix.requirements.map((r) => workspace.elements.find((e) => e.id === r.elementId))
+			: table?.sources.map((_, i) => elementFor(i));
+		const home = homeOfRows(workspace, rows ?? [], info);
+		ui.add({ kind: 'requirement', ...(home ? { owner: home.key } : {}) });
+	}
 
 	/** An FMEA worksheet of the project: lines can be added, removed and shown as a risk matrix. */
 	const fmea = $derived(
@@ -947,6 +968,16 @@
 					<Plus size={14} aria-hidden="true" /> New hazard
 				</button>
 			{/if}
+			{#if requirementRows && table?.rows.length}
+				<button
+					type="button"
+					class="apply add-line"
+					aria-haspopup="dialog"
+					onclick={addRequirement}
+				>
+					<Plus size={14} aria-hidden="true" /> <span class="button-label">Add requirement</span>
+				</button>
+			{/if}
 			{#if table && filterable}
 				<div class="filter-menu">
 					<button
@@ -1135,7 +1166,7 @@
 				icon={ListChecks}
 				title="No requirements yet"
 				actions={[
-					{ label: 'Add a requirement', primary: true, run: () => guide('add-requirement') },
+					{ label: 'Add a requirement', primary: true, run: addRequirement },
 					{ label: 'Import from a spreadsheet', run: () => guide('import-requirements') }
 				]}
 			>

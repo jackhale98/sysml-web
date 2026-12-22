@@ -3,7 +3,8 @@
  * otherwise: what they asked for, else what is selected (or holds it), else
  * the package of the open view.
  */
-import { pathTo } from '#lib/create/model.ts';
+import { enclosingPackage, flatten, pathTo } from '#lib/create/model.ts';
+import type { ViewInfo } from '#lib/engine/types.ts';
 import type { ModelElement, TreeNode } from '#lib/project/elements.ts';
 import { addableIn, type AddKind } from './templates.ts';
 
@@ -80,5 +81,45 @@ function requirementsPackage(
 		packages.find((p) => held.has(p.key)) ??
 		[...held.values()].sort((a, b) => b.count - a.count)[0]?.element ??
 		packages[0]
+	);
+}
+
+/** What `homeOfRows` reads of the workspace. */
+interface Model {
+	elements: readonly ModelElement[];
+	tree: readonly TreeNode[];
+}
+
+/** The elements a view exposes, by the names it writes them with (`Design::rover::**`). */
+function exposed(model: Model, view: ViewInfo): ModelElement[] {
+	const all = flatten(model.tree, isOwn);
+	const plain = (name: string) => name.replace(/'/g, '');
+	return (view.exposes ?? []).flatMap((written) => {
+		const path = plain(written.replace(/::\*\*?$/, ''));
+		const found =
+			all.find((n) => plain(n.qualifiedName) === path) ??
+			all.find((n) => plain(n.qualifiedName).endsWith(`::${path}`));
+		return found ? [found.node.element] : [];
+	});
+}
+
+/** Where a table's rows are: the package most of them are in, else the one its view exposes. */
+export function homeOfRows(
+	model: Model,
+	rows: readonly (ModelElement | undefined)[],
+	view: ViewInfo | undefined
+): ModelElement | null {
+	const count = new Map<string, { pkg: ModelElement; rows: number }>();
+	for (const row of rows) {
+		const pkg = row && enclosingPackage(model.tree, row.key);
+		if (!pkg || !isOwn(pkg)) continue;
+		const entry = count.get(pkg.key) ?? { pkg, rows: 0 };
+		entry.rows++;
+		count.set(pkg.key, entry);
+	}
+	return (
+		[...count.values()].sort((a, b) => b.rows - a.rows)[0]?.pkg ??
+		(view && exposed(model, view).find((e) => e.kind === 'package')) ??
+		null
 	);
 }

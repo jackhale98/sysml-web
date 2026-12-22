@@ -132,6 +132,23 @@ test.describe('on a desktop', () => {
 		await noProblems(page);
 	});
 
+	test('a requirements table adds to its rows', async ({ page }) => {
+		await newProject(page, 'Build bench');
+		const explorer = page.getByRole('navigation', { name: 'Explorer' });
+		await explorer
+			.getByRole('button', { name: /^Requirements/ })
+			.first()
+			.click();
+		const table = page.getByRole('table');
+		await expect(table).toContainText('First requirement', { timeout: 20_000 });
+		await page.getByRole('button', { name: 'Add requirement' }).click();
+		await expect(adding(page).getByLabel('Kind')).toHaveValue('requirement');
+		await adding(page).getByLabel('Title').fill('Range');
+		await add(page).click();
+		await expect(table).toContainText('Range', { timeout: 20_000 });
+		await expect(inspector(page).getByRole('heading', { level: 2 })).toContainText('Range');
+	});
+
 	test('a type is picked from another package, and imported', async ({ page }) => {
 		await newProject(page, 'Build bench');
 		const make = async (kind: string, name: string) => {
@@ -221,5 +238,24 @@ test.describe('on a phone', () => {
 		await expect(tree(page).getByRole('button', { name: /REQ-002 Range/ })).toBeInViewport({
 			timeout: 10_000
 		});
+
+		// And from the requirements table.
+		await sections(page)
+			.getByRole('button', { name: /^Views/ })
+			.tap();
+		await page
+			.getByRole('region', { name: 'Editor' })
+			.getByRole('button', { name: /^Requirements/ })
+			.first()
+			.tap();
+		await expect(page.getByRole('list', { name: 'Requirements table rows' })).toContainText(
+			'Range',
+			{ timeout: 20_000 }
+		);
+		const button = page.getByRole('button', { name: 'Add requirement' });
+		const box = (await button.boundingBox())!;
+		expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+		await button.tap();
+		await expect(form.getByLabel('Kind')).toHaveValue('requirement');
 	});
 });

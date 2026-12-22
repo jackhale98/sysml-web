@@ -3,7 +3,7 @@ import type { ToolkitHost } from '#lib/engine/toolkit/host.ts';
 import { loadHost } from '#lib/engine/toolkit/testing.ts';
 import { openWorkspace } from '#lib/create/testing.ts';
 import type { Workspace } from '#lib/project/workspace.svelte.ts';
-import { addPlaces, type AddRequest } from './addPlaces';
+import { addPlaces, homeOfRows, type AddRequest } from './addPlaces';
 
 let host: ToolkitHost;
 let ws: Workspace;
@@ -29,6 +29,17 @@ beforeAll(async () => {
 }
 `
 		},
+		{
+			path: 'views.sysml',
+			text: `package Views {
+    private import StandardViewDefinitions::*;
+    package Empty;
+    view structure : GeneralView { expose Design::*; }
+    view inside : InterconnectionView { expose Design::Rover::chassis::*; }
+    view needs : GeneralView { expose Needs::'Mass'; expose Empty::*; }
+}
+`
+		},
 		{ path: 'libraries/Lib.sysml', text: 'package Lib {\n    part def Base;\n}\n' }
 	]);
 }, 60_000);
@@ -42,11 +53,16 @@ function places(request: AddRequest) {
 describe('where a new element goes', () => {
 	it('offers the selection, what holds it and the packages, and never a library', () => {
 		expect(places({ selected: el('mass').key })).toEqual({
-			labels: ['Rover', 'Design', 'Needs'],
+			labels: ['Rover', 'Design', 'Needs', 'Views', 'Empty'],
 			start: 'Rover'
 		});
 		expect(places({ selected: el('chassis').key }).start).toBe('chassis');
-		expect(places({ selected: el('Base').key }).labels).toEqual(['Design', 'Needs']);
+		expect(places({ selected: el('Base').key }).labels).toEqual([
+			'Design',
+			'Needs',
+			'Views',
+			'Empty'
+		]);
 	});
 
 	it('starts with the place asked for, else the one the open view shows', () => {
@@ -61,5 +77,15 @@ describe('where a new element goes', () => {
 		// Nothing selected takes a port: every part and part definition is offered.
 		expect(places({ kind: 'port' }).labels).toContain('Rover');
 		expect(places({ kind: 'port' }).start).toBe('Frame');
+	});
+});
+
+describe('where a table adds to', () => {
+	it('is the package its rows are in, else the one it exposes', () => {
+		const view = (name: string) => ws.views.find((v) => v.name === name);
+		const rows = [el('Range'), el('Mass'), undefined];
+		expect(homeOfRows(ws, rows, view('structure'))?.label).toBe('Needs');
+		expect(homeOfRows(ws, [], view('structure'))?.label).toBe('Design');
+		expect(homeOfRows(ws, [], undefined)).toBeNull();
 	});
 });
