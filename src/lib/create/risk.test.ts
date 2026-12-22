@@ -237,8 +237,22 @@ describe('on a new Small system project', { timeout: 60_000 }, () => {
 				'Left in for years'
 			]
 		]);
-		// Removing the line takes it out of the text, as one undoable step.
+		// Removing the line takes it out of the text, as one undoable step, also when
+		// another was typed above it since the table was read.
 		const source = after.sources[0]!;
+		const read = workspace.text(source.file)!;
+		const typed = read.split('\n');
+		typed.splice(
+			source.line - 1,
+			0,
+			'\t@Fmea about FlashlightDesign::flashlight { :>> failureMode = "Typed"; }'
+		);
+		workspace.setText(source.file, typed.join('\n'));
+		expect(await removeAnnotation(workspace, { ...source, read }, 'Removed the line')).toBeNull();
+		expect(workspace.text(source.file)).toContain('Typed');
+		expect(workspace.text(source.file)).not.toContain('Cells leak');
+		workspace.undo();
+		await analysed(workspace, async () => workspace.setText(source.file, read));
 		await analysed(workspace, () =>
 			removeAnnotation(
 				workspace,

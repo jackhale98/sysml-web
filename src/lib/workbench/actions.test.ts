@@ -12,7 +12,7 @@ import type { ToolkitHost } from '#lib/engine/toolkit/host.ts';
 import { loadHost } from '#lib/engine/toolkit/testing.ts';
 import type { FmeaLineInfo } from '#lib/engine/types.ts';
 import type { Workspace } from '#lib/project/workspace.svelte.ts';
-import { applySteps } from './actions.ts';
+import { applySteps, lineNow, removeAnnotation, setField } from './actions.ts';
 import { recordResult } from './results.ts';
 
 const FILE = 'm.sysml';
@@ -124,5 +124,64 @@ describe('an FMEA line after the text moved', () => {
 		expect(sameLine(were[2]!, were, now)?.line).toBe(7);
 		expect(sameLine(were[2]!, were, now.slice(1))).toBeUndefined();
 		expect(sameLine(were[1]!, were, now.slice(1))?.line).toBe(6);
+	});
+});
+
+describe('a table row changed right after typing', () => {
+	const RISKS = `package Risks {
+    metadata def Line { attribute note : ScalarValues::String; }
+    part pump;
+    @Line about pump { note = "leaks"; }
+    @Line about pump { note = "jams"; }
+}
+`;
+	const jams = { element: 'pump', file: FILE, line: 5 };
+	/** The project as the table read it, then a line typed above the one meant. */
+	async function typed(line: string) {
+		const w = await openWorkspace(host, [{ path: FILE, text: RISKS }]);
+		w.setText(FILE, RISKS.replace('    part pump;\n', `    part pump;\n${line}\n`));
+		return w;
+	}
+
+	it('sets the row meant, not the one now on its old line', async () => {
+		const w = await typed('    @Line about pump { note = "bursts"; }');
+		const row = { ...jams, read: RISKS };
+		expect(await setField(w, row, 'metadata:Line.note', 'sticks', 'Set')).toBeNull();
+		expect(w.text(FILE)!.match(/note = "\w+"/g)).toEqual([
+			'note = "bursts"',
+			'note = "leaks"',
+			'note = "sticks"'
+		]);
+	});
+
+	it('removes the line meant, not the one that has its place now', async () => {
+		const w = await typed('    @Line about pump { note = "bursts"; }');
+		expect(
+			await removeAnnotation(w, { ...jams, annotation: 'as it was', read: RISKS }, 'Removed')
+		).toBeNull();
+		expect(w.text(FILE)!.match(/note = "\w+"/g)).toEqual(['note = "bursts"', 'note = "leaks"']);
+	});
+
+	it('is refused when its own line was typed over', async () => {
+		const w = await openWorkspace(host, [{ path: FILE, text: RISKS }]);
+		const now = RISKS.replace('jams', 'jams often');
+		w.setText(FILE, now);
+		const row = { ...jams, read: RISKS };
+		expect(await setField(w, row, 'metadata:Line.note', 'x', 'Set')).toMatch(/changed meanwhile/);
+		expect(w.text(FILE)).toBe(now);
+	});
+});
+
+describe('where a line of the text is now', () => {
+	const before = 'a\nb\nc\nd\n';
+	it.each([
+		['the same text', before, 3, 3],
+		['a line added above', 'a\nnew\nb\nc\nd\n', 3, 4],
+		['a line removed above', 'b\nc\nd\n', 3, 2],
+		['a line added below', 'a\nb\nc\nnew\nd\n', 3, 3],
+		['the line itself changed', 'a\nb\nC\nd\n', 3, null],
+		['the line removed', 'a\nb\nd\n', 3, null]
+	])('%s', (_, now, line, expected) => {
+		expect(lineNow(before, now, line)).toBe(expected);
 	});
 });

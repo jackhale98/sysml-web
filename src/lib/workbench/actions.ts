@@ -163,16 +163,58 @@ export async function deleteImpact(workspace: Workspace, element: ModelElement):
 	return users ? `Used by: ${users}. These will show as problems.` : broken;
 }
 
+/**
+ * Which line of `now` is the 1-based `line` of `before`: moved by what was
+ * typed above it, or null when it is among what changed.
+ */
+export function lineNow(before: string, now: string, line: number): number | null {
+	if (before === now) return line;
+	const a = before.split('\n');
+	const b = now.split('\n');
+	const least = Math.min(a.length, b.length);
+	let same = 0;
+	while (same < least && a[same] === b[same]) same++;
+	if (line <= same) return line;
+	let end = 0;
+	while (end < least - same && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+	return line > a.length - end ? line + b.length - a.length : null;
+}
+
+/** Where a table's row is written, and the file's text when the table read it. */
+export interface RowSource {
+	element: string;
+	file: string;
+	line: number;
+	/** The element's own id: it stays the same wherever the element moves. */
+	id?: string;
+	/** The id of the row's annotation: its place among others, so only right in the text `read`. */
+	annotation?: string;
+	read?: string | undefined;
+}
+
+/** The row's source in the text as it is now, or why there is none. */
+export function sourceNow(workspace: Workspace, source: RowSource): RowSource | string {
+	const now = workspace.text(source.file);
+	if (now === undefined) return `${source.file} is not in the project.`;
+	const read = source.read ?? workspace.analysedText(source.file) ?? now;
+	if (read === now) return source;
+	const line = lineNow(read, now, source.line);
+	if (line === null && !source.id) return CHANGED_MEANWHILE;
+	const { annotation: _, ...rest } = source;
+	return { ...rest, line: line ?? source.line, read: now };
+}
+
 /** Change one table cell: the model value behind it, as a minimal SysML edit. */
 export async function setField(
 	workspace: Workspace,
-	source: { element: string; file: string; line: number; id?: string },
+	row: RowSource,
 	field: string,
 	value: string,
 	label: string
 ): Promise<string | null> {
-	const text = workspace.text(source.file);
-	if (text === undefined) return `${source.file} is not in the project.`;
+	const source = sourceNow(workspace, row);
+	if (typeof source === 'string') return source;
+	const text = workspace.text(source.file)!;
 	let imported: string[] = [];
 	return undoable(
 		workspace,
@@ -185,6 +227,7 @@ export async function setField(
 				element: source.element,
 				line: source.line,
 				...(source.id ? { id: source.id } : {}),
+				...(source.annotation ? { annotation: source.annotation } : {}),
 				field,
 				value
 			});
@@ -205,30 +248,30 @@ export function withImported(label: string, libraries: string[]): string {
 	return `${label}, and imported the ${names} units it uses`;
 }
 
-/** Choose and order a table view's columns (its @TableRendering). */
 /**
  * Remove a table row's metadata annotation (an FMEA line, `@Fmea about x
- * { … }`) by its element id, as one undoable step.
+ * { … }`), as one undoable step.
  */
 export async function removeAnnotation(
 	workspace: Workspace,
-	source: { file: string; line: number; annotation: string },
+	row: Omit<RowSource, 'element'>,
 	label: string
 ): Promise<string | null> {
-	const text = workspace.text(source.file);
-	if (text === undefined) return `${source.file} is not in the project.`;
+	const source = sourceNow(workspace, { ...row, element: '' });
+	if (typeof source === 'string') return source;
+	const text = workspace.text(source.file)!;
 	return undoable(workspace, label, (workspace) =>
 		workspace.edit(source.file, {
-			op: 'remove',
+			op: 'removeAnnotation',
 			path: source.file,
 			source: text,
-			name: '',
 			line: source.line,
-			id: source.annotation
+			...(source.annotation ? { annotation: source.annotation } : {})
 		})
 	);
 }
 
+/** Choose and order a table view's columns (its @TableRendering). */
 export async function setTableColumns(
 	workspace: Workspace,
 	file: string,

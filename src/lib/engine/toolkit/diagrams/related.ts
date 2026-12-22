@@ -33,6 +33,9 @@ export class Relations {
 	constructor(ctx: DiagramContext, more: readonly Relation[] = []) {
 		this.ctx = ctx;
 		for (const r of ctx.records) this.collect(r);
+		for (const d of ctx.input.derivations())
+			for (const id of d.derived_ids)
+				if (id) this.add({ from: id, to: d.original_id, kind: 'derives' });
 		for (const r of more) this.add(r);
 		for (const t of ctx.input.model.traces) {
 			if (t.byId && t.requirementId && !t.negated)
@@ -91,21 +94,13 @@ export class Relations {
 		const owner = r.ownerId ? this.ctx.byId.get(r.ownerId) : undefined;
 		const ends = (this.ctx.children.get(r.id) ?? []).filter((e) => e.end);
 		if (ends.length) {
-			// Ends declared as features: `end #derive ::> 'Flight endurance';`.
-			const named = ends.map((e) => ({
-				at: e.specializes[0] ? this.endAt(owner, e.specializes[0]) : undefined,
-				derived: /#\s*derive\b/.test(e.header)
-			}));
-			if (/#\s*derivation\b/.test(r.header)) {
-				const original = named.find((e) => !e.derived)?.at;
-				for (const e of named)
-					if (e.derived && e.at && original)
-						this.add({ from: e.at.id, to: original.id, kind: 'derives' });
-				return;
-			}
-			const [first, ...rest] = named;
-			for (const e of rest)
-				if (first?.at && e.at) this.add({ from: first.at.id, to: e.at.id, kind, via });
+			// Derivations are read once for everything (`DiagramInput.derivations`).
+			if (/#\s*derivation\b/.test(r.header)) return;
+			// Ends declared as features: `end ::> drone.battery;`.
+			const [first, ...rest] = ends.map((e) =>
+				e.specializes[0] ? this.endAt(owner, e.specializes[0]) : undefined
+			);
+			for (const e of rest) if (first && e) this.add({ from: first.id, to: e.id, kind, via });
 			return;
 		}
 		const written = WRITTEN_ENDS[kind]?.exec(r.header.replace(/\s+/g, ' '));

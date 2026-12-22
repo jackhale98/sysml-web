@@ -21,6 +21,15 @@ export interface DiagramInput {
 	model: ExtractedModel;
 	/** The units by path, for text the model doesn't carry (view exposes, guards). */
 	units: Map<string, UnitInfo>;
+	/** The derivations between requirements, their ends resolved (`views/rows.ts`), as every table reads them. */
+	derivations: () => readonly Derived[];
+}
+
+/** A `#derivation` connection: what it derives from what, by element id. */
+export interface Derived {
+	record: ElementRecord;
+	original_id: string;
+	derived_ids: (string | null)[];
 }
 
 /** Records the diagrams never draw: notation, not model content. */

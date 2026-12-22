@@ -31,6 +31,7 @@ import { isReference, type ElementRecord } from '../model';
 import { findView, listViews, renderingSpec, viewChain, viewClauses } from './catalog';
 import type { ViewContext } from './context';
 import { parseExpose, type ExposeKind } from './render';
+import { derivationsOf, isDerivation } from './rows';
 import { simpleName, splitPath, unquoteName } from './text';
 
 /** The kinds each kind of matrix offers, in the order the app shows them. */
@@ -422,14 +423,12 @@ class MatrixReader {
 			if (!kind || !r.ownerId) continue;
 			const owner = this.ctx.byId.get(r.ownerId);
 			if (!owner) continue;
-			if (/#\s*derivation\b/.test(r.header)) {
-				this.derivation(r, owner);
-				continue;
-			}
+			if (isDerivation(r)) continue;
 			const inside = contexts.filter((p) => this.ctx.conforms(p.at(-1)!, owner.id));
 			for (const context of inside.length ? inside : [this.pathOf(owner)])
 				this.connector(r, kind, owner, context);
 		}
+		this.derivations();
 		this.refinements();
 	}
 
@@ -511,17 +510,14 @@ class MatrixReader {
 	 * `#derivation connection { end #original ::> a; end #derive ::> b; }`:
 	 * from the original to each requirement derived from it.
 	 */
-	private derivation(r: ElementRecord, owner: ElementRecord) {
-		const ends = this.ctx.ownedBy(r.id).filter((e) => e.end && e.specializes[0]);
-		const context = this.pathOf(owner);
-		const at = ends.map((e) => ({
-			path: this.endPath(context, owner, e.specializes[0]!),
-			derived: /#\s*derive\b/.test(e.header)
-		}));
-		const original = at.find((e) => !e.derived)?.path ?? null;
-		for (const e of at)
-			if (e.derived)
-				this.connect(original, e.path, {
+	private derivations() {
+		const pathTo = (id: string | null) => {
+			const at = id ? this.ctx.byId.get(id) : undefined;
+			return at ? this.pathOf(at) : null;
+		};
+		for (const { record: r, original_id, derived_ids } of derivationsOf(this.ctx))
+			for (const id of derived_ids)
+				this.connect(pathTo(original_id), pathTo(id), {
 					kind: 'derivation',
 					mutual: false,
 					...(r.name ? { name: r.name, element: r.id } : {}),

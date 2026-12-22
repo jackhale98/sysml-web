@@ -519,7 +519,7 @@ export const isDerivation = (r: ElementRecord) =>
 export function derivationsOf(
 	ctx: ViewContext
 ): (RequirementDerivation & { record: ElementRecord })[] {
-	return ctx.records.filter(isDerivation).flatMap((r) => {
+	return (ctx.derivations ??= ctx.records.filter(isDerivation).flatMap((r) => {
 		const at = (e: ElementRecord) =>
 			ctx.resolvePath(r.ownerId, e.specializes[0]!) ?? ctx.resolvePath(r.id, e.specializes[0]!);
 		const ends = ctx.ownedBy(r.id).filter((e) => e.end && e.specializes[0]);
@@ -537,7 +537,7 @@ export function derivationsOf(
 				record: r
 			}
 		];
-	});
+	}));
 }
 
 /** The requirements derived from each, by element id ('' for an end that doesn't resolve: it covers nothing). */

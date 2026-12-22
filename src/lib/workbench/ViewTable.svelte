@@ -108,6 +108,8 @@
 	}: { name: string; workspace: Workspace; ui: WorkbenchUi; engine: Engine } = $props();
 
 	let table = $state.raw<RenderedTable | null>(null);
+	/** The files' texts the table was read from: its rows' lines are theirs. */
+	let read: Record<string, string> = {};
 	let error = $state<string | null>(null);
 	let query = $state('');
 	/** The columns it is sorted and grouped by. */
@@ -320,6 +322,7 @@
 			if (result.configurable && chosen && !known) result = await render(chosen.qualifiedName);
 			if (current !== generation) return;
 			configurable = !!result.configurable;
+			read = Object.fromEntries(files.map((f) => [f.path, f.text]));
 			// A configuration is the model worked out with its choices, not the text: nothing to edit.
 			table =
 				result.configurable && chosen
@@ -652,8 +655,9 @@
 	async function saveCell(index: number, column: number, value: string, cells: string[]) {
 		editing = null;
 		const edit = table?.editable?.[column];
-		const source = table?.sources[index];
-		if (!edit || !source) return;
+		const row = table?.sources[index];
+		if (!edit || !row) return;
+		const source = { ...row, read: read[row.file] };
 		const what = `${heading(table?.columns[column] ?? '')} of ${rowLabel(cells)}`;
 		let error: string | null;
 		if (edit.field === 'name') {
@@ -705,7 +709,7 @@
 		if (!source?.annotation) return;
 		const error = await removeAnnotation(
 			workspace,
-			{ file: source.file, line: source.line, annotation: source.annotation },
+			{ ...source, read: read[source.file] },
 			`Removed the line ${lineLabel(cells)}`
 		);
 		if (error) toasts.show(error, { tone: 'error' });

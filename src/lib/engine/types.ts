@@ -1362,6 +1362,8 @@ export type EditOperation =
 	| { op: 'insertMember'; parent: string; parentLine?: number; parentId?: string; text: string }
 	| { op: 'insertTopLevel'; text: string }
 	| { op: 'remove'; name: string; line?: number; id?: string }
+	/** Remove the annotation (`@Fmea about x { … }`) on a line: the one given when several are on it. */
+	| { op: 'removeAnnotation'; line: number; annotation?: string }
 	/** Rename an element and every reference to it, in every file. */
 	| { op: 'rename'; from: string; to: string; line?: number; id?: string }
 	| {
@@ -1370,6 +1372,8 @@ export type EditOperation =
 			element: string;
 			line: number;
 			id?: string;
+			/** For a row of a metadata annotation, its element id. */
+			annotation?: string;
 			field: string;
 			value: string;
 	  }

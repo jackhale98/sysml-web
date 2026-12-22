@@ -727,7 +727,13 @@ export class ToolkitHost {
 			return { title: '', nodes: [], edges: [], subgraphs: [], direction: 'top_bottom' };
 		}
 		return buildDiagram(
-			{ tk: this.tk, session: built.session, model: built.extracted, units: built.units },
+			{
+				tk: this.tk,
+				session: built.session,
+				model: built.extracted,
+				units: built.units,
+				derivations: () => views.derivationsOf(this.viewContextOf(built, built.files))
+			},
 			view,
 			scope,
 			added
@@ -743,7 +749,8 @@ export class ToolkitHost {
 				tk: this.tk,
 				session: built.session,
 				model: built.extracted,
-				units: built.units
+				units: built.units,
+				derivations: () => views.derivationsOf(this.viewContextOf(built, built.files))
 			}),
 			// FMEA lines: from the element a line is about to the controls, mitigations and hazard it names.
 			views

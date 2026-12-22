@@ -53,9 +53,10 @@ const unquote = (s: string) => s.replace(/'/g, '');
 /**
  * Edges for connections declared with `end` features whose ends are both
  * drawn: «derive» from each derived requirement to the original for a
- * `#derivation` connection, else a connection labelled by its name.
+ * `#derivation` connection, its ends as resolved for every table, else a
+ * connection labelled by its name.
  *
- * Each end names its element (`end #derive ::> 'Flight endurance'`); the
+ * Each end of those names its element (`end ::> drone.battery`); the
  * name is matched against the drawn elements' qualified names, which the
  * toolkit resolved. Only when that finds nothing does it ask the toolkit for
  * the connector's resolved ends, a read that costs a pass over the whole
@@ -92,21 +93,21 @@ export function connectorEdges(ctx: DiagramContext, g: GraphBuilder, connectors:
 		if (!/^(Connection|Allocation)Usage$/.test(c.metaclass)) continue;
 		const ends = (ctx.children.get(c.id) ?? []).filter((e) => e.end);
 		if (!ends.length) continue;
-		const derivation = /#\s*derivation\b/.test(c.header);
+		if (/#\s*derivation\b/.test(c.header)) {
+			const link = ctx.input.derivations().find((d) => d.record === c);
+			const original = link && g.drawn.get(link.original_id);
+			for (const id of link?.derived_ids ?? []) {
+				const derived = id && g.drawn.get(id);
+				if (original && derived) g.edge(derived, original, 'dependency', '<<derive>>', c);
+			}
+			continue;
+		}
 		let named = ends.map((e) => ({
-			node: e.specializes[0] ? (byName(e.specializes[0]) ?? byChain(e.specializes[0])) : undefined,
-			derived: /#\s*derive\b/.test(e.header)
+			node: e.specializes[0] ? (byName(e.specializes[0]) ?? byChain(e.specializes[0])) : undefined
 		}));
 		if (named.some((e) => !e.node)) named = resolvedEnds(ctx, g, c) ?? named;
 		const [first, ...rest] = named;
 		if (!first) continue;
-		if (derivation) {
-			const original = named.find((e) => !e.derived)?.node;
-			for (const e of named)
-				if (e.derived && e.node && original)
-					g.edge(e.node, original, 'dependency', '<<derive>>', c);
-			continue;
-		}
 		for (const e of rest) {
 			if (first.node && e.node)
 				g.edge(
@@ -125,7 +126,7 @@ function resolvedEnds(
 	ctx: DiagramContext,
 	g: GraphBuilder,
 	c: ElementRecord
-): { node: string | undefined; derived: boolean }[] | null {
+): { node: string | undefined }[] | null {
 	const { session } = ctx.input;
 	const handle = session.elementById(c.id);
 	if (!handle) return null;
@@ -143,8 +144,5 @@ function resolvedEnds(
 	const sources = read('sourceFeature');
 	const targets = read('targetFeature');
 	handle.free();
-	return [
-		...sources.map((node) => ({ node, derived: false })),
-		...targets.map((node) => ({ node, derived: true }))
-	];
+	return [...sources.map((node) => ({ node })), ...targets.map((node) => ({ node }))];
 }

@@ -180,6 +180,12 @@ export class ModelEditing {
 			case 'remove':
 				this.remove(this.find(path, { id: request.id, name: request.name, line: request.line }));
 				return;
+			case 'removeAnnotation': {
+				const annotation = this.annotationAt(path, request.line, request.annotation);
+				if (!annotation) throw new Error(`there is no annotation on line ${request.line}`);
+				this.remove(annotation);
+				return;
+			}
 			case 'rename': {
 				const element = this.find(path, { id: request.id, name: request.from, line: request.line });
 				this.rename(element, unquote(request.to.trim()));
@@ -607,17 +613,27 @@ export class ModelEditing {
 
 	// --- table cells ---------------------------------------------------------------------------
 
+	/** The annotation on a line: the one of this id among several there. */
+	private annotationAt(path: string, line: number, id?: string, type?: string) {
+		const index = this.index(path);
+		const there = this.elementsIn(path).filter(
+			(e) =>
+				e.metaclass === 'MetadataUsage' &&
+				index.lineColOf(e.from).line === line &&
+				(type === undefined || this.metadataType(e) === type)
+		);
+		const found = there.find((e) => e.id === id) ?? there[0];
+		if (there.length > 1 && found?.id !== id)
+			throw new Error(`line ${line} has several annotations; put each on its own line`);
+		return found;
+	}
+
 	private setField(path: string, request: Extract<EditRequest, { op: 'setField' }>) {
 		const spec = parseFieldSpec(request.field);
 		const value = request.value;
 		if (spec.kind === 'metadata' && request.line) {
 			// A metadata row (`@Fmea about x { … }`) points at the annotation itself.
-			const annotation = this.elementsIn(path).find(
-				(e) =>
-					e.metaclass === 'MetadataUsage' &&
-					this.index(path).lineColOf(e.from).line === request.line &&
-					this.metadataType(e) === spec.type
-			);
+			const annotation = this.annotationAt(path, request.line, request.annotation, spec.type);
 			if (annotation) {
 				const resolved = this.metadataFieldType(spec.type, spec.field, annotation);
 				this.setAnnotationField(annotation, spec.field, value, resolved);

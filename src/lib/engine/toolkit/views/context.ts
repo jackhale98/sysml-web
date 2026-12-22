@@ -5,7 +5,7 @@
  * Built once per toolkit session, on the first table or view list asked of
  * it.
  */
-import type { MetadataAnnotation, TraceLink, TradeStudy } from '../../types';
+import type { MetadataAnnotation, RequirementDerivation, TraceLink, TradeStudy } from '../../types';
 import type { TkSession } from '../api';
 import type { Evaluation } from '../evaluation';
 import type { ElementRecord, ExtractedModel } from '../model';
@@ -91,6 +91,9 @@ export class ViewContext {
 	get evaluation(): Evaluation | null {
 		return this.evaluationOf();
 	}
+
+	/** The derivations between requirements, once read (`derivationsOf`). */
+	derivations: (RequirementDerivation & { record: ElementRecord })[] | undefined;
 
 	private trades: TradeStudy[] | undefined;
 	private modelCalcs: ModelCalcs | undefined;
