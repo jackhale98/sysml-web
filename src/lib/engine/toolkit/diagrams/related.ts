@@ -35,7 +35,7 @@ export class Relations {
 		for (const r of ctx.records) this.collect(r);
 		for (const r of more) this.add(r);
 		for (const t of ctx.input.model.traces) {
-			if (t.byId && t.requirementId)
+			if (t.byId && t.requirementId && !t.negated)
 				this.add({
 					from: t.byId,
 					to: t.requirementId,

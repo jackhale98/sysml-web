@@ -122,13 +122,13 @@ describe('requirements by kind, package and subject', () => {
 		expect(host.renderView(files, 'ByKind').rows.map((r) => r[0])).toEqual(['B-1', 'B-2', 'F-1']);
 	});
 
-	it('counts `verify requirement : R` for R, and takes a bound subject’s type from the definition', () => {
+	it('counts `satisfy` and `verify requirement : R` for R, and takes a bound subject’s type from the definition', () => {
 		const files = [
 			{
 				path: 'v.sysml',
 				text: `package V {
 	part def Drone;
-	part drone : Drone;
+	part drone : Drone { satisfy requirement : PowersUp; not satisfy light; }
 	requirement def PowersUp { subject d : Drone; }
 	requirement def Light { subject d : Drone; }
 	requirement light : Light { subject d = drone; }
@@ -136,13 +136,33 @@ describe('requirements by kind, package and subject', () => {
 		subject drone : Drone;
 		objective { verify requirement : PowersUp; verify light; }
 	}
-	view def Reqs { @Reporting::TableRendering { rows = "requirements"; columns = "title; subject; verifiedBy"; } }
+	view def Reqs { @Reporting::TableRendering { rows = "requirements"; columns = "title; subject; satisfiedBy; verifiedBy"; } }
 }`
 			}
 		];
 		expect(host.renderView(files, 'Reqs').rows).toEqual([
-			['PowersUp', 'Drone', 'PowerUpTest'],
-			['light', 'Drone', 'PowerUpTest']
+			['PowersUp', 'Drone', 'drone', 'PowerUpTest'],
+			['light', 'Drone', '', 'PowerUpTest']
 		]);
+	});
+
+	it('reads a derivation to a nested requirement', () => {
+		const files = [
+			{
+				path: 'd.sysml',
+				text: `package D {
+	private import RequirementDerivation::*;
+	requirement need;
+	requirement def Spec { requirement light; }
+	requirement spec : Spec;
+	requirement other { requirement quiet; }
+	#derivation connection { end #original ::> need; end #derive ::> spec.light; end #derive ::> other.quiet; }
+	view def Reqs { @Reporting::TableRendering { rows = "requirements"; columns = "title; satisfiedBy"; } }
+}`
+			}
+		];
+		host.analyzeProject(files);
+		const g = host.diagram('requirements', files, null);
+		expect(g.edges.filter((e) => e.kind !== 'containment').length).toBe(2);
 	});
 });

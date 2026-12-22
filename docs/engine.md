@@ -1035,6 +1035,13 @@ implementation as the reference (`docs/interop-tools.md`):
 - **A connection with no ends, and `render` of a part, pass.** `connection c
   : C;` (KerML `validateConnectorRelatedFeatures`) and `view v { render
   somePart; }`. The app reports both (`structure.ts`).
+- **`satisfy` without `by` is not verified.** `part drone { satisfy R; }`
+  claims it of the drone, but `verify` reports only the claims that have a
+  `by`, and `satisfyingFeature` is empty. The app finds and decides these
+  (`evaluation.ts`, `impliedClaims`).
+- **A nested requirement's subject is left open.** In `requirement r { subject
+  u : T; requirement inner : R; }` the inner subject is the outer one, but
+  `verify` leaves the inner constraint undecided. The app decides it.
 - **The action graph leaves out an included use case.** `use case a { first
   start; then include b; then done; }` draws `start → done`
   (`toGraph({view:'action'})`, 0.10.10 and 0.14.0), and the

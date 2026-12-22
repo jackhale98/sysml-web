@@ -311,6 +311,27 @@ export class ViewContext {
 		return (matches.find((r) => this.isContent(r)) ?? matches[0])?.id ?? null;
 	}
 
+	/** `resolveIn` for a feature chain (`spec.light`): its first name, then feature by feature through types. */
+	resolvePath(scopeId: string | null, written: string): string | null {
+		const [first, ...rest] = written.match(/(?:'[^']*'|[^.'])+/g) ?? [];
+		let at = first ? this.resolveIn(scopeId, first) : null;
+		for (const name of rest) {
+			if (!at) return null;
+			const plain = unquoteName(name.trim());
+			const seen = new Set<string>();
+			const queue = [at];
+			at = null;
+			for (let id = queue.shift(); id && !at; id = queue.shift()) {
+				if (seen.has(id)) continue;
+				seen.add(id);
+				at = this.ownedBy(id).find((m) => m.name === plain || m.shortName === plain)?.id ?? null;
+				const r = this.byId.get(id);
+				if (r) queue.push(...r.typeIds, ...r.generalIds);
+			}
+		}
+		return at;
+	}
+
 	/** Whether `name` is a SysML metaclass (`PartUsage`, `Usage`, `Package`). */
 	isMetaclass(name: string): boolean {
 		return this.metaclassElement(name) !== null;

@@ -99,6 +99,10 @@ export interface TraceRecord {
 	requirementId: string | null;
 	/** The satisfying feature, or the verification case. */
 	byId: string | null;
+	/** A `satisfy` without `by`: `byId` is the element it is written in, and the toolkit doesn't check it. */
+	implied?: true;
+	/** `not satisfy`: the claim is that the requirement is not met. */
+	negated?: true;
 }
 
 export interface ExtractedModel {
@@ -430,37 +434,46 @@ export function extractModel(
 		}
 		return names.length ? names.join('.') : record.written;
 	};
+	/** `satisfy requirement : R;` and `verify requirement : R;` are about what R says, so they count for R. */
+	const typedBy = (record: ElementRecord): string | null => {
+		const [type, ...more] = record.typeIds;
+		return record.name === null && type && !more.length && byId.has(type) ? type : null;
+	};
 	for (const record of records) {
 		if (record.metaclass !== 'SatisfyRequirementUsage') continue;
 		const row = satisfyRows.get(record.id);
-		const requirementId = ref(row?.['derived:satisfiedRequirement']);
+		const requirementId = typedBy(record) ?? ref(row?.['derived:satisfiedRequirement']);
 		const requirement = traceName(requirementId);
-		const by = featurePath(ref(row?.['derived:satisfyingFeature']));
+		const written = ref(row?.['derived:satisfyingFeature']);
+		// `part drone { satisfy R; }`: the drone satisfies it.
+		const owner = named(record.ownerId);
+		const by_id = written ?? (owner && owner.kind !== 'package' ? owner.id : null);
+		const negated = /\bnot\s+satisfy\b/.test(record.header);
 		traces.push({
 			kind: 'satisfy',
 			at: record,
 			requirementId,
-			byId: ref(row?.['derived:satisfyingFeature'])
+			byId: by_id,
+			...(written ? {} : { implied: true as const }),
+			...(negated ? { negated: true as const } : {})
 		});
-		if (!requirement || !by) continue;
-		const byId = ref(row?.['derived:satisfyingFeature']);
+		const by = featurePath(by_id);
+		if (!requirement || !by || negated) continue;
 		const link: TraceLink = {
 			requirement,
 			by,
 			span: record.span,
 			...(requirementId ? { requirement_id: requirementId } : {}),
-			...(byId ? { by_id: byId } : {})
+			...(by_id ? { by_id } : {})
 		};
 		modelOf(record.path).satisfactions.push(link);
 	}
 	for (const record of records) {
 		if (record.membership !== 'RequirementVerificationMembership') continue;
 		const membershipId = ref(raw.get(record.id)?.['property:owningRelationship']);
-		// `verify requirement : R;` verifies what R says, so it counts for R.
 		const requirementId =
-			record.name === null && record.typeIds.length === 1 && byId.has(record.typeIds[0]!)
-				? record.typeIds[0]!
-				: ref(membershipId ? verifyRows.get(membershipId)?.['derived:verifiedRequirement'] : null);
+			typedBy(record) ??
+			ref(membershipId ? verifyRows.get(membershipId)?.['derived:verifiedRequirement'] : null);
 		const requirement = traceName(requirementId);
 		// The verification case (or definition) the objective belongs to.
 		let owner = record.ownerId ? byId.get(record.ownerId) : undefined;

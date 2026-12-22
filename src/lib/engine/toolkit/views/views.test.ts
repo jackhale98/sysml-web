@@ -803,6 +803,9 @@ describe('the demo’s tables', () => {
 			null,
 			null,
 			null,
+			null,
+			// Its package and subject: where it is and what it is about, not values to type.
+			null,
 			null
 		]);
 		expect(t.editable?.[5]).toEqual({

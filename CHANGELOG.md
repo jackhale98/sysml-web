@@ -39,6 +39,9 @@ copy you are running.
   rendering, `not @X` without parentheses.
 - `include` is a step of a use case's flow, and an arrow on the use case
   diagram, however it is written; `verify requirement : R;` counts for R.
+- `part drone { satisfy R; }` counts as the drone satisfying R and is checked
+  against its values, as `satisfy R by drone;` always was; `not satisfy` no
+  longer counts as satisfied.
 
 ### Modelling
 

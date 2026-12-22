@@ -517,7 +517,7 @@ export function derivedInto(ctx: ViewContext): Map<string, string[]> {
 	for (const r of ctx.records) {
 		if (!/#\s*derivation\b/.test(r.header) || !/Connection/.test(r.metaclass)) continue;
 		const at = (e: ElementRecord) =>
-			ctx.resolveIn(r.ownerId, e.specializes[0]!) ?? ctx.resolveIn(r.id, e.specializes[0]!);
+			ctx.resolvePath(r.ownerId, e.specializes[0]!) ?? ctx.resolvePath(r.id, e.specializes[0]!);
 		const ends = ctx.ownedBy(r.id).filter((e) => e.end && e.specializes[0]);
 		const original = ends.find((e) => !/#\s*derive\b/.test(e.header));
 		const from = original ? at(original) : null;

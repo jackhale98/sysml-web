@@ -44,7 +44,7 @@ export function requirementsView(ctx: DiagramContext): DiagramGraph {
 
 export function traceView(ctx: DiagramContext): DiagramGraph {
 	const g = new GraphBuilder('trace [requirements]');
-	const traced = ctx.input.model.traces;
+	const traced = ctx.input.model.traces.filter((t) => !t.negated);
 	for (const r of ctx.records) {
 		if (!REQUIREMENT.test(r.metaclass) || !r.name) continue;
 		// Definitions only when something traces to them directly.
@@ -81,7 +81,7 @@ function traceLinks(ctx: DiagramContext, g: GraphBuilder) {
 	for (const t of ctx.input.model.traces) {
 		const requirementNode = t.requirementId ? g.drawn.get(t.requirementId) : undefined;
 		const by = t.byId ? ctx.byId.get(t.byId) : undefined;
-		if (!requirementNode || !by?.name) continue;
+		if (!requirementNode || !by?.name || t.negated) continue;
 		const byNode = g.drawn.get(by.id) ?? tracer(ctx, g, by);
 		g.edge(byNode, requirementNode, t.kind, `<<${t.kind}>>`);
 	}
