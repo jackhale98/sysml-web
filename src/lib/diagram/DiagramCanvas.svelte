@@ -13,7 +13,7 @@
 		type Viewport
 	} from '@xyflow/svelte';
 	import '@xyflow/svelte/dist/style.css';
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import {
 		ArrowRight,
 		Cable,
@@ -77,17 +77,23 @@
 		type Focus,
 		type Shape
 	} from './drawing.ts';
-	import ConnectPicker, { type ConnectTarget } from './ConnectPicker.svelte';
+	import { Arrangement } from './arrangement.svelte.ts';
+	import { Connecting } from './connecting.svelte.ts';
+	import ConnectPicker from './ConnectPicker.svelte';
+	import ConfirmBox, { type Ask } from './ConfirmBox.svelte';
 	import ConnectedForm from './ConnectedForm.svelte';
 	import { planDuplicate } from './duplicate.ts';
 	import DiagramExport from './DiagramExport.svelte';
+	import DiagramToolbar, { type Tool } from './DiagramToolbar.svelte';
+	import EdgeMarkers from './EdgeMarkers.svelte';
 	import { DiagramEditing, provideEditing } from './editing.svelte.ts';
 	import FlowBridge, { type FlowApi } from './FlowBridge.svelte';
 	import { provideLabels } from './labels.svelte.ts';
 	import { MAX_NODES, nodeSize } from './layout.ts';
 	import { ownersOf, qualifiedName, resolveNode } from './model.ts';
 	import BehaviorAddForm, { type BehaviorAddChoice } from './BehaviorAddForm.svelte';
-	import BranchForm from './BranchForm.svelte';
+	import { Behavior, refOf, type Canvas } from './behavior.svelte.ts';
+	import BehaviorForms from './BehaviorForms.svelte';
 	import FormPanel from './FormPanel.svelte';
 	import HiddenPanel from './HiddenPanel.svelte';
 	import ConfigurationPicker from '#lib/workbench/ConfigurationPicker.svelte';
@@ -97,10 +103,7 @@
 		describeChoices
 	} from '#lib/workbench/configurations.ts';
 	import { withConfiguration } from '#lib/engine/configuration.ts';
-	import StateActionsForm from './StateActionsForm.svelte';
-	import TransitionForm from './TransitionForm.svelte';
 	import {
-		branchGuard,
 		CONTROL_WORDS,
 		flowStarts,
 		isBehavior,
@@ -109,46 +112,19 @@
 		planAddFlowNode,
 		planAddState,
 		planAddValue,
-		planEditBranch,
-		planEditTransition,
 		planRemoveEdge,
 		planRemoveNode,
 		planSetStart,
-		planStateAction,
 		planSuccession,
-		planTransition,
-		readTransition,
-		signalChoices,
 		startOf,
-		stateActions,
-		suggestName,
-		valuesAround,
-		type EdgeSource,
-		type FlowEnd,
-		type TransitionSpec
+		suggestName
 	} from './behaviorEdits.ts';
 	import NodeMenu, { type MenuItem } from './NodeMenu.svelte';
-	import {
-		changeLayout,
-		LAYOUT_FILE,
-		NOTHING_CHANGED,
-		diagramKey,
-		parseLayout,
-		parseShown,
-		renamedNode,
-		withPositions,
-		withShown,
-		type DiagramShown,
-		type XY
-	} from './positions.ts';
+	import { diagramKey, renamedNode, type XY } from './positions.ts';
 	import RelationPopover from './RelationPopover.svelte';
-	import {
-		planEdgeRemoval,
-		relationsFor,
-		type ModelContext,
-		type Plan,
-		type RelationOption
-	} from './relationships.ts';
+	import RenameForm from './RenameForm.svelte';
+	import ReviewLegend from './ReviewLegend.svelte';
+	import { planEdgeRemoval, type ModelContext, type Plan } from './relationships.ts';
 	import SysmlEdge from './SysmlEdge.svelte';
 	import {
 		chooseNeighbours,
@@ -168,7 +144,7 @@
 	import UseCaseAddForm, { type UseCaseAddKind } from './UseCaseAddForm.svelte';
 	import { isUseCase, planAddActor, planAddUseCase, useCaseHost } from './useCaseEdits.ts';
 	import { boundaries } from './useCaseLayout.ts';
-	import { MARK_WORDS, reviewMarks } from '#lib/review/marks.svelte.ts';
+	import { reviewMarks } from '#lib/review/marks.svelte.ts';
 
 	let {
 		view,
@@ -200,8 +176,6 @@
 	let status = $state<'loading' | 'ready' | 'error' | 'too-large'>('loading');
 	let message = $state('');
 	let popover = $state<'add' | 'rename' | null>(null);
-	let renameTo = $state('');
-	let actionError = $state<string | null>(null);
 	/** The nodes this diagram hides (that its scope would draw), with their names. */
 	let hiddenHere = $state.raw<{ id: string; label: string; key: string | null }[]>([]);
 	/** The diagram frame's name, as SysML writes it: "gv [Scope]". */
@@ -233,25 +207,7 @@
 		y: number;
 		focus?: string;
 	} | null>(null);
-	let relation = $state<{
-		source: string;
-		target: string;
-		sourceId?: string;
-		options: RelationOption[];
-		x: number;
-		y: number;
-	} | null>(null);
-	let confirm = $state<{
-		title: string;
-		detail: string;
-		/** What else changes, once it is known ("Checking…" until then). */
-		impact?: string;
-		statement?: string;
-		action: string;
-		run: () => Promise<string | null>;
-		focus?: string;
-	} | null>(null);
-	let confirmError = $state<string | null>(null);
+	let confirm = $state<Ask | null>(null);
 
 	const labels = provideLabels();
 	// Labels keep clear of nodes, wherever they are dragged.
@@ -277,7 +233,7 @@
 					: Promise.resolve('This node is not an element of the model.');
 			},
 			menu: (id, point) => openNodeMenu(id, point),
-			editEdge: (id, point) => void editEdge(id, point)
+			editEdge: (id, point) => void behaviors.edit(id, point)
 		})
 	);
 
@@ -455,47 +411,11 @@
 
 	// ---- Positions, remembered per diagram in layout/diagrams.json ----
 
-	function storedPositions() {
-		return parseLayout(workspace.text(LAYOUT_FILE))[layoutKey] ?? {};
-	}
-
-	/** Pin positions (merged), or clear this diagram's with `null`. */
-	function savePositions(update: Record<string, XY> | null, drop: string[] = []) {
-		const refused = writeLayout(workspace, (file) => {
-			if (drop.length && file[layoutKey]) {
-				const kept = { ...file[layoutKey] };
-				for (const id of drop) delete kept[id];
-				file = { ...file, [layoutKey]: kept };
-			}
-			return { file: withPositions(file, layoutKey, update) };
-		});
-		// Said once: positions are saved with every drag.
-		if (refused && refused !== positionsRefused) toasts.show(refused, { tone: 'error' });
-		positionsRefused = refused;
-	}
-	let positionsRefused: string | null = null;
-
-	/** Change the layout file, or say why it can't be written. */
-	function writeLayout(
-		workspace: Workspace,
-		change: Parameters<typeof changeLayout>[1]
-	): string | null {
-		const current = workspace.text(LAYOUT_FILE);
-		const next = changeLayout(current, change);
-		if ('refused' in next) return next.refused;
-		if (next.text !== (current ?? '{}\n')) workspace.setText(LAYOUT_FILE, next.text);
-		return null;
-	}
-
-	/** What this diagram hides, and adds to what its scope draws (kept in the layout file). */
-	const shown: DiagramShown = $derived(
-		parseShown(workspace.text(LAYOUT_FILE))[layoutKey] ?? NOTHING_CHANGED
+	const arrangement = new Arrangement(
+		() => workspace,
+		() => layoutKey
 	);
-
-	/** Change what this diagram hides or adds; part of the undoable step `workspace` belongs to. */
-	function saveShown(workspace: Workspace, change: Partial<DiagramShown>): string | null {
-		return writeLayout(workspace, (_, shown) => ({ shown: withShown(shown, layoutKey, change) }));
-	}
+	const shown = $derived(arrangement.shown);
 
 	/**
 	 * The saved view this diagram draws, when it is one (a general view of a
@@ -521,7 +441,7 @@
 	 * every node is pinned, so a reload shows exactly the same picture.
 	 */
 	function pinAll() {
-		savePositions(Object.fromEntries(nodes.map((n) => [n.id, n.position])));
+		arrangement.pin(Object.fromEntries(nodes.map((n) => [n.id, n.position])));
 	}
 
 	const boundsOf = (focus?: Focus, labelsOnly = false) =>
@@ -630,7 +550,7 @@
 			const direction = directionOf(graph, view);
 			const hadNodes = nodes.length > 0;
 			const previous = new Map(nodes.map((n) => [n.id, n]));
-			const stored = relayout ? {} : { ...storedPositions() };
+			const stored = relayout ? {} : { ...arrangement.pinned() };
 			// A state machine or flow nobody has arranged by hand is laid out afresh as it
 			// grows, so each new state or line lands where the layout reads best.
 			// Only when what is drawn changed: a new label alone moves nothing.
@@ -658,7 +578,7 @@
 				if (was && !settle) before.set(to, was);
 				if (stored[from]) {
 					stored[to] = stored[from];
-					savePositions({ [to]: { x: stored[from][0], y: stored[from][1] } }, [from]);
+					arrangement.pin({ [to]: { x: stored[from][0], y: stored[from][1] } }, [from]);
 				}
 			}
 
@@ -709,7 +629,7 @@
 			if (dropped) {
 				pendingPlace = null;
 				const p = places.get(dropped)!;
-				if (Object.keys(stored).length) savePositions({ [dropped]: p });
+				if (Object.keys(stored).length) arrangement.pin({ [dropped]: p });
 				else pinAll();
 			}
 			if (!hadNodes || relayout) fit();
@@ -896,40 +816,7 @@
 		if (id) requestAnimationFrame(() => nodeElement(id)?.focus({ preventScroll: true }));
 	}
 
-	// ---- Relationships ----
-
-	function openRelation(sourceId: string, target: ModelElement, at: XY, targetLabel?: string) {
-		const source = elementOf(sourceId);
-		if (!source) {
-			toasts.show('That node is not an element of the model.');
-			return;
-		}
-		const options = relationsFor(source, target, ctx);
-		if (!options.length) {
-			toasts.show(`Nothing to draw from ${source.label} to ${targetLabel ?? target.label}.`);
-			focusNode(sourceId);
-			return;
-		}
-		const sheet = hostWidth < 560;
-		const p = sheet ? { x: 0, y: 0 } : inCanvas({ x: at.x + 12, y: at.y + 12 }, 336, 340);
-		relation = {
-			source: source.label,
-			target: targetLabel ?? target.label,
-			sourceId,
-			options,
-			...p
-		};
-	}
-
-	async function applyPlan(plan: Plan): Promise<string | null> {
-		const error = await applySteps(workspace, plan.label, plan.steps, checkSyntax);
-		if (!error) {
-			const back = relation?.sourceId;
-			relation = null;
-			focusNode(back);
-		}
-		return error;
-	}
+	// ---- Editing: relationships, transitions and successions ----
 
 	/** Refuse a text patch that would add syntax errors. */
 	async function checkSyntax(path: string, before: string, after: string) {
@@ -943,134 +830,13 @@
 		return null;
 	}
 
-	function startConnect(id: string) {
-		const element = elementOf(id);
-		if (!element || isLibrary(element)) return;
-		menu = null;
-		relation = null;
-		editing.connectingFrom = id;
-	}
-
-	function cancelConnect() {
-		const from = editing.connectingFrom;
-		editing.connectingFrom = null;
-		focusNode(from ?? undefined);
-	}
-
-	const connectTargets: ConnectTarget[] = $derived.by(() => {
-		const from = editing.connectingFrom;
-		if (!from) return [];
-		const source = untrack(() => elementOf(from));
-		if (!source) return [];
-		if (behavior) {
-			// The states (or steps) on this diagram: a transition or a next step to each.
-			const fits = view === 'states' ? isState : isFlowNode;
-			const detail =
-				view === 'states' ? 'transition' : source.kind === 'decision_node' ? 'branch' : 'next step';
-			return nodes.flatMap((n) => {
-				const element = n.data.elementKey
-					? workspace.elements.find((e) => e.key === n.data.elementKey)
-					: undefined;
-				return element && n.id !== from && fits(element) && !isLibrary(element)
-					? [{ id: n.id, element, group: 'On this diagram', detail }]
-					: [];
-			});
-		}
-		const detail = (options: RelationOption[]) =>
-			[...new Set(options.map((o) => o.label))].join(', ');
-		const onDiagram: ConnectTarget[] = [];
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, not state
-		const seen = new Set<string>([source.key]);
-		for (const n of nodes) {
-			const element = n.data.elementKey
-				? workspace.elements.find((e) => e.key === n.data.elementKey)
-				: undefined;
-			if (!element || seen.has(element.key)) continue;
-			seen.add(element.key);
-			const options = relationsFor(source, element, ctx);
-			if (options.length) {
-				onDiagram.push({ id: n.id, element, group: 'On this diagram', detail: detail(options) });
-			}
-		}
-		const elsewhere: ConnectTarget[] = [];
-		for (const element of workspace.elements) {
-			if (seen.has(element.key) || isLibrary(element)) continue;
-			const options = relationsFor(source, element, ctx);
-			if (!options.length) continue;
-			const group =
-				element.kind === 'requirement'
-					? 'Requirements'
-					: element.isDefinition
-						? 'Definitions'
-						: 'Parts and other usages';
-			elsewhere.push({ element, group, detail: detail(options) });
-		}
-		const order = ['Requirements', 'Definitions', 'Parts and other usages'];
-		elsewhere.sort(
-			(a, b) =>
-				order.indexOf(a.group) - order.indexOf(b.group) ||
-				a.element.label.localeCompare(b.element.label)
-		);
-		return [...onDiagram, ...elsewhere];
-	});
-
-	function pickTarget(target: ConnectTarget) {
-		const from = editing.connectingFrom;
-		if (!from) return;
-		editing.connectingFrom = null;
-		if (behavior && target.id) {
-			void linkNodes(from, target.id, underNode(target.id));
-			return;
-		}
-		openRelation(from, target.element, target.id ? underNode(target.id) : underNode(from));
-	}
-
-	// ---- Behaviour: drawing transitions and successions ----
-
-	/** A form open on the canvas: a transition, a decision branch, or what a state does. */
-	let behaviorForm = $state<
-		| {
-				kind: 'transition';
-				from: string;
-				to: string;
-				initial: TransitionSpec;
-				values: string[];
-				plan: (spec: TransitionSpec) => Plan | string;
-				submit: string;
-				x: number;
-				y: number;
-				focus?: string;
-		  }
-		| {
-				kind: 'branch';
-				from: string;
-				to: string;
-				initial: string;
-				values: string[];
-				plan: (guard: string) => Plan | string;
-				submit: string;
-				x: number;
-				y: number;
-				focus?: string;
-		  }
-		| { kind: 'state'; state: ModelElement; x: number; y: number; focus?: string }
-		| null
-	>(null);
 	/** Phones: forms are bottom sheets. */
 	const narrow = $derived(hostWidth < 560);
 	const formMode = $derived(narrow ? 'sheet' : 'popover');
 
 	/** Where a form opens: beside the point, inside the canvas (a sheet ignores it). */
-	function formAt(point: XY) {
-		return hostWidth < 560
-			? { x: 0, y: 0 }
-			: inCanvas({ x: point.x + 12, y: point.y + 12 }, 352, 440);
-	}
-
-	function closeBehaviorForm() {
-		const back = behaviorForm?.focus;
-		behaviorForm = null;
-		focusNode(back);
+	function formAt(point: XY, width = 352, height = 440) {
+		return narrow ? { x: 0, y: 0 } : inCanvas({ x: point.x + 12, y: point.y + 12 }, width, height);
 	}
 
 	/**
@@ -1088,55 +854,42 @@
 		}
 	}
 
-	/** The element as the model has it now (ids survive edits that move it in the text). */
-	function fresh(e: ModelElement): ModelElement {
-		return workspace.current(e) ?? workspace.elements.find((x) => x.key === e.key) ?? e;
-	}
+	const canvas: Canvas = {
+		get view() {
+			return view;
+		},
+		get behavior() {
+			return behavior;
+		},
+		get workspace() {
+			return workspace;
+		},
+		get ctx() {
+			return ctx;
+		},
+		get nodes() {
+			return nodes;
+		},
+		get edges() {
+			return edges;
+		},
+		elementOf,
+		formAt,
+		underNode,
+		focusNode,
+		settle,
+		apply: (plan) => applySteps(workspace, plan.label, plan.steps, checkSyntax)
+	};
+	const behaviors = new Behavior(canvas);
+	const { fresh } = behaviors;
+	const connecting = new Connecting(canvas, editing, behaviors);
+	const connectTargets = $derived(
+		editing.connectingFrom ? connecting.targets(editing.connectingFrom) : []
+	);
 
-	/** A drawn line by what it joins, as the diagram has it now. */
-	interface EdgeRef {
-		kind: string;
-		source: string;
-		target: string;
-		label: string | null;
-	}
-	const refOf = (e: Edge<SysmlEdgeData>): EdgeRef => ({
-		kind: e.data?.kind ?? '',
-		source: e.source,
-		target: e.target,
-		label: e.data?.label ?? null
-	});
-	function edgeNow(ref: EdgeRef): Edge<SysmlEdgeData> | undefined {
-		const same = edges.filter(
-			(e) => e.data?.kind === ref.kind && e.source === ref.source && e.target === ref.target
-		);
-		return same.find((e) => (e.data?.label ?? null) === ref.label) ?? same[0];
-	}
-
-	/** Apply a form's edit as one undoable step; the form closes when it is made, else says why. */
-	async function applyFromForm(plan: Plan): Promise<string | null> {
-		const error = await applySteps(workspace, plan.label, plan.steps, checkSyntax);
-		if (!error) closeBehaviorForm();
-		return error;
-	}
-
-	/** Apply an edit made without a form (a menu item, a drawn line); a toast says why not. */
-	async function applyBehavior(plan: Plan | string): Promise<string | null> {
-		const error =
-			typeof plan === 'string'
-				? plan
-				: await applySteps(workspace, plan.label, plan.steps, checkSyntax);
-		if (error) toasts.show(error);
-		return error;
-	}
-
-	/** A menu item that plans its edit once the model has settled, on the node's element as it is then. */
-	function onSettled(id: string, plan: (element: ModelElement) => Plan | string) {
-		return () =>
-			void settle().then(() => {
-				const element = elementOf(id);
-				if (element) void applyBehavior(plan(element));
-			});
+	function startConnect(id: string) {
+		menu = null;
+		connecting.start(id);
 	}
 
 	/** The Add form's plan for a state, a value, an action or a control node. */
@@ -1162,7 +915,7 @@
 		if (error) return error;
 		popover = null;
 		addInside = null;
-		const arranged = Object.keys(storedPositions()).length > 0;
+		const arranged = arrangement.byHand;
 		if (choice.kind !== 'value' && (lastClick || arranged)) {
 			const name = formatName(choice.name);
 			const near = selectedNode ? nodeElement(selectedNode.id)?.getBoundingClientRect() : null;
@@ -1179,153 +932,6 @@
 		if (choice.kind !== 'value') pendingSelect = { name: formatName(choice.name), owner: o.name };
 		lastClick = null;
 		return null;
-	}
-
-	/** The end of a drawn line as a flow end: an element, or the flow's start or done. */
-	function flowEnd(id: string): FlowEnd | undefined {
-		const kind = nodes.find((n) => n.id === id)?.data.node.kind;
-		if (kind === 'initial_state') return 'start';
-		if (kind === 'final_state') return 'done';
-		const e = elementOf(id);
-		return e && !isLibrary(e) && isFlowNode(e) ? e : undefined;
-	}
-	const freshEnd = (end: FlowEnd): FlowEnd => (typeof end === 'string' ? end : fresh(end));
-
-	/** A line drawn from one node to another on a state or action diagram. */
-	async function linkNodes(fromId: string, toId: string, point: XY) {
-		await settle();
-		const label = (id: string) => nodes.find((n) => n.id === id)?.data.node.label || id;
-		const fromKind = nodes.find((n) => n.id === fromId)?.data.node.kind;
-		const toKind = nodes.find((n) => n.id === toId)?.data.node.kind;
-		if (view === 'states') {
-			const target = toKind === 'final_state' ? 'done' : elementOf(toId);
-			if (fromKind === 'initial_state') {
-				if (target && target !== 'done' && isState(target))
-					void applyBehavior(planSetStart(target, ctx));
-				return;
-			}
-			const source = elementOf(fromId);
-			if (!source || !isState(source) || !target || (target !== 'done' && !isState(target))) {
-				toasts.show(`A transition goes from one state to another.`);
-				return;
-			}
-			behaviorForm = {
-				kind: 'transition',
-				from: source.label,
-				to: target === 'done' ? 'the end' : target.label,
-				initial: { trigger: { kind: 'signal', signal: '' }, guard: '', effect: '' },
-				values: valuesAround(source, ctx),
-				plan: (spec) =>
-					planTransition(fresh(source), target === 'done' ? 'done' : fresh(target), spec, ctx),
-				submit: 'Add transition',
-				...formAt(point),
-				focus: fromId
-			};
-			return;
-		}
-		const from = flowEnd(fromId);
-		const to = flowEnd(toId);
-		if (!from || !to) {
-			toasts.show(`Nothing to draw from ${label(fromId)} to ${label(toId)}.`);
-			return;
-		}
-		if (typeof from !== 'string' && from.kind === 'decision_node') {
-			const source = from;
-			behaviorForm = {
-				kind: 'branch',
-				from: source.label,
-				to: label(toId),
-				initial: '',
-				values: valuesAround(source, ctx),
-				plan: (guard) => planSuccession(fresh(source), freshEnd(to), guard, ctx),
-				submit: 'Add branch',
-				...formAt(point),
-				focus: fromId
-			};
-			return;
-		}
-		if (!(await applyBehavior(planSuccession(from, to, null, ctx)))) focusNode(fromId);
-	}
-
-	/** The named element a drawn line is (a named transition), if any. */
-	function edgeElement(source: EdgeSource | undefined): ModelElement | undefined {
-		return source
-			? workspace.elements.find((e) => e.key === `${source.file}@${source.start_byte}`)
-			: undefined;
-	}
-
-	/** Change a transition or a decision branch, from its label or its menu. */
-	async function editEdge(id: string, point?: XY) {
-		const before = edges.find((e) => e.id === id);
-		if (!before?.data?.editable) return;
-		menu = null;
-		const ref = refOf(before);
-		const at = formAt(point ?? underNode(before.source));
-		await settle();
-		const edge = edgeNow(ref);
-		const element = edge?.data?.element;
-		if (!edge || !element) return;
-		const label = (nodeId: string) => nodes.find((n) => n.id === nodeId)?.data.node.label || nodeId;
-		/** The line's text as it is when the form is sent. */
-		const written = () => edgeNow(ref)?.data?.element;
-		const gone = 'This line is no longer in the model.';
-		const source = elementOf(edge.source);
-		if (!source) return;
-		if (view === 'states') {
-			const read = readTransition(element, ctx);
-			if (!read) return;
-			const named = edgeElement(element);
-			const name = named?.kind === 'transition' ? named.name : null;
-			behaviorForm = {
-				kind: 'transition',
-				from: source.label,
-				to: label(edge.target),
-				initial: read.spec,
-				values: valuesAround(source, ctx),
-				plan: (spec) => {
-					const now = written();
-					return now ? planEditTransition(now, fresh(source), spec, name, ctx) : gone;
-				},
-				submit: 'Save',
-				...at,
-				focus: edge.source
-			};
-			return;
-		}
-		const guard = branchGuard(element, ctx);
-		if (guard === null) return;
-		behaviorForm = {
-			kind: 'branch',
-			from: source.label,
-			to: label(edge.target),
-			initial: guard,
-			values: valuesAround(source, ctx),
-			plan: (g) => {
-				const now = written();
-				return now ? planEditBranch(now, g, ctx) : gone;
-			},
-			submit: 'Save',
-			...at,
-			focus: edge.source
-		};
-	}
-
-	/** What a state does on entry, while in it and on exit. */
-	async function openStateActions(id: string, point?: XY) {
-		menu = null;
-		const at = formAt(point ?? underNode(id));
-		await settle();
-		const state = elementOf(id);
-		if (!state || !isState(state)) return;
-		behaviorForm = { kind: 'state', state, ...at, focus: id };
-	}
-
-	/** The lines drawn to and from a node and the nodes inside it, as written. */
-	function linesAt(id: string): EdgeSource[] {
-		const touches = (n: string) => n === id || n.startsWith(`${id}.`);
-		return edges
-			.filter((e) => touches(e.source) || touches(e.target))
-			.flatMap((e) => (e.data?.element ? [e.data.element] : []));
 	}
 
 	// ---- Menus, rename, delete ----
@@ -1348,10 +954,10 @@
 				items.push({
 					label: 'Starts here',
 					icon: CircleDot,
-					run: onSettled(id, (e) => planSetStart(e, ctx))
+					run: behaviors.onSettled(id, (e) => planSetStart(e, ctx))
 				});
 			items.push(
-				{ label: 'What it does…', icon: ListTodo, run: () => void openStateActions(id, point) },
+				{ label: 'What it does…', icon: ListTodo, run: () => void behaviors.openState(id, point) },
 				{
 					label: 'Add a state inside',
 					icon: Plus,
@@ -1377,13 +983,13 @@
 				items.push({
 					label: 'Starts here',
 					icon: CircleDot,
-					run: onSettled(id, (e) => planSuccession('start', e, null, ctx))
+					run: behaviors.onSettled(id, (e) => planSuccession('start', e, null, ctx))
 				});
 			if (!control || element.kind === 'merge_node' || element.kind === 'join_node')
 				items.push({
 					label: 'Ends here',
 					icon: CircleStop,
-					run: onSettled(id, (e) => planSuccession(e, 'done', null, ctx))
+					run: behaviors.onSettled(id, (e) => planSuccession(e, 'done', null, ctx))
 				});
 			items.push({
 				label: 'Rename',
@@ -1483,7 +1089,7 @@
 			items.push({
 				label: view === 'states' ? 'Change when, only if, then do…' : 'Change the condition…',
 				icon: Pencil,
-				run: () => void editEdge(edge.id, point)
+				run: () => void behaviors.edit(edge.id, point)
 			});
 		items.push({
 			label: behavior ? 'Delete' : 'Delete relationship',
@@ -1504,8 +1110,6 @@
 			editing.startRename(selectedNode.id);
 			return;
 		}
-		renameTo = selected?.label ?? '';
-		actionError = null;
 		popover = popover === 'rename' ? null : 'rename';
 	}
 
@@ -1514,13 +1118,12 @@
 		if (!element || isLibrary(element)) return;
 		if (behavior && (isState(element) || isFlowNode(element))) {
 			// The transitions or successions to and from it go too, so nothing points at nothing.
-			const plan = planRemoveNode(element, linesAt(id), ctx);
+			const plan = planRemoveNode(element, behaviors.linesAt(id), ctx);
 			if (typeof plan === 'string') {
 				toasts.show(plan);
 				return;
 			}
 			menu = null;
-			confirmError = null;
 			confirm = {
 				title: `Delete ${element.label}?`,
 				detail: `${plan.label}.`,
@@ -1529,7 +1132,9 @@
 				run: async () => {
 					await settle();
 					const now = elementOf(id);
-					const again = now ? planRemoveNode(now, linesAt(id), ctx) : `${element.label} is gone.`;
+					const again = now
+						? planRemoveNode(now, behaviors.linesAt(id), ctx)
+						: `${element.label} is gone.`;
 					return typeof again === 'string'
 						? again
 						: applySteps(workspace, again.label, again.steps, checkSyntax);
@@ -1543,7 +1148,6 @@
 
 	function askDeleteElement(element: ModelElement, focus?: string) {
 		menu = null;
-		confirmError = null;
 		confirm = {
 			title: `Delete ${element.label} from the model?`,
 			detail: `Its text is removed from ${element.file}, so it leaves every diagram and table.`,
@@ -1588,8 +1192,11 @@
 				if (refused) return refused;
 			}
 			if (wasAdded.length)
-				return saveShown(workspace, { added: shown.added.filter((q) => !wasAdded.includes(q)) });
-			if (unexposed.stillShown) return saveShown(workspace, { hidden: [...shown.hidden, id] });
+				return arrangement.show(workspace, {
+					added: shown.added.filter((q) => !wasAdded.includes(q))
+				});
+			if (unexposed.stillShown)
+				return arrangement.show(workspace, { hidden: [...shown.hidden, id] });
 			return null;
 		});
 		if (error) toasts.show(error, { tone: 'error' });
@@ -1709,7 +1316,7 @@
 				if (refused) return refused;
 			}
 			if (savedView && !unhide.length) return null;
-			return saveShown(workspace, {
+			return arrangement.show(workspace, {
 				hidden: shown.hidden.filter((h) => !unhide.some((u) => u.id === h)),
 				added: savedView ? shown.added : [...shown.added, ...rest.map((n) => n.qualified)]
 			});
@@ -1805,18 +1412,7 @@
 		const error = await undoable(workspace, plan.label, async (workspace) => {
 			const refused = await applySteps(workspace, plan.label, plan.steps, checkSyntax);
 			if (refused) return refused;
-			if (!nextKey || nextKey === layoutKey) return null;
-			if (!Object.keys(storedPositions()).length && shown === NOTHING_CHANGED) return null;
-			return writeLayout(workspace, (positions, kept) => ({
-				file: withPositions(
-					positions,
-					nextKey,
-					Object.fromEntries(
-						Object.entries(positions[layoutKey] ?? {}).map(([id, [x, y]]) => [id, { x, y }])
-					)
-				),
-				...(kept[layoutKey] ? { shown: withShown(kept, nextKey, kept[layoutKey]) } : {})
-			}));
+			return nextKey ? arrangement.copyTo(workspace, nextKey) : null;
 		});
 		if (error) toasts.show(error, { tone: 'error' });
 	}
@@ -1829,7 +1425,7 @@
 				? `Showed ${names[0]} again on this diagram`
 				: `Showed ${names.length} hidden elements again on this diagram`;
 		const error = await undoable(workspace, label, async (workspace) =>
-			saveShown(workspace, {
+			arrangement.show(workspace, {
 				hidden: ids === 'all' ? [] : shown.hidden.filter((h) => !ids.includes(h))
 			})
 		);
@@ -1853,7 +1449,6 @@
 				toasts.show(plan);
 				return;
 			}
-			confirmError = null;
 			confirm = {
 				title: view === 'states' ? 'Delete this transition?' : 'Delete this line?',
 				detail: plan.label + '.',
@@ -1862,7 +1457,7 @@
 				run: async () => {
 					const ref = refOf(edge);
 					await settle();
-					const now = edgeNow(ref)?.data?.element;
+					const now = behaviors.lineNow(ref)?.data?.element;
 					const again = now
 						? planRemoveEdge(now, what, ctx)
 						: 'This line is no longer in the model.';
@@ -1889,7 +1484,6 @@
 			toasts.show(plan);
 			return;
 		}
-		confirmError = null;
 		confirm = {
 			title: 'Remove this relationship?',
 			detail: plan.label + '.',
@@ -1898,7 +1492,7 @@
 			run: async () => {
 				const ref = refOf(edge);
 				await settle();
-				const now = edgeNow(ref);
+				const now = behaviors.lineNow(ref);
 				const again = (now && planFor(now)) ?? 'This line is no longer in the model.';
 				if (typeof again === 'string') return again;
 				// Only what was shown when asked: another line may join the same two by now.
@@ -1908,16 +1502,6 @@
 		};
 	}
 
-	async function runConfirm() {
-		if (!confirm) return;
-		const focus = confirm.focus;
-		confirmError = await confirm.run();
-		if (!confirmError) {
-			confirm = null;
-			if (focus) host.focus({ preventScroll: true });
-		}
-	}
-
 	// ---- Export ----
 
 	/** The whole drawing, for an SVG or PNG (the export code loads on first use). */
@@ -1925,6 +1509,110 @@
 		const { collectDiagram } = await import('./export/collect.ts');
 		return collectDiagram(host, frameTitle, view, nodes, edges, labels.positions, drawnBoundaries);
 	}
+
+	// ---- Toolbar ----
+
+	const runTool: Tool[] = $derived.by(() => {
+		if (runnable) {
+			const { name, qualifiedName: machine } = runnable;
+			const run = () => ui.open({ kind: 'emulator', machine: machine ?? name, title: name });
+			const title = 'Run this state machine step by step';
+			return [{ label: 'Run', icon: Play, title, run, strong: true }];
+		}
+		if (runnableFlow) {
+			const { name, qualifiedName: action } = runnableFlow;
+			const run = () => ui.open({ kind: 'flow', action: action ?? name, title: name });
+			const title = 'Run this action flow step by step';
+			return [{ label: 'Run', icon: Play, title, run, strong: true }];
+		}
+		return [];
+	});
+	/** What drawing a line is called here. */
+	const lineTool = $derived(
+		view === 'states'
+			? {
+					label: 'Transition',
+					icon: Spline,
+					title:
+						'Draw a transition from the selected state (C). You can also drag from the dots around a state.'
+				}
+			: view === 'actions'
+				? {
+						label: 'Next step',
+						icon: ArrowRight,
+						title:
+							'Draw what comes next after the selected step (C). You can also drag from the dots around a step.'
+					}
+				: {
+						label: 'Connect',
+						icon: Cable,
+						title:
+							'Draw a relationship from the selected element (C). You can also drag from the dots around a node.'
+					}
+	);
+	const tools: (Tool | Snippet)[] = $derived([
+		...runTool,
+		{
+			label: 'Add',
+			icon: Plus,
+			title: addOwner
+				? `Add to ${addOwner.label}${lastClick ? ', where you last clicked' : ''}`
+				: 'Select a package or definition first',
+			run: () => (popover = popover === 'add' ? null : 'add'),
+			disabled: !addOwner || !!configuration,
+			expanded: popover === 'add'
+		},
+		{
+			...lineTool,
+			run: () => selectedNode && startConnect(selectedNode.id),
+			disabled: !selectedNode?.data.editable,
+			pressed: !!editing.connectingFrom
+		},
+		{
+			label: 'Rename',
+			icon: Pencil,
+			title: 'Rename (F2, or double-click the name)',
+			run: startRenameSelected,
+			disabled: !selected || isLibrary(selected) || !!configuration,
+			expanded: popover === 'rename'
+		},
+		{
+			label: 'Delete',
+			icon: Trash2,
+			title: 'Delete (Delete key)',
+			run: () => {
+				if (!selected) return;
+				if (behavior && selectedNode) askDeleteNode(selectedNode.id);
+				else askDeleteElement(selected, selectedNode?.id);
+			},
+			disabled: !selected || isLibrary(selected) || !!configuration
+		},
+		...(offersConfiguration ? [configurationTool] : []),
+		{
+			label: 'Tidy up',
+			icon: LayoutGrid,
+			title: 'Lay the diagram out again and forget the positions you set',
+			run: () => {
+				arrangement.pin(null);
+				void refresh(true);
+			}
+		},
+		...(viewAs.length
+			? [
+					{
+						label: 'View as',
+						icon: Shapes,
+						title: 'Show this view as another kind of diagram',
+						run: (e) => {
+							const r = e.currentTarget.getBoundingClientRect();
+							openViewAs({ x: r.right, y: r.bottom + 6 });
+						},
+						menu: true
+					} satisfies Tool
+				]
+			: []),
+		exportTool
+	]);
 
 	// ---- Input ----
 
@@ -1955,7 +1643,7 @@
 			event.preventDefault();
 			event.stopPropagation();
 			const target = connectTargets.find((t) => t.id === id);
-			if (target) pickTarget(target);
+			if (target) connecting.pick(target);
 			else toasts.show(`Nothing to draw to ${node?.data.node.label ?? id}.`);
 			return;
 		}
@@ -1980,12 +1668,12 @@
 		const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
 		if (event.key === 'Escape' && editing.connectingFrom) {
 			event.preventDefault();
-			cancelConnect();
+			connecting.cancel();
 		} else if (event.key === 'Enter' && plain && edgeIn(event.target)?.data?.editable) {
 			// A transition or a branch: Enter opens the form that changes it.
 			event.preventDefault();
 			const edge = edgeIn(event.target)!;
-			void editEdge(edge.id, underNode(edge.source));
+			void behaviors.edit(edge.id, underNode(edge.source));
 		} else if ((event.key === 'Delete' || event.key === 'Backspace') && plain) {
 			const edge = edgeIn(event.target) ?? edges.find((e) => e.selected);
 			if (nodeIdIn(event.target) || (!edge && id)) {
@@ -2071,13 +1759,7 @@
 	onpointerup={endPress}
 	onpointercancel={endPress}
 >
-	<svg class="markers" aria-hidden="true">
-		<defs>
-			{@render markers('', 'var(--text-2)')}
-			<!-- The same, for the highlighted connections of the selected node. -->
-			{@render markers('-lit', 'var(--accent)')}
-		</defs>
-	</svg>
+	<EdgeMarkers />
 
 	{#if status === 'error'}
 		<p class="state" role="alert">This view could not be drawn: {message}</p>
@@ -2103,7 +1785,6 @@
 									view === 'states' ? 'Add a state' : view === 'actions' ? 'Add a step' : 'Add',
 								primary: true,
 								run: () => {
-									actionError = null;
 									popover = 'add';
 								}
 							},
@@ -2158,23 +1839,13 @@
 			const from = state.fromNode?.id;
 			const point = pointOf(event);
 			const to = state.toNode?.id ?? nodeIdAt(point);
-			if (!from || !to || (from === to && !behavior)) return;
-			if (behavior) {
-				void linkNodes(from, to, point);
-				return;
-			}
-			const target = elementOf(to);
-			if (!target) {
-				toasts.show('That node is not an element of the model.');
-				return;
-			}
-			openRelation(from, target, point);
+			if (from && to) connecting.drop(from, to, point);
 		}}
 		onnodeclick={({ node }) => {
 			if (editing.connectingFrom) {
 				if (node.id === editing.connectingFrom) return;
 				const target = connectTargets.find((t) => t.id === node.id);
-				if (target) pickTarget(target);
+				if (target) connecting.pick(target);
 				else toasts.show(`Nothing to draw to ${node.data.node.label}.`);
 				return;
 			}
@@ -2191,7 +1862,7 @@
 		}}
 		onedgeclick={({ edge }) => {
 			// A named transition shows in the inspector, where it can be changed too.
-			const named = edgeElement((edge as Edge<SysmlEdgeData>).data?.element);
+			const named = behaviors.elementOfLine((edge as Edge<SysmlEdgeData>).data?.element);
 			if (behavior && named) ui.select(named.key, 'diagram');
 		}}
 		onedgecontextmenu={({ edge, event }) => {
@@ -2219,22 +1890,7 @@
 		/>
 		{#if reviewMarks.shown && (markedHere || removedHere.length)}
 			<Panel position="bottom-right">
-				<div class="review-legend" role="note" aria-label="Review changes">
-					<strong>Review</strong>
-					<span class="key added">{MARK_WORDS.added.badge}</span>
-					<span class="key changed">{MARK_WORDS.changed.badge}</span>
-					{#if removedHere.length}
-						<span class="removed"
-							>Removed: {removedHere
-								.slice(0, 3)
-								.map((r) => r.label)
-								.join(', ')}{removedHere.length > 3
-								? ` and ${removedHere.length - 3} more`
-								: ''}</span
-						>
-					{/if}
-					<button type="button" onclick={() => (reviewMarks.visible = false)}>Hide marks</button>
-				</div>
+				<ReviewLegend removed={removedHere.map((r) => r.label)} />
 			</Panel>
 		{/if}
 		{#if configuration}
@@ -2286,131 +1942,7 @@
 			</Panel>
 		{/if}
 		<Panel position="top-right">
-			<div
-				class="toolbar"
-				role="toolbar"
-				aria-label="Diagram tools"
-				bind:clientWidth={toolbarWidth}
-				bind:clientHeight={toolbarHeight}
-			>
-				{#if runnable}
-					<button
-						type="button"
-						class="run"
-						title="Run this state machine step by step"
-						onclick={() =>
-							runnable &&
-							ui.open({
-								kind: 'emulator',
-								machine: runnable.qualifiedName ?? runnable.name,
-								title: runnable.name
-							})}
-					>
-						<Play size={14} /> <span>Run</span>
-					</button>
-				{:else if runnableFlow}
-					<button
-						type="button"
-						class="run"
-						title="Run this action flow step by step"
-						onclick={() =>
-							runnableFlow &&
-							ui.open({
-								kind: 'flow',
-								action: runnableFlow.qualifiedName ?? runnableFlow.name,
-								title: runnableFlow.name
-							})}
-					>
-						<Play size={14} /> <span>Run</span>
-					</button>
-				{/if}
-				<button
-					type="button"
-					onclick={() => {
-						actionError = null;
-						popover = popover === 'add' ? null : 'add';
-					}}
-					disabled={!addOwner || !!configuration}
-					aria-expanded={popover === 'add'}
-					title={addOwner
-						? `Add to ${addOwner.label}${lastClick ? ', where you last clicked' : ''}`
-						: 'Select a package or definition first'}
-				>
-					<Plus size={15} /> <span>Add</span>
-				</button>
-				<button
-					type="button"
-					onclick={() => selectedNode && startConnect(selectedNode.id)}
-					disabled={!selectedNode?.data.editable}
-					aria-pressed={!!editing.connectingFrom}
-					title={view === 'states'
-						? 'Draw a transition from the selected state (C). You can also drag from the dots around a state.'
-						: view === 'actions'
-							? 'Draw what comes next after the selected step (C). You can also drag from the dots around a step.'
-							: 'Draw a relationship from the selected element (C). You can also drag from the dots around a node.'}
-				>
-					{#if view === 'states'}<Spline size={14} /> <span>Transition</span>
-					{:else if view === 'actions'}<ArrowRight size={14} /> <span>Next step</span>
-					{:else}<Cable size={14} /> <span>Connect</span>{/if}
-				</button>
-				<button
-					type="button"
-					onclick={startRenameSelected}
-					disabled={!selected || isLibrary(selected) || !!configuration}
-					aria-expanded={popover === 'rename'}
-					title="Rename (F2, or double-click the name)"
-				>
-					<Pencil size={14} /> <span>Rename</span>
-				</button>
-				<button
-					type="button"
-					onclick={() =>
-						selected &&
-						(behavior && selectedNode
-							? askDeleteNode(selectedNode.id)
-							: askDeleteElement(selected, selectedNode?.id))}
-					disabled={!selected || isLibrary(selected) || !!configuration}
-					title="Delete (Delete key)"
-				>
-					<Trash2 size={14} /> <span>Delete</span>
-				</button>
-				{#if offersConfiguration}
-					<ConfigurationPicker
-						variability={workspace.variability}
-						bind:value={ui.configuration}
-						compact
-					/>
-				{/if}
-				<button
-					type="button"
-					onclick={() => {
-						savePositions(null);
-						void refresh(true);
-					}}
-					title="Lay the diagram out again and forget the positions you set"
-				>
-					<LayoutGrid size={14} /> <span>Tidy up</span>
-				</button>
-				{#if viewAs.length}
-					<button
-						type="button"
-						aria-haspopup="menu"
-						title="Show this view as another kind of diagram"
-						onclick={(e) => {
-							const r = e.currentTarget.getBoundingClientRect();
-							openViewAs({ x: r.right, y: r.bottom + 6 });
-						}}
-					>
-						<Shapes size={14} /> <span>View as</span>
-					</button>
-				{/if}
-				<DiagramExport
-					title={label.replace(/ diagram$/, '')}
-					diagram={exportDiagram}
-					share={ui.phone}
-					disabled={status !== 'ready' || nodes.length === 0}
-				/>
-			</div>
+			<DiagramToolbar {tools} bind:width={toolbarWidth} bind:height={toolbarHeight} />
 			{#if popover === 'add' && behavior && subject && !narrow}
 				<div class="popover">
 					{@render behaviorAdd()}
@@ -2470,23 +2002,11 @@
 					</div>
 				</div>
 			{:else if popover === 'rename' && selected}
-				<form
-					class="popover small"
-					onsubmit={async (e) => {
-						e.preventDefault();
-						actionError = await renameElement(workspace, selected, renameTo);
-						if (!actionError) popover = null;
-					}}
-				>
-					<label>
-						<span>Rename {selected.label}</span>
-						<!-- svelte-ignore a11y_autofocus -->
-						<input bind:value={renameTo} autofocus />
-					</label>
-					<p class="hint">References in every file are updated.</p>
-					{#if actionError}<p class="error" role="alert">{actionError}</p>{/if}
-					<button type="submit" class="primary">Rename</button>
-				</form>
+				<RenameForm
+					name={selected.label}
+					rename={(to) => renameElement(workspace, selected, to)}
+					ondone={() => (popover = null)}
+				/>
 			{/if}
 		</Panel>
 	</SvelteFlow>
@@ -2497,26 +2017,23 @@
 			source={source?.data.node.label ?? editing.connectingFrom}
 			targets={connectTargets}
 			touch={coarse}
-			onpick={pickTarget}
-			oncancel={cancelConnect}
+			onpick={connecting.pick}
+			oncancel={connecting.cancel}
 		/>
 	{/if}
 
-	{#if relation}
+	{#if connecting.relation}
+		{@const { source, target, options, x, y } = connecting.relation}
 		<RelationPopover
-			source={relation.source}
-			target={relation.target}
-			options={relation.options}
+			{source}
+			{target}
+			{options}
 			{ctx}
-			x={relation.x}
-			y={relation.y}
-			sheet={hostWidth < 560}
-			onapply={applyPlan}
-			onclose={() => {
-				const back = relation?.sourceId;
-				relation = null;
-				focusNode(back);
-			}}
+			{x}
+			{y}
+			sheet={narrow}
+			onapply={connecting.submit}
+			onclose={connecting.close}
 		/>
 	{/if}
 
@@ -2526,52 +2043,7 @@
 		</FormPanel>
 	{/if}
 
-	{#if behaviorForm?.kind === 'transition'}
-		<TransitionForm
-			from={behaviorForm.from}
-			to={behaviorForm.to}
-			initial={behaviorForm.initial}
-			signals={signalChoices(ctx)}
-			values={behaviorForm.values}
-			plan={behaviorForm.plan}
-			submitLabel={behaviorForm.submit}
-			mode={formMode}
-			x={behaviorForm.x}
-			y={behaviorForm.y}
-			prepare={settle}
-			onapply={applyFromForm}
-			onclose={closeBehaviorForm}
-		/>
-	{:else if behaviorForm?.kind === 'branch'}
-		<BranchForm
-			from={behaviorForm.from}
-			to={behaviorForm.to}
-			initial={behaviorForm.initial}
-			values={behaviorForm.values}
-			plan={behaviorForm.plan}
-			submitLabel={behaviorForm.submit}
-			mode={formMode}
-			x={behaviorForm.x}
-			y={behaviorForm.y}
-			prepare={settle}
-			onapply={applyFromForm}
-			onclose={closeBehaviorForm}
-		/>
-	{:else if behaviorForm?.kind === 'state'}
-		{@const state = fresh(behaviorForm.state)}
-		<StateActionsForm
-			stateName={state.label}
-			current={stateActions(state, ctx)}
-			values={valuesAround(state, ctx)}
-			plan={(kind, action) => planStateAction(state, kind, action, ctx)}
-			mode={formMode}
-			x={behaviorForm.x}
-			y={behaviorForm.y}
-			prepare={settle}
-			onapply={applyFromForm}
-			onclose={closeBehaviorForm}
-		/>
-	{/if}
+	<BehaviorForms behavior={behaviors} {canvas} mode={formMode} />
 
 	{#if connected}
 		<ConnectedForm
@@ -2602,45 +2074,33 @@
 	{/if}
 
 	{#if confirm}
-		<div
-			class="confirm"
-			role="alertdialog"
-			aria-label={confirm.title}
-			aria-describedby="diagram-confirm-detail"
-			tabindex="-1"
-			onkeydown={(e) => {
-				e.stopPropagation();
-				if (e.key === 'Escape') {
-					const back = confirm?.focus;
-					confirm = null;
-					focusNode(back);
-				}
+		<ConfirmBox
+			ask={confirm}
+			oncancel={() => {
+				const back = confirm?.focus;
+				confirm = null;
+				focusNode(back);
 			}}
-		>
-			<p class="confirm-title">{confirm.title}</p>
-			<p id="diagram-confirm-detail" class="hint">
-				{confirm.detail}
-				{#if confirm.impact}<span class="impact" role="status">{confirm.impact}</span>{/if}
-			</p>
-			{#if confirm.statement}<code class="statement">{confirm.statement}</code>{/if}
-			{#if confirmError}<p class="error" role="alert">{confirmError}</p>{/if}
-			<div class="confirm-actions">
-				<button
-					type="button"
-					class="quiet"
-					onclick={() => {
-						const back = confirm?.focus;
-						confirm = null;
-						focusNode(back);
-					}}>Cancel</button
-				>
-				<!-- svelte-ignore a11y_autofocus -->
-				<button type="button" class="danger" autofocus onclick={runConfirm}>{confirm.action}</button
-				>
-			</div>
-		</div>
+			ondone={() => {
+				if (confirm?.focus) host.focus({ preventScroll: true });
+				confirm = null;
+			}}
+		/>
 	{/if}
 </div>
+
+{#snippet configurationTool()}
+	<ConfigurationPicker variability={workspace.variability} bind:value={ui.configuration} compact />
+{/snippet}
+
+{#snippet exportTool()}
+	<DiagramExport
+		title={label.replace(/ diagram$/, '')}
+		diagram={exportDiagram}
+		share={ui.phone}
+		disabled={status !== 'ready' || nodes.length === 0}
+	/>
+{/snippet}
 
 {#snippet behaviorAdd()}
 	<BehaviorAddForm
@@ -2658,79 +2118,6 @@
 	/>
 {/snippet}
 
-{#snippet markers(suffix: string, ink: string)}
-	<marker
-		id="sysml-specialization{suffix}"
-		viewBox="0 0 12 12"
-		refX="11"
-		refY="6"
-		markerWidth="14"
-		markerHeight="14"
-		orient="auto-start-reverse"
-	>
-		<path d="M1 1 L11 6 L1 11 Z" fill="var(--surface)" stroke={ink} stroke-width="1.2" />
-	</marker>
-	<marker
-		id="sysml-typing{suffix}"
-		viewBox="0 0 20 12"
-		refX="19"
-		refY="6"
-		markerWidth="22"
-		markerHeight="14"
-		orient="auto-start-reverse"
-	>
-		<rect x="0" y="3.5" width="9" height="5" fill="var(--surface)" />
-		<circle cx="2" cy="6" r="1.4" fill={ink} />
-		<circle cx="6" cy="6" r="1.4" fill={ink} />
-		<path d="M9 1 L19 6 L9 11 Z" fill="var(--surface)" stroke={ink} stroke-width="1.2" />
-	</marker>
-	<marker
-		id="sysml-composition{suffix}"
-		viewBox="0 0 16 10"
-		refX="15"
-		refY="5"
-		markerWidth="16"
-		markerHeight="10"
-		orient="auto-start-reverse"
-	>
-		<path d="M1 5 L8 1 L15 5 L8 9 Z" fill={ink} />
-	</marker>
-	<marker
-		id="sysml-membership{suffix}"
-		viewBox="0 0 14 14"
-		refX="12.6"
-		refY="7"
-		markerWidth="14"
-		markerHeight="14"
-		orient="auto-start-reverse"
-	>
-		<circle cx="7" cy="7" r="5.6" fill="var(--surface)" stroke={ink} stroke-width="1.2" />
-		<path d="M7 3.6 V10.4 M3.6 7 H10.4" stroke={ink} stroke-width="1.2" />
-	</marker>
-	<marker
-		id="sysml-open-arrow{suffix}"
-		viewBox="0 0 12 12"
-		refX="11"
-		refY="6"
-		markerWidth="12"
-		markerHeight="12"
-		orient="auto-start-reverse"
-	>
-		<path d="M1 1 L11 6 L1 11" fill="none" stroke={ink} stroke-width="1.3" />
-	</marker>
-	<marker
-		id="sysml-arrow{suffix}"
-		viewBox="0 0 12 12"
-		refX="11"
-		refY="6"
-		markerWidth="11"
-		markerHeight="11"
-		orient="auto-start-reverse"
-	>
-		<path d="M1 1 L11 6 L1 11 Z" fill={ink} />
-	</marker>
-{/snippet}
-
 <style>
 	.canvas {
 		container-type: size;
@@ -2738,11 +2125,6 @@
 		height: 100%;
 		min-height: 18rem;
 		background: var(--bg);
-	}
-	.markers {
-		position: absolute;
-		width: 0;
-		height: 0;
 	}
 	.empty-diagram {
 		position: absolute;
@@ -2762,57 +2144,6 @@
 		text-align: center;
 		color: var(--text-2);
 		pointer-events: none;
-	}
-	.toolbar {
-		display: flex;
-		/* Never wider than the canvas (it grows leftwards from the corner): wrap instead. */
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		max-width: calc(100cqw - 30px);
-		gap: 2px;
-		padding: 3px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-md);
-		box-shadow: var(--shadow-sm);
-	}
-	.toolbar button {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 2rem;
-		padding: 0 var(--space-3);
-		border: 0;
-		border-radius: var(--radius-sm);
-		background: transparent;
-		color: var(--text);
-		font-weight: 520;
-		cursor: pointer;
-	}
-	.toolbar .run {
-		/* The behaviour green, deep enough to read as text (WCAG AA). */
-		color: color-mix(in oklab, var(--kind-behavior) 78%, var(--text));
-		font-weight: 650;
-	}
-	.toolbar button:hover:not(:disabled) {
-		background: var(--surface-hover);
-	}
-	@container (max-width: 34rem) {
-		.toolbar button span {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
-		}
-		.toolbar button {
-			padding: 0 var(--space-2);
-		}
-	}
-	.toolbar button:disabled {
-		color: var(--text-3);
-		cursor: default;
 	}
 	/* A use case diagram's subject: a rectangle around its use cases, its name on top. */
 	.boundary {
@@ -2883,55 +2214,6 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.popover.small {
-		display: grid;
-		gap: var(--space-2);
-		width: min(18rem, 80vw);
-		padding: var(--space-4);
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-md);
-		box-shadow: var(--shadow-lg);
-	}
-	.popover label {
-		display: grid;
-		gap: var(--space-1);
-		font-size: var(--text-sm);
-		color: var(--text-2);
-	}
-	.popover input {
-		height: 2.25rem;
-		padding: 0 var(--space-3);
-		border: 1px solid var(--border-strong);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
-		color: var(--text);
-	}
-	.hint {
-		color: var(--text-3);
-		font-size: var(--text-xs);
-	}
-	.error {
-		color: var(--danger);
-		font-size: var(--text-sm);
-	}
-	.popover button {
-		justify-self: end;
-		height: 2.125rem;
-		padding: 0 var(--space-4);
-		border: 0;
-		border-radius: var(--radius-sm);
-		font-weight: 560;
-		cursor: pointer;
-	}
-	.primary {
-		background: var(--accent);
-		color: var(--accent-text);
-	}
-	.danger {
-		background: var(--danger);
-		color: var(--surface);
-	}
 	.canvas :global(.svelte-flow) {
 		--xy-background-color: var(--bg);
 		--xy-background-pattern-color: var(--border);
@@ -2973,118 +2255,5 @@
 		50% {
 			box-shadow: 0 0 0 8px color-mix(in oklab, var(--accent) 12%, transparent);
 		}
-	}
-	.confirm {
-		position: absolute;
-		top: 56px;
-		left: 50%;
-		z-index: 25;
-		translate: -50% 0;
-		display: grid;
-		gap: var(--space-2);
-		width: min(22rem, calc(100% - 24px));
-		padding: var(--space-4);
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		box-shadow: var(--shadow-lg);
-	}
-	.confirm p {
-		margin: 0;
-	}
-	.confirm-title {
-		font-weight: 650;
-	}
-	.impact {
-		display: block;
-		margin-top: var(--space-1);
-		color: var(--text-2);
-	}
-	.statement {
-		overflow-wrap: anywhere;
-		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-sm);
-		background: var(--surface-2);
-		font-family: var(--font-mono);
-		font-size: 12px;
-	}
-	.confirm-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: var(--space-2);
-		margin-top: var(--space-1);
-	}
-	.confirm-actions button {
-		height: 2.25rem;
-		padding: 0 var(--space-4);
-		border: 0;
-		border-radius: var(--radius-sm);
-		font: inherit;
-		font-weight: 580;
-		cursor: pointer;
-	}
-	.quiet {
-		background: transparent;
-		color: var(--text-2);
-	}
-	.quiet:hover {
-		background: var(--surface-hover);
-	}
-	.toolbar button[aria-pressed='true'] {
-		background: var(--accent-weak);
-		color: var(--accent);
-	}
-	/* Review mode's legend: what the marks mean, and what was removed (not drawn). */
-	.review-legend {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-		max-width: min(28rem, calc(100vw - 7rem));
-		padding: 6px 8px 6px 10px;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-md);
-		background: color-mix(in oklab, var(--surface) 94%, transparent);
-		box-shadow: var(--shadow-md);
-		color: var(--text-2);
-		font-size: var(--text-xs);
-	}
-	.review-legend strong {
-		color: var(--text);
-		font-weight: 650;
-	}
-	.review-legend .key {
-		padding: 0 6px;
-		border: 1.5px solid;
-		border-radius: var(--radius-pill);
-		font-size: 10px;
-		font-weight: 700;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
-	}
-	.review-legend .key.added {
-		border-color: var(--ok);
-		color: var(--ok);
-	}
-	.review-legend .key.changed {
-		border-color: var(--warn);
-		color: var(--warn);
-	}
-	.review-legend .removed {
-		color: var(--danger);
-		overflow-wrap: anywhere;
-	}
-	.review-legend button {
-		min-height: 1.75rem;
-		padding: 0 6px;
-		border: 0;
-		border-radius: var(--radius-sm);
-		background: transparent;
-		color: var(--text-2);
-		font-size: var(--text-xs);
-		font-weight: 600;
-		text-decoration: underline;
-		text-underline-offset: 2px;
-		cursor: pointer;
 	}
 </style>
