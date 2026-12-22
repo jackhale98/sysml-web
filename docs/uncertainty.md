@@ -72,7 +72,7 @@ tolerance without its unit would break the rule that units work everywhere.
 Attribute definitions and usages have no such limit, and they say what they
 mean in any SysML v2 tool: the mass has a tolerance whose `plus` is 60 g. The
 library and the demo pass the pilot check (`tools/interop/pilot-check.sh
-src/demo/drone`: 23 files, 0 errors, the demo's 6 known warnings), and the
+src/demo/drone`: 0 errors, 0 warnings), and the
 nominal value, which every other tool reads, is unchanged.
 
 **One draw per part.** A value is sampled once for each place it is used,

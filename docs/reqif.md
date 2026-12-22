@@ -183,5 +183,4 @@ object's type defines. Every export in the tests passes it.
   (matches, types, preview, import, the same file again changes nothing,
   undo) and the **Export** › **ReqIF** menu entry.
 - Everything an import writes passes the OMG pilot implementation
-  (`tools/interop/pilot-check.sh`) with 0 errors and no warnings beyond the
-  demo's own six.
+  (`tools/interop/pilot-check.sh`) with 0 errors and no warnings.

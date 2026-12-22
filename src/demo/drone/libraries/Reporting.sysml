@@ -1,4 +1,4 @@
-package Reporting {
+library package Reporting {
     doc
     /*
      * The table-rendering convention for SysML v2 views: attach
@@ -9,7 +9,7 @@ package Reporting {
     private import ScalarValues::*;
 
     metadata def TableRendering {
-        attribute rows : String;
+        attribute rows : String[0..1];
         attribute columns : String[0..1];
         attribute sortBy : String[0..1];
         attribute pivot : String[0..1];
@@ -40,7 +40,7 @@ package Reporting {
 
     // --- Domain-neutral views usable in any model ---------------------
 
-    view def PortTable {
+    view def PortTable :> StandardViewDefinitions::GridView {
         doc /* Every port with its owner, type, and direction. */
         @TableRendering {
             rows = "kind:port";
@@ -49,7 +49,7 @@ package Reporting {
         }
     }
 
-    view def AllocationMatrix {
+    view def AllocationMatrix :> StandardViewDefinitions::GridView {
         doc /* Allocation relationships, source to target. */
         @TableRendering {
             rows = "relation:allocation";
@@ -58,7 +58,7 @@ package Reporting {
         }
     }
 
-    view def RequirementsTraceMatrix {
+    view def RequirementsTraceMatrix :> StandardViewDefinitions::GridView {
         doc
         /*
          * One row per requirement with what satisfies it and what verifies
@@ -71,7 +71,7 @@ package Reporting {
         }
     }
 
-    view def ModelStats {
+    view def ModelStats :> StandardViewDefinitions::GridView {
         doc /* Element counts by kind: the model at a glance. */
         @TableRendering {
             rows = "kindcounts";
@@ -79,7 +79,7 @@ package Reporting {
         }
     }
 
-    view def ConnectionTable {
+    view def ConnectionTable :> StandardViewDefinitions::GridView {
         doc /* Every connection, source to target. */
         @TableRendering {
             rows = "relation:connection";

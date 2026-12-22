@@ -1,4 +1,4 @@
-package RiskAnalysis {
+library package RiskAnalysis {
     doc
     /*
      * FMEA (failure mode and effects analysis) for SysML v2. Each way
@@ -318,7 +318,7 @@ package RiskAnalysis {
     // them, so they stay in view on a narrow screen (beside the details panel);
     // the RPN band, the acceptability, the effect and the cause follow.
 
-    view def FmeaWorksheet {
+    view def FmeaWorksheet :> StandardViewDefinitions::GridView {
         doc /* Every FMEA line, of every kind, highest risk first. */
         @TableRendering {
             rows = "@Fmea";
@@ -357,7 +357,7 @@ package RiskAnalysis {
         }
     }
 
-    view def FmeaRiskReduction {
+    view def FmeaRiskReduction :> StandardViewDefinitions::GridView {
         doc
         /*
          * The lines assessed before risk reduction too: their priority and
@@ -372,7 +372,7 @@ package RiskAnalysis {
         }
     }
 
-    view def RiskMatrix {
+    view def RiskMatrix :> StandardViewDefinitions::GridView {
         doc
         /*
          * How many FMEA lines fall in each cell of severity (down) by

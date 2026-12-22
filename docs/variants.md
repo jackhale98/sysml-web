@@ -133,7 +133,7 @@ the drone as written.
 gets it like the other standard tables):
 
 ```sysml
-view def VariabilityMatrix {
+view def VariabilityMatrix :> StandardViewDefinitions::GridView {
     @TableRendering {
         rows = "variability";
         columns = "configuration; variationPoints; description = doc";
