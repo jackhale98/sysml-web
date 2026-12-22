@@ -804,7 +804,7 @@ test('a first-time user completes a modelling task with the guided workflow alon
 	// 1. A requirement.
 	await step('requirement').getByRole('button', { name: 'Add', exact: true }).click();
 	const add = page.getByRole('dialog', { name: 'Add an element' });
-	await add.getByLabel('Name').fill('Light enough to carry');
+	await add.getByLabel('Title').fill('Light enough to carry');
 	await add.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(steps).toContainText('1 of 6 done', { timeout: 20_000 });
 

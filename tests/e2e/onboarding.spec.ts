@@ -100,7 +100,7 @@ test('the next steps tick themselves as they are done, and can be put away', asy
 	const add = page.getByRole('dialog', { name: 'Add an element' });
 	await expect(add.getByLabel('Kind')).toHaveValue('requirement');
 	await expectAccessible(page);
-	await add.getByLabel('Name').fill('Max mass');
+	await add.getByLabel('Title').fill('Max mass');
 	await add.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(add).toBeHidden();
 	await expect(steps(page)).toContainText('1 of 6 done', { timeout: 15_000 });
@@ -265,7 +265,7 @@ test.describe('on a phone', () => {
 		await step(page, 'requirement').getByRole('button', { name: 'Add', exact: true }).click();
 		const add = page.getByRole('dialog', { name: 'Add an element' });
 		await expect(add.getByLabel('Kind')).toHaveValue('requirement');
-		await add.getByLabel('Name').fill('Grip');
+		await add.getByLabel('Title').fill('Grip');
 		await add.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(steps(page)).toContainText('1 of 6 done', { timeout: 15_000 });
 

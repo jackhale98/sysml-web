@@ -15,6 +15,38 @@ export function pathTo(tree: readonly TreeNode[], key: string): TreeNode[] {
 	return [];
 }
 
+/**
+ * Where an element is, by names: unlike its key, this stays the same when
+ * the text before it changes.
+ */
+export interface ElementPlace {
+	file: string;
+	path: string[];
+}
+
+export function placeOf(tree: readonly TreeNode[], element: ModelElement): ElementPlace {
+	return { file: element.file, path: pathTo(tree, element.key).map((n) => n.element.name) };
+}
+
+/** The element at a place, if there is one (the last, when two have the name). */
+export function elementAt(tree: readonly TreeNode[], place: ElementPlace): ModelElement | null {
+	let nodes: readonly TreeNode[] = tree.filter((n) => n.element.file === place.file);
+	let found: ModelElement | null = null;
+	for (const name of place.path) {
+		const node = nodes.findLast((n) => n.element.name === name);
+		if (!node) return null;
+		found = node.element;
+		nodes = node.children;
+	}
+	return found;
+}
+
+/** Wait until the model has read the last change of the text. */
+export async function whenRead(workspace: { readonly settled: boolean }): Promise<void> {
+	for (let i = 0; i < 250 && !workspace.settled; i++)
+		await new Promise((done) => setTimeout(done, 40));
+}
+
 /** `DroneArchitecture::drone::battery`, as written. */
 export function qualifiedName(tree: readonly TreeNode[], key: string): string {
 	return pathTo(tree, key)

@@ -34,6 +34,11 @@ const more = (page: Page, name: string) =>
 	tree(page).getByRole('button', { name: 'More actions', description: name, exact: true });
 const adding = (page: Page) => page.getByRole('dialog', { name: 'Add an element' });
 const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' });
+const palette = (page: Page) =>
+	page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox');
+const noProblems = (page: Page) =>
+	expect(page.getByRole('button', { name: 'Problems: 0 errors, 0 warnings' })).toBeVisible();
+const sections = (page: Page) => page.getByRole('navigation', { name: 'Sections' });
 const add = (page: Page) => adding(page).getByRole('button', { name: 'Add', exact: true });
 /** The place the form adds to, as it reads. */
 const place = (page: Page) => adding(page).getByLabel('Add inside').locator('option:checked');
@@ -69,28 +74,87 @@ test.describe('on a desktop', () => {
 		await add(page).click();
 		await page.getByRole('button', { name: 'Expand Structure' }).click();
 		await expect(row(page, 'chassis')).toBeVisible({ timeout: 10_000 });
+		await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('chassis');
 
 		// The inspector: a part of that part.
-		await row(page, 'chassis').click();
 		await inspector(page).getByRole('button', { name: 'Add inside' }).click();
 		await expect(place(page)).toHaveText('chassis (part)');
 		await adding(page).getByLabel('Name', { exact: true }).fill('wheel');
 		await add(page).click();
-		await expect(inspector(page).getByRole('button', { name: /^wheel/ })).toBeVisible({
-			timeout: 10_000
-		});
+		await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('wheel');
 
 		// The search box: a kind, and inside the selection.
 		await page.keyboard.press('Control+k');
-		await page.getByRole('combobox').fill('new part definition');
+		await palette(page).fill('new part definition');
 		await page.keyboard.press('Enter');
 		await expect(adding(page).getByLabel('Kind')).toHaveValue('part def');
 		await page.keyboard.press('Escape');
 		await expect(adding(page)).toBeHidden();
 		await page.keyboard.press('Control+k');
-		await page.getByRole('combobox').fill('add inside');
+		await palette(page).fill('add inside');
 		await page.keyboard.press('Enter');
-		await expect(place(page)).toHaveText('chassis (part)');
+		await expect(place(page)).toHaveText('wheel (part)');
+	});
+
+	test('requirements are written with an ID, a title and a statement, one after another', async ({
+		page
+	}) => {
+		await newProject(page, 'Build bench');
+		await page.getByRole('button', { name: 'New', exact: true }).click();
+		await page.getByRole('button', { name: 'Requirement…' }).click();
+		const form = adding(page);
+		// The next ID after the starter's REQ-001, and its definition.
+		await expect(form.getByRole('textbox', { name: 'ID', exact: true })).toHaveValue('REQ-002');
+		await expect(form.getByLabel('Type')).toHaveValue('SystemRequirement');
+		await form.getByLabel('Title').fill('Range');
+		await form.getByLabel('Statement').fill('The rover shall drive 12 km.');
+		await expect(form.getByLabel('SysML that will be added')).toContainText(
+			"requirement <'REQ-002'> Range : SystemRequirement {"
+		);
+		await form.getByRole('button', { name: 'Add another' }).click();
+		await expect(form.getByRole('textbox', { name: 'ID', exact: true })).toHaveValue('REQ-003', {
+			timeout: 10_000
+		});
+		await expect(form.getByLabel('Title')).toBeFocused();
+		await form.getByLabel('Title').fill('Range');
+		await add(page).click();
+		await expect(form.getByRole('alert')).toHaveText(
+			'BuildBench already has a Range. Choose another name.'
+		);
+		await form.getByLabel('Title').fill('Mass');
+		await page.keyboard.press('Enter');
+		await expect(form).toBeHidden();
+		await expect(tree(page).getByRole('button', { name: /REQ-003 Mass/ })).toBeVisible({
+			timeout: 10_000
+		});
+		await expect(inspector(page).getByRole('heading', { level: 2 })).toContainText('Mass');
+		await noProblems(page);
+	});
+
+	test('a type is picked from another package, and imported', async ({ page }) => {
+		await newProject(page, 'Build bench');
+		const make = async (kind: string, name: string) => {
+			await page.getByRole('button', { name: 'New', exact: true }).click();
+			await page.getByRole('button', { name: `${kind}…`, exact: true }).click();
+			await adding(page).getByLabel('Name', { exact: true }).fill(name);
+		};
+		await make('Package', 'Catalogue');
+		await add(page).click();
+		await expect(row(page, 'Catalogue')).toBeVisible({ timeout: 10_000 });
+		// Inside the selected package.
+		await make('Part definition', 'Wheel');
+		await expect(place(page)).toHaveText('Catalogue (package)');
+		await add(page).click();
+		await expect(row(page, 'Wheel')).toBeVisible({ timeout: 10_000 });
+
+		await row(page, 'System').click();
+		await inspector(page).getByRole('button', { name: 'Add inside' }).click();
+		await adding(page).getByLabel('Name', { exact: true }).fill('wheel');
+		await adding(page).getByLabel('Type').fill('whe');
+		await adding(page).getByRole('option', { name: /Wheel/ }).first().click();
+		await adding(page).getByLabel('How many').fill('4');
+		await add(page).click();
+		await noProblems(page);
 	});
 });
 
@@ -99,8 +163,7 @@ test.describe('on a phone', () => {
 
 	test('elements are added from New, a menu and the details', async ({ page }) => {
 		await newProject(page, 'Build bench');
-		const sections = page.getByRole('navigation', { name: 'Sections' });
-		await sections.getByRole('button', { name: 'Model' }).tap();
+		await sections(page).getByRole('button', { name: 'Model' }).tap();
 		await page.getByRole('button', { name: 'New', exact: true }).tap();
 		await page.getByRole('button', { name: 'Package…' }).tap();
 		await expect(adding(page).getByLabel('Kind')).toHaveValue('package');
@@ -115,14 +178,35 @@ test.describe('on a phone', () => {
 		await adding(page).getByLabel('Kind').selectOption('part');
 		await adding(page).getByLabel('Name', { exact: true }).fill('chassis');
 		await add(page).tap();
-		await page.getByRole('button', { name: 'Expand Structure' }).tap();
-		await expect(row(page, 'chassis')).toBeVisible({ timeout: 10_000 });
-
-		await row(page, 'chassis').tap();
+		await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('chassis');
 		const inside = inspector(page).getByRole('button', { name: 'Add inside' });
 		await expect(inside).toBeInViewport();
 		expect((await inside.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 		await inside.tap();
 		await expect(place(page)).toHaveText('chassis (part)');
+	});
+
+	test('a requirement is written with an ID, a title and a statement', async ({ page }) => {
+		await newProject(page, 'Build bench');
+		await sections(page).getByRole('button', { name: 'Model' }).tap();
+		await page.getByRole('button', { name: 'New', exact: true }).tap();
+		await page.getByRole('button', { name: 'Requirement…' }).tap();
+		const form = adding(page);
+		await expect(form.getByRole('textbox', { name: 'ID', exact: true })).toHaveValue('REQ-002');
+		for (const label of ['ID', 'Title', 'Statement', 'Type (optional)']) {
+			const field = form.getByRole(label.startsWith('Type') ? 'combobox' : 'textbox', {
+				name: label,
+				exact: true
+			});
+			const size = await field.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+			expect(size, `${label}`).toBeGreaterThanOrEqual(16);
+			expect((await field.boundingBox())!.height, `${label}`).toBeGreaterThanOrEqual(44);
+		}
+		await form.getByLabel('Title').fill('Range');
+		await form.getByLabel('Statement').fill('The rover shall drive 12 km.');
+		await add(page).tap();
+		await expect(tree(page).getByRole('button', { name: /REQ-002 Range/ })).toBeVisible({
+			timeout: 10_000
+		});
 	});
 });

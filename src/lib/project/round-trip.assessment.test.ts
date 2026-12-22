@@ -49,7 +49,6 @@ import { loadHost } from '#lib/engine/toolkit/testing.ts';
 import type { DeclarationSet } from '#lib/engine/types.ts';
 import type { ModelDiff } from '#lib/review/types.ts';
 import {
-	addElement,
 	applySteps,
 	deleteElement,
 	duplicateElement,
@@ -57,6 +56,8 @@ import {
 	setField,
 	type WriteStep
 } from '#lib/workbench/actions.ts';
+import type { AddKind } from '#lib/workbench/templates.ts';
+import { createElement } from '#lib/create/element.ts';
 import type { ModelElement } from './elements.ts';
 import { applyChanges, type ProjectFile, type Workspace } from './workspace.svelte.ts';
 
@@ -70,6 +71,15 @@ const FILES: Record<string, string> = {
 	[U]: read('Uses.sysml'),
 	[V]: read('HostileViews.sysml')
 };
+
+/** Add an element with the form's own edit, its type as typed. */
+const addElement = async (
+	ws: Workspace,
+	owner: ModelElement,
+	kind: AddKind,
+	name: string,
+	type = ''
+) => (await createElement(ws, owner, { kind, name, type: type ? { text: type } : null })).error;
 
 let host: ToolkitHost;
 beforeAll(async () => {

@@ -10,7 +10,7 @@ import { applyChanges, minimalChange, type Workspace } from '#lib/project/worksp
 import { toasts } from '#lib/ui/toasts.svelte.ts';
 import { planDuplicate } from '#lib/diagram/duplicate.ts';
 import { modelContext } from '#lib/diagram/modelContext.ts';
-import { elementText, formatName, type AddKind } from './templates';
+import { formatName } from './templates';
 import type { SelectionSource, WorkbenchUi } from './ui.svelte.ts';
 
 /**
@@ -55,27 +55,6 @@ export function undoAction(workspace: Workspace, edit: number): { label: string;
 			else toasts.show(`Undid: ${outcome.undone}`);
 		}
 	};
-}
-
-export async function addElement(
-	workspace: Workspace,
-	owner: ModelElement,
-	kind: AddKind,
-	name: string,
-	type = ''
-): Promise<string | null> {
-	if (!name.trim()) return 'Give the new element a name.';
-	const source = workspace.text(owner.file);
-	if (source === undefined) return `${owner.file} is not open.`;
-	return undoable(workspace, `Added ${kind} ${formatName(name)} to ${owner.label}`, () =>
-		workspace.edit(owner.file, {
-			op: 'insertMember',
-			path: owner.file,
-			source,
-			...parentOf(owner),
-			text: elementText(kind, name, type)
-		})
-	);
 }
 
 /** Rename an element and its references, in every file that mentions it. */

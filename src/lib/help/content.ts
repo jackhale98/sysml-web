@@ -134,7 +134,7 @@ export const HELP: HelpSection[] = [
 				blocks: [
 					'The **Overview** shows the project at a glance: what the model has, how many requirements are met and tested, and any problems.',
 					'Select anything (in a diagram, a table, the text or the explorer) and the **details panel** shows what it is, in plain words, with its values and links. On a phone, the details slide up from the bottom.',
-					'In the explorer’s model tree, each element has a menu: its **⋯** button, a right-click, or a long press on a phone. It can **Duplicate** the element, **Rename** it (references to it follow), **Show in text**, or **Delete from model** (after saying what else uses it).',
+					'In the explorer’s model tree, each element has a menu: its **⋯** button, a right-click, or a long press on a phone. It can **Add inside** the element, **Duplicate** or **Rename** it (references to it follow), **Show in text**, or **Delete from model** (after saying what else uses it).',
 					'Its **Related elements** say what it refers to (its type, what it specializes, satisfies or is connected to), what refers to it, and where it is. Choose one to go to it: a quick answer to “what uses this?”.',
 					'Give a value with its unit, such as `2 [kg]`, here or in a table. If the package doesn’t know that unit yet, its import (`private import SI::*;`) is added with the value, and one **Undo** takes both back.',
 					'**Problems** (bottom of the screen, or in **More** on a phone) lists anything the model gets wrong, such as a name that refers to nothing. Click one to go to it.'
@@ -314,7 +314,7 @@ export const HELP: HelpSection[] = [
 				blocks: [
 					{
 						steps: [
-							'Open a diagram (such as **Structure**) and choose **Add**, or select a part definition and use **Add** in the details panel.',
+							'Open a diagram (such as **Structure**) and choose **Add**, or select a part and use **Add inside** in the details panel.',
 							'Choose **Part**, give it a name (`battery`) and, if you like, a type (`Battery`).',
 							'It appears in the diagram and as a line in the text.'
 						]
@@ -347,7 +347,7 @@ export const HELP: HelpSection[] = [
 					{
 						steps: [
 							'Choose **Add** › **Requirement** (or open the requirements table).',
-							'Give it an ID, a title and a “shall” statement.',
+							'Give it a title and a “shall” statement. The next free ID is filled in.',
 							'To make it checkable, select it and choose **Set a limit**: “mass at most 150 g”.'
 						]
 					}

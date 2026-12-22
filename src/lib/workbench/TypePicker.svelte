@@ -29,6 +29,7 @@
 		label,
 		exclude = [],
 		clearOnCommit = false,
+		emptyClears = false,
 		create,
 		oncommit
 	}: {
@@ -46,9 +47,12 @@
 		exclude?: string[];
 		/** Empty the field after each choice (adding to a list). */
 		clearOnCommit?: boolean;
+		/** Leaving the field empty clears the type (a form not written yet), rather than putting it back. */
+		emptyClears?: boolean;
 		/** Offer to create a definition with the typed name. */
 		create?: { label: (name: string) => string; run: (name: string) => void };
-		oncommit: (text: string) => void;
+		/** The text to write, and what it came from when it is one of the suggestions. */
+		oncommit: (text: string, suggestion?: TypeSuggestion) => void;
 	} = $props();
 
 	let text = $state('');
@@ -124,10 +128,20 @@
 	const listId = $derived(`${id}-suggestions`);
 	const optionId = (i: number) => `${id}-option-${i}`;
 
-	function commit(next: string) {
+	function suggestionOf(typed: string): TypeSuggestion | undefined {
+		for (const o of options)
+			if (
+				o.type === 'suggestion' &&
+				(o.suggestion.insert === typed || o.suggestion.label === typed)
+			)
+				return o.suggestion;
+		return undefined;
+	}
+
+	function commit(next: string, suggestion = suggestionOf(next.trim())) {
 		open = false;
 		active = -1;
-		if (next.trim() !== (clearOnCommit ? '' : value.trim())) oncommit(next.trim());
+		if (next.trim() !== (clearOnCommit ? '' : value.trim())) oncommit(next.trim(), suggestion);
 		text = clearOnCommit ? '' : next.trim();
 	}
 
@@ -137,11 +151,9 @@
 		open = false;
 		active = -1;
 		const typed = text.trim();
-		const known = options.find(
-			(o) =>
-				o.type === 'suggestion' && (o.suggestion.insert === typed || o.suggestion.label === typed)
-		);
-		if (!clearOnCommit && known?.type === 'suggestion') commit(known.suggestion.insert);
+		const known = suggestionOf(typed);
+		if (!clearOnCommit && known) commit(known.insert, known);
+		else if (emptyClears && !typed) commit('');
 		else text = clearOnCommit ? '' : value;
 	}
 
@@ -152,7 +164,7 @@
 			create?.run(option.name);
 			return;
 		}
-		commit(option.suggestion.insert);
+		commit(option.suggestion.insert, option.suggestion);
 	}
 
 	function onkeydown(event: KeyboardEvent) {

@@ -135,32 +135,3 @@ export function newLabel(kind: AddKind): string {
 
 /** A KerML name: as-is when basic, otherwise quoted (reserved words too). */
 export const formatName = sysmlName;
-
-/** Text for a new element; `type` is used only for typed kinds. */
-export function elementText(kind: AddKind, name: string, type = ''): string {
-	const n = formatName(name);
-	const typing = type.trim() ? ` : ${type.trim()}` : '';
-	switch (kind) {
-		case 'package':
-		case 'part def':
-		case 'port def':
-		case 'item def':
-		case 'action def':
-		case 'state def':
-		case 'attribute def':
-		case 'enum def':
-		case 'requirement def':
-		case 'use case def':
-			return `${kind} ${n} {\n}`;
-		case 'part':
-		case 'port':
-		case 'attribute':
-		case 'action':
-		case 'item':
-		case 'state':
-		case 'enum':
-			return `${kind} ${n}${typing};`;
-		case 'requirement':
-			return `requirement ${n} {\n    doc /* Describe what shall be true. */\n}`;
-	}
-}

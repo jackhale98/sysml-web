@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { elementAt, placeOf, type ElementPlace } from '#lib/create/model.ts';
 	import type { ModelElement } from '#lib/project/elements.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
-	import { addElement } from '#lib/workbench/actions.ts';
+	import { createElement } from '#lib/create/element.ts';
 	import AddForm from '#lib/workbench/AddForm.svelte';
 	import { addPlaces } from '#lib/workbench/addPlaces.ts';
 	import { addableIn, type AddKind } from '#lib/workbench/templates.ts';
@@ -35,19 +36,29 @@
 			context
 		})
 	);
-	let ownerKey = $state('');
+	/** Where it goes, by name: the element's key changes with the text before it. */
+	let at = $state.raw<ElementPlace | null>(null);
+	/** A new form for each time it opens and for each place. */
 	let round = $state(0);
+	function goTo(element: ModelElement | null | undefined) {
+		at = element ? placeOf(workspace.tree, element) : null;
+		round++;
+	}
 	$effect.pre(() => {
 		if (!ui.addSheet) return;
 		untrack(() => {
 			asked = { owner: ui.addOwner, kind: ui.addKind };
-			ownerKey = choice.start?.key ?? '';
+			goTo(choice.start);
 			ui.addOwner = null;
 			ui.addKind = null;
-			round++;
 		});
 	});
-	const owner = $derived(choice.places.find((c) => c.key === ownerKey) ?? choice.start);
+	const owner = $derived(at ? elementAt(workspace.tree, at) : null);
+	const places = $derived(
+		owner && !choice.places.some((p) => p.key === owner.key)
+			? [owner, ...choice.places]
+			: choice.places
+	);
 
 	const describe = (e: ModelElement) => `${e.label} (${keywordOf(e.kind, e.isDefinition)})`;
 </script>
@@ -58,21 +69,31 @@
 	{:else}
 		<label class="owner">
 			<span>Add inside</span>
-			<select bind:value={ownerKey}>
-				{#each choice.places as c (c.key)}
+			<select
+				value={owner.key}
+				onchange={(e) => goTo(places.find((p) => p.key === e.currentTarget.value))}
+			>
+				{#each places as c (c.key)}
 					<option value={c.key}>{describe(c)}</option>
 				{/each}
 			</select>
 		</label>
-		{#key `${round} ${owner.key}`}
+		{#key round}
 			<AddForm
-				ownerLabel={owner.label}
+				{workspace}
+				{owner}
 				kinds={addableIn(owner)}
 				initialKind={asked.kind ?? undefined}
-				onadd={async (kind, name, type) => {
-					const error = await addElement(workspace, owner, kind, name, type);
-					if (!error) ui.addSheet = false;
-					return error;
+				preview={!ui.phone}
+				more
+				onadd={async (element, another) => {
+					const result = await createElement(workspace, owner, element);
+					if (result.error !== null) return result.error;
+					if (!another) ui.addSheet = false;
+					const show = result.created.then((e) => e && ui.select(e.key, 'explorer'));
+					// The next one's ID follows this one's, once the model has read it.
+					if (another) await show;
+					return null;
 				}}
 				oncancel={() => (ui.addSheet = false)}
 			/>
@@ -133,7 +154,10 @@
 		height: 3rem;
 		border-radius: var(--radius-md);
 	}
-	.owner ~ :global(form.add-form button) {
+	.owner ~ :global(form.add-form textarea) {
+		border-radius: var(--radius-md);
+	}
+	.owner ~ :global(form.add-form .buttons button) {
 		height: 3rem;
 		flex: 1;
 		border-radius: var(--radius-md);

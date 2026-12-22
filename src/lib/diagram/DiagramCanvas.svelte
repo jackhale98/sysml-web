@@ -41,7 +41,6 @@
 	import { theme } from '#lib/ui/theme.svelte.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import {
-		addElement,
 		applySteps,
 		deleteElement,
 		deleteImpact,
@@ -51,6 +50,7 @@
 	} from '#lib/workbench/actions.ts';
 	import AddForm from '#lib/workbench/AddForm.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import { createElement } from '#lib/create/element.ts';
 	import { addableIn, canOwnMembers, formatName } from '#lib/workbench/templates.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
 	import ConnectPicker, { type ConnectTarget } from './ConnectPicker.svelte';
@@ -2528,11 +2528,13 @@
 			{:else if popover === 'add' && owner && !behavior && !useCaseView}
 				<div class="popover">
 					<AddForm
-						ownerLabel={owner.label}
+						{workspace}
+						{owner}
 						kinds={ownerKinds}
-						onadd={async (kind, name, type) => {
+						onadd={async (element) => {
 							const target = owner;
-							const error = await addElement(workspace, target, kind, name, type);
+							const { name } = element;
+							const { error } = await createElement(workspace, target, element);
 							if (!error) {
 								popover = null;
 								const rect = host.getBoundingClientRect();
