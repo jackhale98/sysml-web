@@ -2,14 +2,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { editFiles } from '#lib/engine/toolkit/edit-testing.ts';
 import type { ToolkitHost } from '#lib/engine/toolkit/host.ts';
 import { demoFiles, loadHost } from '#lib/engine/toolkit/testing.ts';
+import type { DiagramEdge } from '#lib/engine/types.ts';
 import { buildTree, collectElements, type ModelElement } from '#lib/project/elements.ts';
 import type { EditStep } from '#lib/workbench/actions.ts';
-import { ownersOf, portsOf, resolveNode } from './model.ts';
+import { ownersOf, portsOf, qualifiedName, resolveNode } from './model.ts';
 import {
 	connectOption,
 	defaultChoice,
 	partName,
 	planEdgeRemoval,
+	planLinkRemoval,
 	planRelation,
 	relationsFor,
 	type ModelContext,
@@ -351,5 +353,135 @@ describe('removing a drawn relationship', () => {
 		expect(planEdgeRemoval('flow', null, el('drone', false), el('drone', false), ctx)).toMatch(
 			/comes from the text/
 		);
+	});
+});
+
+describe('removing a relationship between elements whose names others share', () => {
+	const TEXT = `package Model {
+    part def Drone;
+    part drone : Drone;
+    package Battery { requirement mass; }
+    package Motor { requirement mass; }
+    satisfy Battery::mass by drone;
+    satisfy Motor::mass by drone;
+    verification weighing {
+        objective {
+            verify Battery::mass;
+            verify Motor::mass;
+        }
+    }
+}
+package A {
+    part def Base;
+    part def Cell;
+    part sys { action run; part cpu; allocate run to cpu; }
+}
+package B {
+    part def Base;
+    part def Cell;
+    part def Both :> A::Base, Base { part first : A::Cell; part second : Cell; }
+    part sys {
+        action run;
+        part cpu { port p; port q; }
+        part mem { port p; port q; }
+        allocate run to cpu;
+        connect cpu.p to mem.p;
+        connect cpu.q to mem.q;
+    }
+}
+`;
+	const FILE = 'm.sysml';
+	let ctx: ModelContext;
+	const at = (qualified: string): ModelElement => {
+		const names = qualified.split('::');
+		const found = ctx.elements.find(
+			(e) =>
+				e.name === names.at(-1) &&
+				qualifiedName(e, ctx.owners).endsWith(qualified) &&
+				e.file === FILE
+		);
+		if (!found) throw new Error(`no ${qualified}`);
+		return found;
+	};
+	const removed = (plan: Plan | string) => {
+		if (typeof plan === 'string') throw new Error(plan);
+		return plan.statement;
+	};
+	/** The edge a diagram draws, and what removing it as the canvas does would take out. */
+	const edgeRemoval = (scope: string, wanted: (e: DiagramEdge) => boolean): string => {
+		const files = [{ path: FILE, text: TEXT }];
+		const graph = host.diagram('interconnection', files, scope);
+		const general = host.diagram('general', files, scope);
+		const g = graph.edges.some(wanted) ? graph : general;
+		const edge = g.edges.find(wanted)!;
+		const node = (id: string) => {
+			const { file, start_byte } = g.nodes.find((n) => n.id === id)!.element!;
+			return ctx.elements.find((e) => e.key === `${file}@${start_byte}`)!;
+		};
+		return removed(
+			planEdgeRemoval(
+				edge.kind,
+				edge.label,
+				node(edge.source),
+				node(edge.target),
+				ctx,
+				edge.element
+			)
+		);
+	};
+
+	beforeAll(() => {
+		ctx = contextFor({ [FILE]: TEXT });
+	});
+
+	it('takes out the satisfy or verify of that very requirement', () => {
+		const drone = at('Model::drone');
+		const weighing = at('Model::weighing');
+		for (const pkg of ['Battery', 'Motor']) {
+			const mass = at(`${pkg}::mass`);
+			expect(removed(planLinkRemoval('satisfy', mass, 'drone', ctx))).toBe(
+				`satisfy ${pkg}::mass by drone;`
+			);
+			expect(removed(planEdgeRemoval('satisfy', null, drone, mass, ctx))).toBe(
+				`satisfy ${pkg}::mass by drone;`
+			);
+			expect(removed(planLinkRemoval('verify', mass, 'weighing', ctx))).toBe(
+				`verify ${pkg}::mass;`
+			);
+			expect(removed(planEdgeRemoval('verify', null, weighing, mass, ctx))).toBe(
+				`verify ${pkg}::mass;`
+			);
+		}
+	});
+
+	it('takes out the allocation of the package it is drawn in', () => {
+		const start = TEXT.lastIndexOf('allocate run to cpu;');
+		const plan = planEdgeRemoval('allocate', null, at('B::sys::run'), at('B::sys::cpu'), ctx);
+		expect(removed(plan)).toBe('allocate run to cpu;');
+		expect(typeof plan !== 'string' && plan.steps).toMatchObject([
+			{ after: TEXT.slice(0, start - 8) + TEXT.slice(start + 'allocate run to cpu;\n'.length) }
+		]);
+	});
+
+	it('takes out the connection that was drawn, and none when it can’t tell which', () => {
+		for (const port of ['p', 'q']) {
+			expect(
+				edgeRemoval('B::sys', (e) => e.kind === 'connection' && e.label === `${port} to ${port}`)
+			).toBe(`connect cpu.${port} to mem.${port};`);
+		}
+		expect(planEdgeRemoval('connection', null, at('B::sys::cpu'), at('B::sys::mem'), ctx)).toMatch(
+			/several connections/
+		);
+	});
+
+	it('takes out the part and the specialization of that very definition', () => {
+		const both = at('B::Both');
+		expect(removed(planEdgeRemoval('composition', null, both, at('B::Cell'), ctx))).toBe(
+			'part second : Cell;'
+		);
+		const plan = planEdgeRemoval('specialization', null, both, at('B::Base'), ctx);
+		expect(typeof plan !== 'string' && plan.steps).toMatchObject([
+			{ set: { specializes: ['A::Base'] } }
+		]);
 	});
 });

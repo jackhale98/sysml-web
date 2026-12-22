@@ -1,8 +1,13 @@
 /**
  * The toolkit worker, as seen from the page. Starts on the first call. If
- * the worker fails to start or dies (a trap, running out of memory), it is
- * started once more and the calls in flight are sent again; if that fails
- * too, every call fails from then on and `onFailure` runs once.
+ * the worker fails to start, it is started once more and the calls in flight
+ * are sent again; if that fails too, every call fails from then on and
+ * `onFailure` runs once. An answered call shows it works, and earns it its
+ * restart back.
+ *
+ * A call that stops the worker (a trap, running out of memory) is tried once
+ * more on a new one; when it stops that too, only that call fails, and the
+ * others go on.
  *
  * A call the worker doesn't answer within its time limit (`CALL_LIMITS`)
  * fails with a plain reason; the worker is replaced and the calls waiting
@@ -61,17 +66,25 @@ export function callLimit(method: Method): number {
 			: CALL_LIMITS.model;
 }
 
+/** What a call does, for a message. */
+function stepName(method: Method): string {
+	if (method === 'analyzeProject' || method === 'analyze') return 'Reading the model';
+	return method === 'checks' ? 'Checking the model' : 'A step';
+}
+
+/** What a person is told when a call stops the engine each time it is tried. */
+export function stoppedMessage(method: Method): string {
+	return (
+		`${stepName(method)} stopped unexpectedly, so Tessera started again. ` +
+		'If it keeps happening, undo the last change to the model.'
+	);
+}
+
 /** What a person is told when a call ran out of time. */
 export function tooLongMessage(method: Method): string {
 	const minutes = Math.round(callLimit(method) / 60_000);
-	const what =
-		method === 'analyzeProject' || method === 'analyze'
-			? 'Reading the model'
-			: method === 'checks'
-				? 'Checking the model'
-				: 'A step';
 	return (
-		`${what} took longer than ${minutes} minute${minutes === 1 ? '' : 's'}, so Tessera stopped it and started again. ` +
+		`${stepName(method)} took longer than ${minutes} minute${minutes === 1 ? '' : 's'}, so Tessera stopped it and started again. ` +
 		'If it keeps happening, the project may be too large for this device: try splitting it into smaller projects.'
 	);
 }
@@ -111,6 +124,8 @@ interface Pending {
 	message: ToolkitCall;
 	resolve(value: unknown): void;
 	reject(error: Error): void;
+	/** It stopped a worker already: the next time it fails. */
+	stoppedOne?: boolean;
 }
 
 export function startToolkit(
@@ -121,7 +136,8 @@ export function startToolkit(
 	const createWorker =
 		options.createWorker ??
 		(() => new Worker(new URL('./toolkit.worker.ts', import.meta.url), { type: 'module' }));
-	let restartsLeft = options.restarts ?? 1;
+	const restarts = options.restarts ?? 1;
+	let restartsLeft = restarts;
 	let nextId = 1;
 	let worker: Worker | undefined;
 	let stats: ToolkitStats | null = null;
@@ -167,7 +183,11 @@ export function startToolkit(
 		w.onmessage = (event: MessageEvent<ToolkitOutbound>) => receive(w, event.data);
 		w.onerror = (event) => {
 			event.preventDefault?.();
-			died(w, event.message || 'the toolkit worker failed');
+			const reason = event.message || 'the toolkit worker failed';
+			// Once the library is loaded, what it dies of is the call it is on: the oldest.
+			const call = w === worker && ready ? pending.values().next().value : undefined;
+			if (call) stopped(w, call, reason);
+			else died(w, reason);
 		};
 		w.postMessage(config);
 		if (prefetchWanted && stats) w.postMessage({ type: 'prefetch' });
@@ -197,10 +217,11 @@ export function startToolkit(
 				const call = pending.get(message.id);
 				if (!call) return;
 				if (message.ok) {
+					if (ready) restartsLeft = restarts;
 					pending.delete(message.id);
 					call.resolve(message.result);
 				} else if (message.fatal) {
-					died(from, message.error);
+					stopped(from, call, message.error);
 					return;
 				} else {
 					pending.delete(message.id);
@@ -215,6 +236,20 @@ export function startToolkit(
 		if (memoryWarned || mib < MEMORY_WARNING_MIB) return;
 		memoryWarned = true;
 		options.onMemoryHigh?.(mib);
+	}
+
+	/** A call stopped the worker: replace it, and try that call once more or fail it alone. */
+	function stopped(w: Worker, call: Pending, reason: string) {
+		if (w !== worker) return;
+		const { id, method } = call.message;
+		console.warn(`[toolkit] ${method} stopped the worker:`, reason);
+		if (call.stoppedOne) pending.delete(id);
+		w.terminate();
+		worker = start();
+		watch();
+		for (const waiting of pending.values()) worker.postMessage(waiting.message);
+		if (call.stoppedOne) call.reject(new Error(stoppedMessage(method)));
+		call.stoppedOne = true;
 	}
 
 	/** The worker can't be used again: restart it once, else give up. */

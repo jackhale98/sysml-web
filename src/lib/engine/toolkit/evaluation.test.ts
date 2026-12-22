@@ -584,3 +584,57 @@ describe('reading expressions', () => {
 		expect(comparisonOf('a + b <= 4')).toBeNull();
 	});
 });
+
+describe('a satisfy without `by`', () => {
+	const model = (by: (name: string) => string) => `package A {
+	private import SI::*;
+	part def Uav { attribute mass :> ISQ::mass; attribute speed :> ISQ::speed; }
+	requirement def Light { subject u : Uav; require constraint { u.mass <= 4 [kg] } }
+	requirement light : Light;
+	requirement heavy : Light;
+	requirement fast { subject u : Uav; assume constraint { u.mass <= 4 [kg] } require constraint { u.speed >= 9 [m/s] } }
+	requirement both { subject u : Uav; requirement inner : Light; require constraint { u.speed >= 9 [m/s] } }
+	requirement words { doc /* Looks nice. */ subject u : Uav; }
+	part a : Uav { attribute :>> mass = 3 [kg]; attribute :>> speed = 10 [m/s];
+		satisfy light${by('a')}; satisfy both${by('a')}; satisfy fast${by('a')}; satisfy words${by('a')}; }
+	part b : Uav { attribute :>> mass = 9 [kg]; attribute :>> speed = 5 [m/s];
+		satisfy light${by('b')}; not satisfy heavy${by('b')}; satisfy both${by('b')}; satisfy fast${by('b')}; }
+	part c : Uav { satisfy light${by('c')}; }
+}`;
+	const read = (text: string) => {
+		const files = [{ path: 'a.sysml', text }];
+		const [analysis] = host.analyzeProject(files);
+		return {
+			checks: host
+				.checks(files)
+				.checks.map((c) =>
+					[c.requirement?.name, c.by, c.status, c.checkable, c.explanation].join(' | ')
+				)
+				.sort(),
+			links: analysis!.model.satisfactions.map((s) => `${s.requirement} by ${s.by}`)
+		};
+	};
+
+	it('is about the element it is in, and is checked like one that names it', () => {
+		const implied = read(model(() => ''));
+		expect(implied).toEqual(read(model((name) => ` by ${name}`)));
+		expect(implied.checks.map((c) => c.split(' | ').slice(0, 3).join(' '))).toEqual([
+			'both a satisfied',
+			'both b violated',
+			'fast a satisfied',
+			'fast b satisfied',
+			'heavy b satisfied',
+			'light a satisfied',
+			'light b violated',
+			'light c undecided',
+			'words a undecided'
+		]);
+	});
+
+	it('does not count `not satisfy` as satisfied', () => {
+		const { links } = read(model(() => ''));
+		expect(links).toContain('light by b');
+		expect(links.filter((l) => l.startsWith('heavy'))).toEqual([]);
+		expect(read(model((name) => ` by ${name}`)).links).toEqual(links);
+	});
+});

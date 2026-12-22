@@ -27,6 +27,7 @@
 	import { familyColor } from '#lib/ui/kinds.ts';
 	import type { ModelElement, TreeNode } from '#lib/project/elements.ts';
 	import { displayReference } from '#lib/project/names.ts';
+	import { requirementsSatisfiedBy } from '#lib/project/requirements.ts';
 	import { freshness, resultLabel, type RecordedResult } from '#lib/project/verification.ts';
 	import { humanize, statusLabel } from '#lib/project/status.ts';
 	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
@@ -39,7 +40,7 @@
 		duplicateElement,
 		renameElement
 	} from './actions.ts';
-	import { ownersOf } from '#lib/diagram/model.ts';
+	import { modelContext } from '#lib/diagram/modelContext.ts';
 	import { planLinkRemoval } from '#lib/diagram/relationships.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import AddForm from './AddForm.svelte';
@@ -86,22 +87,23 @@
 	/** Take a satisfy or verify statement out of the model (one undoable step, with a toast). */
 	async function unlink(kind: 'satisfy' | 'verify', by: string) {
 		if (!element) return;
-		const plan = planLinkRemoval(kind, element, by, {
-			elements: workspace.elements,
-			owners: ownersOf(workspace.tree),
-			textOf: (path) => workspace.text(path),
-			analyses: Object.values(workspace.analyses)
-		});
+		const [asked, byId] = [element, requirement?.linkIds[by]];
+		await workspace.whenSettled();
+		const now = workspace.current(asked) ?? asked;
+		const plan = planLinkRemoval(kind, now, by, modelContext(workspace), byId);
 		const error =
 			typeof plan === 'string' ? plan : await applySteps(workspace, plan.label, plan.steps);
 		if (error) toasts.show(error, { tone: 'error' });
 	}
 
-	/** Requirements this element satisfies (matched by name in `satisfy … by`). */
+	/** Requirements this element satisfies. */
 	const satisfies = $derived(
 		element && !element.isDefinition
-			? workspace.requirements.filter((r) =>
-					r.satisfiedBy.some((by) => by.split('.').pop() === element.label)
+			? requirementsSatisfiedBy(
+					element,
+					workspace.requirements,
+					workspace.elements,
+					Object.values(workspace.analyses)
 				)
 			: []
 	);
@@ -369,7 +371,6 @@
 						kind="satisfy"
 						linked={requirement.satisfiedBy.map(traceTarget)}
 						{workspace}
-						{engine}
 						bind:open={satisfyOpen}
 					/>
 				{/if}
@@ -392,7 +393,6 @@
 						kind="verify"
 						linked={requirement.verifiedBy.map(traceTarget)}
 						{workspace}
-						{engine}
 					/>
 				{/if}
 			</section>

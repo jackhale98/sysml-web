@@ -114,6 +114,7 @@
 	} from './behaviorEdits.ts';
 	import NodeMenu, { type MenuItem } from './NodeMenu.svelte';
 	import {
+		changeLayout,
 		LAYOUT_FILE,
 		NOTHING_CHANGED,
 		diagramKey,
@@ -122,7 +123,6 @@
 		parseShown,
 		placeAround,
 		renamedNode,
-		serializeLayout,
 		withPositions,
 		withShown,
 		type DiagramShown,
@@ -295,7 +295,7 @@
 	const ctx: ModelContext = $derived({
 		elements: workspace.elements,
 		owners,
-		textOf: (path: string) => workspace.text(path),
+		textOf: (path: string) => workspace.analysedText(path),
 		analyses: Object.values(workspace.analyses)
 	});
 
@@ -495,17 +495,30 @@
 
 	/** Pin positions (merged), or clear this diagram's with `null`. */
 	function savePositions(update: Record<string, XY> | null, drop: string[] = []) {
+		const refused = writeLayout(workspace, (file) => {
+			if (drop.length && file[layoutKey]) {
+				const kept = { ...file[layoutKey] };
+				for (const id of drop) delete kept[id];
+				file = { ...file, [layoutKey]: kept };
+			}
+			return { file: withPositions(file, layoutKey, update) };
+		});
+		// Said once: positions are saved with every drag.
+		if (refused && refused !== positionsRefused) toasts.show(refused, { tone: 'error' });
+		positionsRefused = refused;
+	}
+	let positionsRefused: string | null = null;
+
+	/** Change the layout file, or say why it can't be written. */
+	function writeLayout(
+		workspace: Workspace,
+		change: Parameters<typeof changeLayout>[1]
+	): string | null {
 		const current = workspace.text(LAYOUT_FILE);
-		let file = parseLayout(current);
-		if (drop.length && file[layoutKey]) {
-			const kept = { ...file[layoutKey] };
-			for (const id of drop) delete kept[id];
-			file = { ...file, [layoutKey]: kept };
-		}
-		file = withPositions(file, layoutKey, update);
-		const text = serializeLayout(file, parseShown(current));
-		if (text === (current ?? '{}\n')) return;
-		workspace.setText(LAYOUT_FILE, text);
+		const next = changeLayout(current, change);
+		if ('refused' in next) return next.refused;
+		if (next.text !== (current ?? '{}\n')) workspace.setText(LAYOUT_FILE, next.text);
+		return null;
 	}
 
 	/** What this diagram hides, and adds to what its scope draws (kept in the layout file). */
@@ -513,14 +526,9 @@
 		parseShown(workspace.text(LAYOUT_FILE))[layoutKey] ?? NOTHING_CHANGED
 	);
 
-	/** Change what this diagram hides or adds; part of the caller's undoable step. */
-	function saveShown(change: Partial<DiagramShown>) {
-		const current = workspace.text(LAYOUT_FILE);
-		const text = serializeLayout(
-			parseLayout(current),
-			withShown(parseShown(current), layoutKey, change)
-		);
-		if (text !== (current ?? '{}\n')) workspace.setText(LAYOUT_FILE, text);
+	/** Change what this diagram hides or adds; part of the undoable step `workspace` belongs to. */
+	function saveShown(workspace: Workspace, change: Partial<DiagramShown>): string | null {
+		return writeLayout(workspace, (_, shown) => ({ shown: withShown(shown, layoutKey, change) }));
 	}
 
 	/**
@@ -1234,9 +1242,7 @@
 	 * write in the wrong place.
 	 */
 	async function settle(): Promise<void> {
-		for (let i = 0; i < 200 && !workspace.settled; i++) {
-			await new Promise((done) => setTimeout(done, 40));
-		}
+		await workspace.whenSettled();
 		const now = workspace.sourceFiles().map((f) => f.text);
 		if (drawnTexts.length !== now.length || drawnTexts.some((t, i) => t !== now[i])) {
 			clearTimeout(timer);
@@ -1246,11 +1252,7 @@
 
 	/** The element as the model has it now (ids survive edits that move it in the text). */
 	function fresh(e: ModelElement): ModelElement {
-		return (
-			(e.id ? workspace.elements.find((x) => x.id === e.id) : undefined) ??
-			workspace.elements.find((x) => x.key === e.key) ??
-			e
-		);
+		return workspace.current(e) ?? workspace.elements.find((x) => x.key === e.key) ?? e;
 	}
 
 	/** A drawn line by what it joins, as the diagram has it now. */
@@ -1735,13 +1737,14 @@
 			unexposed.steps.length || wasAdded.length
 				? `Removed ${name} from this ${savedView ? 'view' : 'diagram'} (it stays in the model)`
 				: `Hid ${name} on this diagram (it stays in the model)`;
-		const error = await undoable(workspace, label, async () => {
+		const error = await undoable(workspace, label, async (workspace) => {
 			if (unexposed.steps.length) {
 				const refused = await applySteps(workspace, label, unexposed.steps, checkSyntax);
 				if (refused) return refused;
 			}
-			if (wasAdded.length) saveShown({ added: shown.added.filter((q) => !wasAdded.includes(q)) });
-			else if (unexposed.stillShown) saveShown({ hidden: [...shown.hidden, id] });
+			if (wasAdded.length)
+				return saveShown(workspace, { added: shown.added.filter((q) => !wasAdded.includes(q)) });
+			if (unexposed.stillShown) return saveShown(workspace, { hidden: [...shown.hidden, id] });
 			return null;
 		});
 		if (error) toasts.show(error, { tone: 'error' });
@@ -1808,16 +1811,16 @@
 				? `Added ${chosen[0]!.element.label} to this diagram`
 				: `Added ${chosen.length} connected elements to this diagram`;
 		const after = generation;
-		const error = await undoable(workspace, label, async () => {
+		const error = await undoable(workspace, label, async (workspace) => {
 			if (exposed) {
 				const refused = await applySteps(workspace, label, exposed.steps, checkSyntax);
 				if (refused) return refused;
 			}
-			saveShown({
+			if (savedView && !unhide.length) return null;
+			return saveShown(workspace, {
 				hidden: shown.hidden.filter((h) => !unhide.some((u) => u.id === h)),
 				added: savedView ? shown.added : [...shown.added, ...rest.map((n) => n.qualified)]
 			});
-			return null;
 		});
 		if (error) return error;
 		if (savedView) addedCheck = { keys: [...keys], after };
@@ -1908,27 +1911,21 @@
 		}
 		const next = presentationOf({ ...viewInfo, definition: to, standard: undefined });
 		const nextKey = next.kind === 'diagram' ? diagramKey(next.view, next.scope) : null;
-		const error = await undoable(workspace, plan.label, async () => {
+		const error = await undoable(workspace, plan.label, async (workspace) => {
 			const refused = await applySteps(workspace, plan.label, plan.steps, checkSyntax);
 			if (refused) return refused;
-			if (nextKey && nextKey !== layoutKey) {
-				const current = workspace.text(LAYOUT_FILE);
-				const positions = parseLayout(current);
-				const kept = parseShown(current);
-				const moved = withPositions(
+			if (!nextKey || nextKey === layoutKey) return null;
+			if (!Object.keys(storedPositions()).length && shown === NOTHING_CHANGED) return null;
+			return writeLayout(workspace, (positions, kept) => ({
+				file: withPositions(
 					positions,
 					nextKey,
 					Object.fromEntries(
 						Object.entries(positions[layoutKey] ?? {}).map(([id, [x, y]]) => [id, { x, y }])
 					)
-				);
-				const text = serializeLayout(
-					moved,
-					kept[layoutKey] ? withShown(kept, nextKey, kept[layoutKey]) : kept
-				);
-				if (text !== (current ?? '{}\n')) workspace.setText(LAYOUT_FILE, text);
-			}
-			return null;
+				),
+				...(kept[layoutKey] ? { shown: withShown(kept, nextKey, kept[layoutKey]) } : {})
+			}));
 		});
 		if (error) toasts.show(error, { tone: 'error' });
 	}
@@ -1940,10 +1937,12 @@
 			names.length === 1
 				? `Showed ${names[0]} again on this diagram`
 				: `Showed ${names.length} hidden elements again on this diagram`;
-		await undoable(workspace, label, async () => {
-			saveShown({ hidden: ids === 'all' ? [] : shown.hidden.filter((h) => !ids.includes(h)) });
-			return null;
-		});
+		const error = await undoable(workspace, label, async (workspace) =>
+			saveShown(workspace, {
+				hidden: ids === 'all' ? [] : shown.hidden.filter((h) => !ids.includes(h))
+			})
+		);
+		if (error) toasts.show(error, { tone: 'error' });
 	}
 
 	function askDeleteEdge(edge: Edge<SysmlEdgeData>) {
@@ -1983,20 +1982,18 @@
 			};
 			return;
 		}
-		const [from, to] = edge.data?.reversed
-			? [edge.target, edge.source]
-			: [edge.source, edge.target];
-		const source = elementOf(from);
-		const target = elementOf(to);
-		if (!source || !target || !edge.data) return;
-		const plan = planEdgeRemoval(
-			edge.data.kind,
-			edge.data.label,
-			source,
-			target,
-			ctx,
-			edge.data.element
-		);
+		const planFor = (line: Edge<SysmlEdgeData>) => {
+			const [from, to] = line.data?.reversed
+				? [line.target, line.source]
+				: [line.source, line.target];
+			const source = elementOf(from);
+			const target = elementOf(to);
+			if (!source || !target || !line.data) return null;
+			const { kind, label, element } = line.data;
+			return planEdgeRemoval(kind, label, source, target, ctx, element);
+		};
+		const plan = planFor(edge);
+		if (!plan) return;
 		if (typeof plan === 'string') {
 			toasts.show(plan);
 			return;
@@ -2007,7 +2004,16 @@
 			detail: plan.label + '.',
 			statement: plan.statement,
 			action: 'Remove',
-			run: () => applySteps(workspace, plan.label, plan.steps, checkSyntax)
+			run: async () => {
+				const ref = refOf(edge);
+				await settle();
+				const now = edgeNow(ref);
+				const again = (now && planFor(now)) ?? 'This line is no longer in the model.';
+				if (typeof again === 'string') return again;
+				// Only what was shown when asked: another line may join the same two by now.
+				if (again.statement !== plan.statement) return 'This line has changed; try again.';
+				return applySteps(workspace, again.label, again.steps, checkSyntax);
+			}
 		};
 	}
 

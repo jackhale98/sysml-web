@@ -104,6 +104,34 @@ export class DiagramContext {
 	}
 }
 
+const QUALIFIED = String.raw`(?:'[^']*'|[\p{L}_][\p{L}\p{N}_]*)(?:(?:::|\.)(?:'[^']*'|[\p{L}_][\p{L}\p{N}_]*))*`;
+const INCLUDED = new RegExp(
+	String.raw`\binclude\s+(?:use\s+case\b[^:{]*?(?:\breferences\s+|::>\s*)(${QUALIFIED})|(?!use\s+case\b)(${QUALIFIED})\s*$)`,
+	'u'
+);
+
+/**
+ * The use case an `include` runs: the one it refers to (`include observe;`,
+ * `include use case o references observe;`), else its type (`include use
+ * case pay : Pay;`), else itself.
+ */
+export function includedUseCase(ctx: DiagramContext, r: ElementRecord): ElementRecord {
+	const m = INCLUDED.exec(r.header);
+	const name = (m?.[1] ?? m?.[2])?.replace(/\./g, '::');
+	if (name) {
+		const isUseCase = (x: ElementRecord) => /^UseCase/.test(x.metaclass);
+		const simple = name.split('::').pop()!;
+		for (const scope of ctx.ancestors(r)) {
+			const near = ctx.members(scope).find((x) => isUseCase(x) && x.written === name);
+			if (near) return near;
+		}
+		const found =
+			ctx.resolve(name, (x) => +isUseCase(x)) ?? ctx.resolve(simple, (x) => +isUseCase(x));
+		if (found && isUseCase(found)) return found;
+	}
+	return ctx.byId.get(r.typeIds[0] ?? '') ?? r;
+}
+
 function depth(ctx: DiagramContext, r: ElementRecord): number {
 	return [...ctx.ancestors(r)].length;
 }

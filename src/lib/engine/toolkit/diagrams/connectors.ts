@@ -70,13 +70,31 @@ export function connectorEdges(ctx: DiagramContext, g: GraphBuilder, connectors:
 		const tail = `::${unquote(squash(written))}`;
 		return drawn.find((d) => d.qualified.endsWith(tail))?.node;
 	};
+	/** `spec.light`: from its first name, feature by feature, through types. */
+	const byChain = (written: string): string | undefined => {
+		const [first, ...rest] = written.match(/(?:'[^']*'|[^.'])+/g) ?? [];
+		let at = first && rest.length ? ctx.resolve(first.trim()) : undefined;
+		for (const name of rest) {
+			const queue: (ElementRecord | undefined)[] = [at];
+			const seen = new Set<string>();
+			at = undefined;
+			while (queue.length && !at) {
+				const from = queue.shift();
+				if (!from || seen.has(from.id)) continue;
+				seen.add(from.id);
+				at = ctx.members(from).find((m) => (m.written ?? m.name) === name.trim());
+				queue.push(...[...from.typeIds, ...from.generalIds].map((id) => ctx.byId.get(id)));
+			}
+		}
+		return at && g.drawn.get(at.id);
+	};
 	for (const c of connectors) {
 		if (!/^(Connection|Allocation)Usage$/.test(c.metaclass)) continue;
 		const ends = (ctx.children.get(c.id) ?? []).filter((e) => e.end);
 		if (!ends.length) continue;
 		const derivation = /#\s*derivation\b/.test(c.header);
 		let named = ends.map((e) => ({
-			node: e.specializes[0] ? byName(e.specializes[0]) : undefined,
+			node: e.specializes[0] ? (byName(e.specializes[0]) ?? byChain(e.specializes[0])) : undefined,
 			derived: /#\s*derive\b/.test(e.header)
 		}));
 		if (named.some((e) => !e.node)) named = resolvedEnds(ctx, g, c) ?? named;
@@ -85,12 +103,19 @@ export function connectorEdges(ctx: DiagramContext, g: GraphBuilder, connectors:
 		if (derivation) {
 			const original = named.find((e) => !e.derived)?.node;
 			for (const e of named)
-				if (e.derived && e.node && original) g.edge(e.node, original, 'dependency', '<<derive>>');
+				if (e.derived && e.node && original)
+					g.edge(e.node, original, 'dependency', '<<derive>>', c);
 			continue;
 		}
 		for (const e of rest) {
 			if (first.node && e.node)
-				g.edge(first.node, e.node, c.kind === 'allocation' ? 'allocate' : 'connection', c.written);
+				g.edge(
+					first.node,
+					e.node,
+					c.kind === 'allocation' ? 'allocate' : 'connection',
+					c.written,
+					c
+				);
 		}
 	}
 }

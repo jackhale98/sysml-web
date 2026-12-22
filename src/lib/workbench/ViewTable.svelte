@@ -35,7 +35,12 @@
 	import { tradeExport } from '#lib/engine/tradeExport.ts';
 	import type { Engine } from '#lib/engine/client.ts';
 	import type { CheckStatus, RenderedTable, RowInfo, ViewInfo } from '#lib/engine/types.ts';
-	import { byteToUtf16, elementAt, type ModelElement } from '#lib/project/elements.ts';
+	import {
+		byteToUtf16,
+		elementAt,
+		elementOfRow,
+		type ModelElement
+	} from '#lib/project/elements.ts';
 	import { OUTCOME_LABEL, outcomeOf } from '#lib/project/verification.ts';
 	import CheckChip from '#lib/ui/CheckChip.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -75,6 +80,7 @@
 		isActive,
 		isPreset,
 		levelWord,
+		packageExposes,
 		riskPresets,
 		rowPasses,
 		whereOf,
@@ -179,7 +185,13 @@
 	function saveReview() {
 		if (!table || !info) return;
 		const t = table;
-		const { where, left } = whereOf(t, active);
+		const from = info.isUsage ? (info.exposes ?? []) : [];
+		// Packages chosen are what the view exposes; the rest is the table's `where`.
+		const packages = from.length ? undefined : active.find((f) => packageExposes(t, f));
+		const { where, left } = whereOf(
+			t,
+			active.filter((f) => f !== packages)
+		);
 		const definition = info.isUsage
 			? workspace.views.find(
 					(v) =>
@@ -203,7 +215,7 @@
 					? `${title} by ${heading(sort).toLowerCase()}`
 					: `${preset ? preset.label : 'Filtered'} ${/^[A-Z][a-z]/.test(title) ? title[0]!.toLowerCase() + title.slice(1) : title}`,
 			definition,
-			exposes: info.isUsage ? (info.exposes ?? []) : [],
+			exposes: packages ? packageExposes(t, packages)! : from,
 			where: own && where ? `(${own}) and (${where})` : (own ?? where),
 			sortBy: sort && `${descending ? '-' : ''}${sort}`,
 			kept: [
@@ -413,13 +425,8 @@
 	function elementFor(index: number): ModelElement | undefined {
 		const source = table?.sources[index];
 		if (!source) return undefined;
-		const simple = source.element.split('::').pop()?.replace(/^'|'$/g, '') ?? '';
-		const inFile = elementsByFile.get(source.file) ?? [];
 		if (source.annotation) return elementsByName.get(source.element);
-		return (
-			inFile.find((e) => e.label === simple) ??
-			inFile.find((e) => e.span.start_row === source.line || e.span.start_row + 1 === source.line)
-		);
+		return elementOfRow(source, elementsByFile.get(source.file) ?? []);
 	}
 
 	/** In review mode: whether the row's element is new or changed. */

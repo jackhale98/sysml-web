@@ -86,6 +86,7 @@ import type {
 	ValueSource
 } from '../types';
 import type { TkElement, TkLibrary, TkSession, TkSite, Toolkit } from './api';
+import { isFatal } from './fatal';
 import { Spreads, spreadExplanation } from './uncertainty';
 import {
 	multiplicityOf,
@@ -126,7 +127,9 @@ interface TkConstraintVerdict extends TkPosition {
 	bindings: TkBinding[];
 }
 
-interface TkSatisfaction extends TkPosition {
+interface TkSatisfaction extends Partial<TkPosition> {
+	/** Where it is, for a claim the app found (`impliedClaims`). */
+	at?: Located;
 	requirement: string | null;
 	by: string | null;
 	negated: boolean;
@@ -445,11 +448,13 @@ export class Evaluation {
 	private decideByApp(
 		check: Check,
 		constraints: string[],
-		assumed: ReadonlySet<string> = new Set()
+		assumed: ReadonlySet<string> = new Set(),
+		because?: string
 	): boolean | null {
 		const reasons = check.values.flatMap((v) =>
 			v.value.kind === 'number' && v.value.byApp ? [v.value.byApp] : []
 		);
+		if (because) reasons.push(because);
 		const temperature =
 			check.values.some((v) => v.value.kind === 'number' && isAffine(v.value.unit)) ||
 			constraints.some((text) =>
@@ -508,6 +513,7 @@ export class Evaluation {
 		try {
 			return fromJson(this.session.evaluate(handle), id, this.source.extracted);
 		} catch (error) {
+			if (isFatal(error)) throw error;
 			return { kind: 'undecided', reason: plainReason(String(error)) };
 		} finally {
 			handle.free();
@@ -547,6 +553,12 @@ export class Evaluation {
 			const check = this.satisfaction(s, requirement);
 			if (check) checks.push(check);
 		}
+		for (const s of this.impliedClaims(raw)) {
+			const requirement = s.requirement ? this.byQualified.get(s.requirement) : undefined;
+			if (requirement) claimed.add(requirement.id);
+			const check = this.satisfaction(s, requirement);
+			if (check) checks.push(check);
+		}
 		for (const c of raw.constraints) {
 			const located = this.locate(c);
 			if (!located) continue;
@@ -579,8 +591,60 @@ export class Evaluation {
 		return checks;
 	}
 
+	/**
+	 * `part drone { satisfy R; }`: a claim without `by` is about the element it
+	 * is written in. The toolkit reports only the claims with one, so these are
+	 * given R's constraints (its types' and its nested requirements' too), for
+	 * the app to decide.
+	 */
+	private *impliedClaims(raw: TkVerifyReport): Generator<TkSatisfaction> {
+		const { byId, traces } = this.source.extracted;
+		const claims = traces.filter((t) => t.implied && t.byId && t.requirementId);
+		if (!claims.length) return;
+		const nested = new Map<string, string[]>();
+		for (const r of this.source.extracted.elements) {
+			if (r.metaclass !== 'RequirementUsage' || !r.ownerId) continue;
+			nested.set(r.ownerId, [...(nested.get(r.ownerId) ?? []), r.id]);
+		}
+		const constraints = raw.constraints.flatMap((c) => {
+			const at = c.asserted ? null : this.locate(c);
+			const requirement = at && this.requirementAround(at.unit, at.start);
+			if (!at || !requirement) return [];
+			const usage = this.elementsIn(at.unit.path).findLast(
+				(r) =>
+					/Constraint/.test(r.metaclass) &&
+					r.span.start_byte <= at.start &&
+					at.start < r.span.end_byte
+			);
+			const assumed = /^assume\b/.test(usage?.header ?? '');
+			return [{ of: requirement.id, verdict: { ...c, bindings: [], assumed } }];
+		});
+		for (const { at, requirementId, byId: by, negated } of claims) {
+			const unit = this.source.units.get(at.path);
+			if (!unit) continue;
+			const says = new Set<string>();
+			const queue = [requirementId!];
+			for (let id = queue.shift(); id; id = queue.shift()) {
+				if (says.has(id)) continue;
+				says.add(id);
+				const r = byId.get(id);
+				queue.push(...(r?.typeIds ?? []), ...(r?.generalIds ?? []), ...(nested.get(id) ?? []));
+			}
+			yield {
+				at: { unit, start: at.span.start_byte, span: at.span, text: '' },
+				requirement: byId.get(requirementId!)?.qualifiedName ?? null,
+				by: this.partName(byId.get(by!)!),
+				negated: !!negated,
+				status: 'undecided',
+				vacuous: false,
+				detail: 'undecided',
+				constraints: constraints.filter((c) => says.has(c.of)).map((c) => c.verdict)
+			};
+		}
+	}
+
 	private satisfaction(s: TkSatisfaction, requirement: ElementRecord | undefined): Check | null {
-		const at = this.locate(s);
+		const at = s.at ?? this.locate(s as TkPosition);
 		if (!at) return null;
 		const trace = this.satisfiesIn(at.unit.path).find((t) => overlaps(t.at.span, at.span));
 		const byRecord = trace?.byId ? this.source.extracted.byId.get(trace.byId) : undefined;
@@ -634,8 +698,20 @@ export class Evaluation {
 			...(constraintAt ? { constraintAt } : {})
 		};
 		let vacuous = s.vacuous;
+		if (s.at) {
+			vacuous = this.decideByApp(check, constraintTexts, assumed, IMPLIED) ?? false;
+			if (s.negated && check.status !== 'undecided')
+				check.detail = check.status = check.status === 'violated' ? 'satisfied' : 'violated';
+		}
 		if (!s.negated) {
-			vacuous = this.decideByApp(check, constraintTexts, assumed) ?? vacuous;
+			if (!s.at) {
+				// The toolkit leaves a nested requirement's subject open; it is the outer one's.
+				const inner = this.source.extracted.elements.some(
+					(r) => r.metaclass === 'RequirementUsage' && !!requirement && r.ownerId === requirement.id
+				);
+				vacuous =
+					this.decideByApp(check, constraintTexts, assumed, inner ? NESTED : undefined) ?? vacuous;
+			}
 			this.addSpread(check, constraintTexts);
 		}
 		if (s.constraints.length === 1) addMargin(check);
@@ -1399,6 +1475,12 @@ function explain(check: Check, vacuous: boolean): string {
 		}
 	}
 }
+
+/** Why the app decides a claim about a requirement with others in it. */
+const NESTED = "a nested requirement is about its outer requirement's subject";
+
+/** Why the app decides a `satisfy` without `by`. */
+const IMPLIED = 'the claim is about the element it is written in';
 
 /** Why a value a check reads is not known, when it simply has none. */
 const NO_VALUE = 'it has no value';

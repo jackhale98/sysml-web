@@ -9,13 +9,16 @@
  */
 import type { Analysis, MetadataAnnotation, Span, TraceLink, Usage } from '#lib/engine/types.ts';
 import { coverageRule, type Covered } from './coverage';
-import { derivationEnds, projectDerivations } from './derivations';
+import { derivationEnds, projectDerivations, type Derivation } from './derivations';
+import type { ModelElement } from './elements';
 import { displayReference, lastSegment, stringValue, unescapeName } from './names';
 import { collectResults, type RecordedResult } from './verification';
 
 export interface RequirementRow {
 	/** Stable key within one analysis: file and source offset. */
 	key: string;
+	/** The requirement's element id, when the model has them. */
+	elementId?: string;
 	/** The short name, e.g. `SYS-001`. */
 	id: string | null;
 	title: string;
@@ -48,8 +51,9 @@ export interface RequirementRow {
 
 /**
  * Collect every requirement usage across the analysed files. With the
- * files' texts (`texts`, the model files to read derivations from), the
- * coverage rule follows derivations; without, only direct links count.
+ * files' texts (`texts`, to read derivations from where the engine
+ * couldn't), the coverage rule follows derivations; without, only direct
+ * links count.
  */
 export function collectRequirements(
 	analyses: Iterable<Analysis>,
@@ -65,7 +69,7 @@ export function collectRequirements(
 		for (const usage of model.usages) {
 			if (usage.kind !== 'requirement' || !usage.name) continue;
 			const attributes = model.usages.filter(
-				(u) => u.kind === 'attribute' && u.parent_def === usage.name && u.value_expr
+				(u) => u.kind === 'attribute' && u.value_expr && isOwnedBy(u, usage)
 			);
 			const annotations = (model.annotations ?? []).filter((a) =>
 				a.target_id && usage.id ? a.target_id === usage.id : a.target === usage.name
@@ -76,6 +80,7 @@ export function collectRequirements(
 			const satisfiedBy = linksTo(satisfactions.of(usage));
 			rows.push({
 				key: `${model.file}@${usage.span.start_byte}`,
+				...(usage.id ? { elementId: usage.id } : {}),
 				id: usage.short_name ? unescapeName(usage.short_name) : null,
 				title: unescapeName(usage.name),
 				text: usage.doc ?? '',
@@ -107,14 +112,14 @@ export function collectRequirements(
 			});
 		}
 	}
-	if (texts) applyCoverageRule(rows, texts);
+	if (texts) applyCoverageRule(rows, projectDerivations(all, texts));
 	return rows;
 }
 
-/** Fill each row's derivations and its coverage by the rule, from the derivations in `texts`. */
-function applyCoverageRule(rows: RequirementRow[], texts: Record<string, string>) {
+/** Fill each row's derivations, and its coverage by the rule through them. */
+function applyCoverageRule(rows: RequirementRow[], derivations: Derivation[]) {
 	const byKey = new Map(rows.map((r) => [r.key, r]));
-	for (const { original, derived, at } of derivationEnds(rows, projectDerivations(texts))) {
+	for (const { original, derived, at } of derivationEnds(rows, derivations)) {
 		// An end that doesn't resolve stays, by where it is written: it covers nothing.
 		const key = derived?.key ?? `?${at.file}@${at.from ?? 0}`;
 		if (!original.derivedInto.includes(key)) original.derivedInto.push(key);
@@ -128,6 +133,39 @@ function applyCoverageRule(rows: RequirementRow[], texts: Record<string, string>
 		r.satisfied = satisfied.get(r) ?? null;
 		r.verified = verified.get(r) ?? null;
 	}
+}
+
+/**
+ * The requirements `element` satisfies: by the ids the model resolved, or by
+ * name where a statement has none.
+ */
+export function requirementsSatisfiedBy(
+	element: Pick<ModelElement, 'id' | 'label'>,
+	requirements: readonly RequirementRow[],
+	elements: readonly ModelElement[],
+	analyses: Iterable<Analysis>
+): RequirementRow[] {
+	const links = [...analyses].flatMap((a) => a.model.satisfactions);
+	const satisfied = new Set(
+		links.flatMap((l) =>
+			l.by_id && element.id && l.by_id === element.id && l.requirement_id ? [l.requirement_id] : []
+		)
+	);
+	const keys = new Set(elements.flatMap((e) => (e.id && satisfied.has(e.id) ? [e.key] : [])));
+	return requirements.filter(
+		(r) =>
+			keys.has(r.key) ||
+			r.satisfiedBy.some(
+				(by) => (!element.id || !r.linkIds[by]) && by.split('.').pop() === element.label
+			)
+	);
+}
+
+/** Whether a usage is written in `owner`: by the model's ids, or by name for models without them. */
+export function isOwnedBy(usage: Usage, owner: { id?: string; name: string }): boolean {
+	return usage.parent_id && owner.id
+		? usage.parent_id === owner.id
+		: usage.parent_def === owner.name;
 }
 
 function typeName(annotation: MetadataAnnotation): string {

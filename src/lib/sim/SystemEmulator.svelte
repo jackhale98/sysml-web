@@ -181,7 +181,7 @@
 			? `${readyParts.map((p) => p.path).join(' and ')} ${readyParts.length > 1 ? 'take' : 'takes'} a step`
 			: nextDue !== null
 				? `time passes ${timeText(nextDue - (view?.time ?? 0))}, to what comes due`
-				: 'nothing to take'
+				: undefined
 	);
 	const running = $derived(!session || session.status === 'running');
 	const pendingCount = $derived(

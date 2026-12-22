@@ -104,7 +104,7 @@ export function planResult(
 		return 'A result is recorded on a verification case.';
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date.trim()))
 		return 'Give the date as year-month-day, such as 2026-10-20.';
-	const before = workspace.text(element.file);
+	const before = workspace.analysedText(element.file);
 	const { from, to } = element.span;
 	if (before === undefined || from === undefined || to === undefined)
 		return `${element.file} is not in the project.`;
@@ -136,7 +136,8 @@ export async function recordResult(
 	element: ModelElement,
 	input: ResultInput
 ): Promise<string | null> {
-	const steps = planResult(workspace, element, input);
+	await workspace.whenSettled();
+	const steps = planResult(workspace, workspace.current(element) ?? element, input);
 	if (typeof steps === 'string') return steps;
 	return applySteps(
 		workspace,

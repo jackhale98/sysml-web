@@ -15,6 +15,7 @@ import type { ElementJson } from '#lib/exchange/elements.ts';
 import type { InterchangeExportOptions } from '#lib/exchange/types.ts';
 import type { Toolkit } from './api';
 import { AnalysisSender } from './delta';
+import { isFatal } from './fatal';
 import { ToolkitHost } from './host';
 import { SyntaxServices } from './language';
 import type { ToolkitCall, ToolkitInbound, ToolkitInit, ToolkitOutbound } from './protocol';
@@ -204,15 +205,6 @@ const handlers: { [M in Method]: Handler } = {
 	weaveInterchange: (host, files: SourceFile[], merged: ElementJson[]) =>
 		host.weaveInterchange(files, merged)
 };
-
-/** A trap or a failed memory grow leaves the instance unusable: the page restarts the worker. */
-function isFatal(error: unknown): boolean {
-	return (
-		error instanceof WebAssembly.RuntimeError ||
-		(error instanceof RangeError && /memory|allocation/i.test(error.message)) ||
-		/unreachable|out of memory/i.test(String(error))
-	);
-}
 
 async function call(message: ToolkitCall) {
 	try {

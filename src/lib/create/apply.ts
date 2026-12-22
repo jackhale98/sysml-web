@@ -44,7 +44,7 @@ export function stepsOf(workspace: Workspace, write: Write): WriteStep[] | strin
 		byFile.set(i.pkg.file, list);
 	}
 	for (const [path, list] of byFile) {
-		const before = workspace.text(path);
+		const before = workspace.analysedText(path);
 		if (before === undefined) return `${path} is not in the project.`;
 		let after = before;
 		// From the last package in the file to the first, so earlier offsets stay right.
@@ -71,7 +71,7 @@ export function importsFor(
 	pkg: ModelElement,
 	targets: readonly string[]
 ): { pkg: ModelElement; targets: string[] }[] {
-	const text = workspace.text(pkg.file) ?? '';
+	const text = workspace.analysedText(pkg.file) ?? '';
 	const own = text.slice(pkg.span.from ?? 0, pkg.span.to ?? text.length);
 	const missing = [...new Set(targets)].filter((t) => !importsAlready(own, t));
 	return missing.length ? [{ pkg, targets: missing }] : [];
@@ -79,7 +79,15 @@ export function importsFor(
 
 /** Apply a write as one undoable change, confirmed by a toast with Undo. */
 export async function write(workspace: Workspace, label: string, w: Write): Promise<string | null> {
-	const steps = stepsOf(workspace, w);
+	// Its elements as they are once the latest typing has been read.
+	await workspace.whenSettled();
+	const now = (e: ModelElement) => workspace.current(e) ?? e;
+	const steps = stepsOf(workspace, {
+		...w,
+		imports: w.imports?.map((i) => ({ ...i, pkg: now(i.pkg) })),
+		declarations: w.declarations?.map((d) => ({ ...d, element: now(d.element) })),
+		members: w.members?.map((m) => ({ ...m, parent: now(m.parent) }))
+	});
 	if (typeof steps === 'string') return steps;
 	return applySteps(workspace, label, steps);
 }

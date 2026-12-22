@@ -258,6 +258,59 @@ describe('two people saving to one branch', () => {
 	});
 });
 
+describe('a check while something else goes on', () => {
+	it('leaves a save that starts meanwhile busy, so nothing else starts, and what it found out alone', async () => {
+		const repo = new Repo({ 'A.sysml': A });
+		const ann = await person('ann', repo);
+		/** Answers `head` or `commit` when told to. */
+		const waiting: Record<string, () => void> = {};
+		const until = (what: string) => new Promise<void>((resolve) => (waiting[what] = resolve));
+		const provider = repo.provider();
+		ann.git.provider = () => ({
+			...provider,
+			head: async (...args) => {
+				const head = await provider.head(...args);
+				await until('head');
+				return head;
+			},
+			commit: async (...args) => {
+				await until('commit');
+				return provider.commit(...args);
+			}
+		});
+		Object.defineProperty(ann.git, 'account', { value: { user: { login: 'ann' } } });
+
+		const check = ann.git.check();
+		await vi.waitFor(() => expect(waiting.head).toBeDefined());
+		ann.workspace.setText('A.sysml', A.replace('part def Arm;', 'part def Boom;'));
+		const save = ann.git.save('Boom');
+		await vi.waitFor(() => expect(waiting.commit).toBeDefined());
+		waiting.head!();
+		await check;
+		expect(ann.git.busy).toBe('saving');
+		await expect(ann.git.save('Again')).rejects.toThrow('One moment: still working.');
+		waiting.commit!();
+		await save;
+		expect(ann.git.busy).toBeNull();
+
+		// A check that ends after the save compared with the version before it.
+		delete waiting.head;
+		const late = ann.git.check();
+		await vi.waitFor(() => expect(waiting.head).toBeDefined());
+		const old = waiting.head!;
+		ann.workspace.setText('A.sysml', A);
+		delete waiting.commit;
+		const second = ann.git.save('Arm again');
+		await vi.waitFor(() => expect(waiting.commit).toBeDefined());
+		waiting.commit!();
+		await second;
+		old();
+		await late;
+		expect(ann.git.remote).toMatchObject({ head: 'c3', behind: 0 });
+		expect(ann.git.busy).toBeNull();
+	});
+});
+
 describe('the GitHub provider when the branch moves during a save', () => {
 	it('reports the refused branch update as "get the latest first", and the project keeps its base and changes', async () => {
 		const repo = new Repo({ 'A.sysml': A });

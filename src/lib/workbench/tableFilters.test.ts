@@ -13,6 +13,7 @@ import {
 	isActive,
 	isPreset,
 	newFilter,
+	packageExposes,
 	passes,
 	riskPresets,
 	rowPasses,
@@ -137,5 +138,39 @@ describe('column filters', () => {
 		expect(whereOf(sheet, [{ column: 'rpn', kind: 'range', min: 100, max: null }]).where).toBe(
 			'Rpn(severity, likelihood, detection) >= 100'
 		);
+	});
+});
+
+describe('a package filter as expose lines', () => {
+	const table = (rows: [string, string][]): RenderedTable => ({
+		view: 'RequirementsTable',
+		columns: ['id', 'package'],
+		rows: rows.map(([, p], i) => [`R-${i}`, p]),
+		sources: rows.map(([element]) => ({ element, file: 'r.sysml', line: 1 })),
+		warnings: []
+	});
+	const only = (...values: string[]): ColumnFilter => ({
+		column: 'package',
+		kind: 'levels',
+		values
+	});
+	const rows: [string, string][] = [
+		['Reqs::Battery::capacity', 'Battery'],
+		["Reqs::'Flight control'::hover", 'Flight control'],
+		["Reqs::'Flight control'::Modes::land", 'Modes']
+	];
+
+	it('names the packages chosen', () => {
+		expect(packageExposes(table(rows), only('Battery'))).toEqual(['Reqs::Battery::**']);
+		expect(packageExposes(table(rows), only('Battery', 'Flight control', 'Modes'))).toEqual([
+			'Reqs::Battery::**',
+			"Reqs::'Flight control'::**",
+			"Reqs::'Flight control'::Modes::**"
+		]);
+	});
+
+	it('is left to the table’s condition when expose would show more', () => {
+		expect(packageExposes(table(rows), only('Flight control'))).toBeNull();
+		expect(packageExposes(table(rows), { column: 'id', kind: 'text', text: 'R' })).toBeNull();
 	});
 });

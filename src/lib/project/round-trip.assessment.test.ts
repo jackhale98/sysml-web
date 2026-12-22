@@ -258,8 +258,8 @@ const edge = (e: ModelElement): EdgeSource => ({
 /** The inspector's property form: one `setDeclaration`, units imported with it. */
 async function inspector(t: Tools, element: ModelElement, set: DeclarationSet) {
 	const source = t.ws.text(element.file)!;
-	return t.ws.transact('Set a property', async () => {
-		const error = await t.ws.edit(element.file, {
+	return t.ws.transact('Set a property', async (ws) => {
+		const error = await ws.edit(element.file, {
 			op: 'setDeclaration',
 			path: element.file,
 			source,
@@ -268,7 +268,7 @@ async function inspector(t: Tools, element: ModelElement, set: DeclarationSet) {
 			...(element.id ? { id: element.id } : {}),
 			set
 		});
-		if (!error && set.value?.includes('[')) await t.ws.importUnits(element.file, source);
+		if (!error && set.value?.includes('[')) await ws.importUnits(element.file, source);
 		return error;
 	});
 }

@@ -71,19 +71,19 @@ export function reportViewText(
 }
 
 /**
- * Add the report to the model. Returns the new view's name, or an error
- * message.
+ * Add the report to the model. Returns the new view's name and the edit's id
+ * (for its Undo), or an error message.
  */
 export async function saveReport(
 	workspace: Workspace,
 	engine: Engine,
 	ctx: ReportContext,
 	definition: string
-): Promise<{ name: string } | { error: string }> {
+): Promise<{ name: string; edit?: number } | { error: string }> {
 	let created = '';
-	const error = await workspace.transact(
+	const { error, edit } = await workspace.transaction(
 		`Saved the ${ctx.kindLabel.toLowerCase()} as a view`,
-		async () => {
+		async (workspace) => {
 			// 1. The report defs, in the project's ModelViews.
 			if (!workspace.views.some((v) => !v.isUsage && v.name === definition)) {
 				let library = workspace.paths.find((p) => p.endsWith('ModelViews.sysml'));
@@ -144,5 +144,5 @@ export async function saveReport(
 			return null;
 		}
 	);
-	return error ? { error } : { name: created };
+	return error ? { error } : { name: created, ...(edit !== undefined ? { edit } : {}) };
 }

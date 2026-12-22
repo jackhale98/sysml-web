@@ -211,9 +211,9 @@ export class ProjectSession {
 		return Object.entries(this.workspace.files).map(([path, text]) => ({ path, text }));
 	}
 
-	/** Save now if a change is still waiting to be saved (before the page reloads). */
+	/** Save now if a change is still waiting to be saved, and wait for a save under way (before the page reloads). */
 	async flush() {
-		if (this.timer !== undefined) await this.save();
+		await (this.timer !== undefined ? this.save() : this.saving);
 	}
 
 	/** The save in progress: saves go one at a time, so each knows when the one before it saved. */
@@ -369,11 +369,11 @@ export class ProjectSession {
 		was: Record<string, string>
 	): Promise<string[]> {
 		const taken: string[] = [];
-		await this.workspace.transact('Brought in changes from the folder', async () => {
+		await this.workspace.transact('Brought in changes from the folder', async (workspace) => {
 			for (const [path, text] of Object.entries(texts)) {
-				if (this.workspace.files[path] !== was[path]) continue;
-				if (text === null) await this.workspace.deleteFile(path);
-				else this.workspace.setText(path, text);
+				if (workspace.files[path] !== was[path]) continue;
+				if (text === null) await workspace.deleteFile(path);
+				else workspace.setText(path, text);
 				taken.push(path);
 			}
 			return null;

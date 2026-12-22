@@ -789,9 +789,14 @@ took 1.3 s to export and 3.1 s to import.
 
 A toolkit defect traps the WebAssembly instance (`RuntimeError: unreachable`);
 running out of memory fails a `memory.grow`. Either way the worker is useless.
-`startToolkit` (`toolkit/client.ts`) then starts a new worker once and sends
-the calls in flight again. If that fails too, every toolkit call fails from
-then on: a toast says once "Tessera stopped reading the model. Reload the
+`startToolkit` (`toolkit/client.ts`) then starts a new worker and sends the
+calls in flight again. A call that stops the new worker too fails alone, with
+a plain reason ("Reading the model stopped unexpectedly, so Tessera started
+again. …"), and the others go to the next worker: one element's hover can't
+take the whole app down. Only the error's type says the worker is useless
+(`toolkit/fatal.ts`), never its words. When a worker doesn't start, one
+restart is allowed (again once a worker has answered a call); if that fails
+too, every toolkit call fails from then on: a toast says once "Tessera stopped reading the model. Reload the
 page to try again.", the status bar shows "Model can't be read" and the
 problems list says why. There is no other engine to fall back to.
 
@@ -806,7 +811,7 @@ or out. The call fails with a plain reason ("Reading the model took longer
 than 5 minutes, so Tessera stopped it and started again. …", shown in a
 toast and, for an analysis, in the status bar and problems), the worker is
 replaced, and the calls that were waiting behind it go to the new worker.
-This doesn't use up the crash restart.
+This doesn't use up the restart.
 
 Every answer carries the worker's WebAssembly memory. Once it passes
 `MEMORY_WARNING_MIB` (1,600 MiB of the 2 GiB the instance can grow to; 100k
@@ -1035,6 +1040,26 @@ implementation as the reference (`docs/interop-tools.md`):
 - **A connection with no ends, and `render` of a part, pass.** `connection c
   : C;` (KerML `validateConnectorRelatedFeatures`) and `view v { render
   somePart; }`. The app reports both (`structure.ts`).
+- **Errors on valid text** (the pilot reports none; the app hides them,
+  `diagnostics.ts`): `X meta SysML::PartDefinition` and `X @@ …` where X is a
+  definition ("must name a feature"), `(X meta T).isAbstract` (unresolved),
+  and `connection : Occurrences::HappensDuring connect a to b;` ("must be
+  typed by AssociationStructure"), which the library's own `Flows` writes.
+- **`satisfy` without `by` is not verified.** `part drone { satisfy R; }`
+  claims it of the drone, but `verify` reports only the claims that have a
+  `by`, and `satisfyingFeature` is empty. The app finds and decides these
+  (`evaluation.ts`, `impliedClaims`).
+- **A nested requirement's subject is left open.** In `requirement r { subject
+  u : T; requirement inner : R; }` the inner subject is the outer one, but
+  `verify` leaves the inner constraint undecided. The app decides it.
+- **The action graph leaves out an included use case.** `use case a { first
+  start; then include b; then done; }` draws `start → done`
+  (`toGraph({view:'action'})`, 0.10.10 and 0.14.0), and the
+  `IncludeUseCaseUsage` after a `then` has no `memberExtent`. The app draws
+  the step (`diagrams/behavior.ts`, `includes`).
+- **Calculation usages inside a calculation have no result.** `calc def M {
+  in c : Real; calc f : F { in c = c; } f.result }` is undecided, while
+  `F(c)` is worked out. The app shows it as undecided.
 - **A requirement's subject need not come first.** The toolkit accepts a
   requirement (or definition) that declares a stakeholder or actor before
   its subject, or without one (SysML 8.3.21,

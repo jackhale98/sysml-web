@@ -23,6 +23,8 @@ export interface Definition {
 	super_type: string | null;
 	span: Span;
 	parent_def?: string;
+	/** The id of the element `parent_def` names (toolkit only). */
+	parent_id?: string;
 	short_name?: string;
 	doc?: string;
 	is_abstract?: boolean;
@@ -37,6 +39,8 @@ export interface Usage {
 	type_ref: string | null;
 	span: Span;
 	parent_def?: string;
+	/** The id of the element `parent_def` names (toolkit only). */
+	parent_id?: string;
 	short_name?: string;
 	doc?: string;
 	value_expr?: string;
@@ -56,6 +60,20 @@ export interface TraceLink {
 	requirement_id?: string;
 	/** The resolved element that satisfies or verifies it (toolkit only). */
 	by_id?: string;
+}
+
+/**
+ * A `#derivation` connection between requirements, its ends as written and as
+ * the toolkit resolved them.
+ */
+export interface RequirementDerivation {
+	original: string;
+	derived: string[];
+	/** The requirement derived from. */
+	original_id: string;
+	/** Those derived from it, in the order of `derived` (null: it doesn't resolve). */
+	derived_ids: (string | null)[];
+	span: Span;
 }
 
 /** A `connect a to b` (connection or interface usage), ends as written. */
@@ -98,6 +116,8 @@ export interface Model {
 	satisfactions: TraceLink[];
 	verifications: TraceLink[];
 	connections?: Connection[];
+	/** Absent when the engine couldn't read the model (it is then read from the text). */
+	derivations?: RequirementDerivation[];
 	views?: ModelView[];
 	annotations?: MetadataAnnotation[];
 	syntax_errors: SyntaxError[];
@@ -1251,8 +1271,9 @@ export interface DiagramEdge {
 	kind: EdgeKind;
 	/**
 	 * Where the element the edge draws is declared: a sequence view's messages,
-	 * and the transitions and successions of state and action views (with the
-	 * end of their statement, so a diagram can change or remove it).
+	 * the transitions and successions of state and action views, and the
+	 * connections, allocations and typed parts of structure views (with the end
+	 * of their statement, so a diagram can change or remove it).
 	 */
 	element?: { file: string; start_byte: number; end_byte?: number };
 	/** Sequence views: the message an edge draws (edges come in time order). */

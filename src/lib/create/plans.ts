@@ -742,7 +742,7 @@ export interface PatchPlan {
  * mitigation in its package. One patch of the file, so it is one step.
  */
 export function planLineLinks(workspace: Workspace, input: LineLinksInput): PatchPlan | string {
-	const before = workspace.text(input.file);
+	const before = workspace.analysedText(input.file);
 	if (before === undefined) return `${input.file} is not in the project.`;
 	const pkgName = qualifiedName(workspace.tree, input.pkg.key);
 	const refs = new References(pkgName);
@@ -819,10 +819,15 @@ export function planSavedReview(
 			`view ${sysmlName(name)} : ${spell(input.definition)} {`,
 			`    ${docComment(input.doc)}`,
 			...input.exposes.map((e) => `    expose ${e};`),
-			`    @${spell('Reporting::TableRendering')} { ${[
-				...(input.where ? [`where = ${stringLiteral(input.where)};`] : []),
-				...(input.sortBy ? [`sortBy = ${stringLiteral(input.sortBy)};`] : [])
-			].join(' ')} }`,
+			// What `expose` says needs no more than that.
+			...(input.where || input.sortBy
+				? [
+						`    @${spell('Reporting::TableRendering')} { ${[
+							...(input.where ? [`where = ${stringLiteral(input.where)};`] : []),
+							...(input.sortBy ? [`sortBy = ${stringLiteral(input.sortBy)};`] : [])
+						].join(' ')} }`
+					]
+				: []),
 			'}'
 		].join('\n')
 	]);

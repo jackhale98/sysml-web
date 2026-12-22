@@ -141,6 +141,8 @@ export class ColumnEdits {
 				}
 				case 'qualifiedName':
 				case 'type':
+				case 'package':
+				case 'subject':
 				case 'issues':
 				case 'satisfiedBy':
 				case 'verifiedBy':
@@ -167,6 +169,12 @@ export class ColumnEdits {
 		if (spec === 'hazards') {
 			if (f === 'element') return plain('name', 'text');
 			if (f === 'description') return this.feature(probe, f, true);
+			return null;
+		}
+		if (spec === 'elements') {
+			if (f === 'element' || f === 'name') return plain('name', 'text');
+			if (f === 'id') return plain('shortName', 'text');
+			if (f === 'text') return plain('doc', 'longText');
 			return null;
 		}
 		if (spec.startsWith('kind:')) {

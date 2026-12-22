@@ -85,6 +85,25 @@
 	const libraryRoots = $derived(workspace.tree.filter((n) => isLibraryFile(n.element.file)));
 	const packages = $derived(userRoots.filter((n) => n.element.kind === 'package'));
 	/** Views saved in the project's model (diagrams, tables and documents), by family. */
+	const VIEWS_SHUT = 'tessera:explorer-views-shut';
+	let viewsOpen = $state(!remembered());
+	function remembered(): boolean {
+		try {
+			return localStorage.getItem(VIEWS_SHUT) === '1';
+		} catch {
+			return false; // storage is off
+		}
+	}
+	function rememberViewsOpen(open: boolean) {
+		viewsOpen = open;
+		try {
+			if (open) localStorage.removeItem(VIEWS_SHUT);
+			else localStorage.setItem(VIEWS_SHUT, '1');
+		} catch {
+			// Not remembered, then.
+		}
+	}
+
 	const savedViews = $derived(
 		workspace.views
 			.filter((v) => v.isUsage && !v.builtin && !isLibraryFile(v.file))
@@ -220,7 +239,6 @@
 		if (editable)
 			items.push({
 				label: 'Delete from model…',
-				detail: 'Takes it out of the text',
 				icon: Trash2,
 				danger: true,
 				run: then(() => (ui.elementRequest = { kind: 'delete', key: element.key }))
@@ -426,266 +444,285 @@
 		{:else}
 			<!-- Phones list views in their own section (Views), so the tree comes first here. -->
 			{#if !ui.phone}
-				<section aria-labelledby="views-heading">
+				<section class="views" aria-labelledby="views-heading">
 					<div class="section-head">
-						<h2 id="views-heading">Views</h2>
+						<h2 id="views-heading">
+							<button
+								type="button"
+								class="fold"
+								aria-expanded={viewsOpen}
+								aria-controls="explorer-views"
+								onclick={() => rememberViewsOpen(!viewsOpen)}
+							>
+								<span class="twisty" class:open={viewsOpen} aria-hidden="true"
+									><ChevronRight size={14} /></span
+								>Views
+							</button>
+						</h2>
 						<button type="button" class="mini" onclick={() => create({ kind: 'view' })}>
 							<Plus size={13} aria-hidden="true" /> New view
 						</button>
 					</div>
-					<ul class="flat">
-						<li>
-							<button type="button" class="item" onclick={() => ui.open({ kind: 'home' })}>
-								<LayoutDashboard size={14} /> <span class="label">Overview</span>
-							</button>
-						</li>
-						<li>
-							<button type="button" class="item" onclick={() => ui.open({ kind: 'requirements' })}>
-								<ListChecks size={14} /> <span class="label">Requirements</span>
-								<span class="count">{workspace.requirements.length}</span>
-							</button>
-						</li>
-					</ul>
-					{#each viewGroups as g (g.id)}
-						<h3>{g.title}</h3>
+					<div id="explorer-views" hidden={!viewsOpen}>
 						<ul class="flat">
-							{#each g.views as v (v.info.name)}
-								<li>
-									<button
-										type="button"
-										class="item"
-										title={v.info.doc}
-										onclick={() =>
-											ui.open({ kind: 'view', name: v.info.name, title: viewTitle(v.info.name) })}
-									>
-										{#if v.report}<FileText
-												size={14}
-											/>{:else if v.presentation.kind === 'table'}<Table2
-												size={14}
-											/>{:else if v.presentation.kind === 'matrix'}<Grid3x3
-												size={14}
-											/>{:else}<Network size={14} />{/if}
-										<span class="label">{viewTitle(v.info.name)}</span>
-									</button>
-								</li>
-							{/each}
+							<li>
+								<button type="button" class="item" onclick={() => ui.open({ kind: 'home' })}>
+									<LayoutDashboard size={14} /> <span class="label">Overview</span>
+								</button>
+							</li>
+							<li>
+								<button
+									type="button"
+									class="item"
+									onclick={() => ui.open({ kind: 'requirements' })}
+								>
+									<ListChecks size={14} /> <span class="label">Requirements</span>
+									<span class="count">{workspace.requirements.length}</span>
+								</button>
+							</li>
 						</ul>
+						{#each viewGroups as g (g.id)}
+							<h3>{g.title}</h3>
+							<ul class="flat">
+								{#each g.views as v (v.info.name)}
+									<li>
+										<button
+											type="button"
+											class="item"
+											title={v.info.doc}
+											onclick={() =>
+												ui.open({ kind: 'view', name: v.info.name, title: viewTitle(v.info.name) })}
+										>
+											{#if v.report}<FileText
+													size={14}
+												/>{:else if v.presentation.kind === 'table'}<Table2
+													size={14}
+												/>{:else if v.presentation.kind === 'matrix'}<Grid3x3
+													size={14}
+												/>{:else}<Network size={14} />{/if}
+											<span class="label">{viewTitle(v.info.name)}</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<EmptyState
+								compact
+								title="No saved views yet"
+								actions={[
+									{ label: 'New view', primary: true, run: () => create({ kind: 'view' }) }
+								]}
+							/>
+						{/each}
+						{#if workspace.machines.length || runnableFlows.length}
+							<h3>Simulations</h3>
+							<ul class="flat">
+								{#each workspace.systems as s (s.qualifiedName)}
+									<li>
+										<button
+											type="button"
+											class="item"
+											title={s.doc ?? `Run the machines of ${s.name} together`}
+											onclick={() =>
+												ui.open({ kind: 'emulator', machine: s.qualifiedName, title: s.name })}
+										>
+											<Play size={14} />
+											<span class="label"
+												>Run {viewTitle(s.name)} ({s.parts.length} machines together)</span
+											>
+										</button>
+									</li>
+								{/each}
+								{#each workspace.machines as m (m.qualifiedName ?? m.name)}
+									<li>
+										<button
+											type="button"
+											class="item"
+											title={m.doc ?? `Run ${m.name} step by step`}
+											onclick={() =>
+												ui.open({
+													kind: 'emulator',
+													machine: m.qualifiedName ?? m.name,
+													title: m.name
+												})}
+										>
+											<Play size={14} /> <span class="label">Run {viewTitle(m.name)}</span>
+										</button>
+									</li>
+								{/each}
+								{#each runnableFlows as f (f.qualifiedName ?? f.name)}
+									<li>
+										<button
+											type="button"
+											class="item"
+											title={f.doc ?? `Run ${f.name} step by step`}
+											onclick={() =>
+												ui.open({
+													kind: 'flow',
+													action: f.qualifiedName ?? f.name,
+													title: f.name
+												})}
+										>
+											<Play size={14} /> <span class="label">Run {viewTitle(f.name)}</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+						{#if reports.length}
+							<h3>Reports</h3>
+							<ul class="flat">
+								{#each reports as r (r.name)}
+									<li>
+										<button
+											type="button"
+											class="item"
+											title={r.doc}
+											onclick={() => ui.open({ kind: 'view', name: r.name, title: r.title })}
+										>
+											<FileText size={14} /> <span class="label">{r.title}</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+						<details class="group" bind:open={packagesOpen}>
+							<summary>Package diagrams</summary>
+							{#if packagesOpen}
+								<ul class="flat">
+									{#each packages as p (p.element.key)}
+										<li>
+											<button
+												type="button"
+												class="item"
+												onclick={() =>
+													ui.open({
+														kind: 'diagram',
+														view: 'general',
+														scope: p.element.name,
+														title: p.element.label
+													})}
+											>
+												<Network size={14} /> <span class="label">{p.element.label}</span>
+											</button>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</details>
+					</div>
+				</section>
+			{/if}
+			<div class="model">
+				<section aria-labelledby="model-heading">
+					<div class="section-head">
+						<h2 id="model-heading">Model</h2>
+						<!-- Escape or leaving the menu closes it. -->
+						<div
+							class="new-menu"
+							role="presentation"
+							onkeydown={(e) => {
+								if (e.key === 'Escape' && newOpen) {
+									newOpen = false;
+									e.currentTarget.querySelector('button')?.focus();
+								}
+							}}
+							onfocusout={(e) => {
+								if (!e.currentTarget.contains(e.relatedTarget as Node | null)) newOpen = false;
+							}}
+						>
+							<button
+								type="button"
+								class="mini"
+								aria-expanded={newOpen}
+								aria-controls="explorer-new"
+								onclick={() => (newOpen = !newOpen)}
+							>
+								<Plus size={13} aria-hidden="true" /> New
+							</button>
+							{#if newOpen}
+								<ul id="explorer-new" class="new-list" aria-label="New">
+									<li>
+										<button type="button" class="item" onclick={() => create({ kind: 'view' })}>
+											<Table2 size={14} /> <span class="label">View…</span>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="item" onclick={() => create({ kind: 'trade' })}>
+											<Scale size={14} /> <span class="label">Trade study…</span>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="item" onclick={() => create({ kind: 'fmea' })}>
+											<ShieldAlert size={14} /> <span class="label">FMEA…</span>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="item" onclick={() => create({ kind: 'hazard' })}>
+											<TriangleAlert size={14} /> <span class="label">Hazard…</span>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="item" onclick={() => create({ kind: 'dsm' })}>
+											<Grid3x3 size={14} /> <span class="label">Dependency matrix…</span>
+										</button>
+									</li>
+									<li>
+										<button type="button" class="item" onclick={newFile}>
+											<FilePlus size={14} /> <span class="label">File…</span>
+										</button>
+									</li>
+								</ul>
+							{/if}
+						</div>
+					</div>
+					{#if userRoots.length}
+						{@render tree(userRoots, 0, '')}
 					{:else}
 						<EmptyState
 							compact
-							title="No saved views yet"
-							actions={[{ label: 'New view', primary: true, run: () => create({ kind: 'view' }) }]}
+							title="Nothing in the model yet"
+							actions={[{ label: 'How to start', run: () => ui.showHelp('text-diagrams-tables') }]}
 						>
-							A view is a table, diagram, budget or report, saved in the model so it is always up to
-							date.
+							Write <code>package Name {'{ }'}</code> in a <code>.sysml</code> file under Files, and add
+							parts and requirements inside it.
 						</EmptyState>
-					{/each}
-					{#if workspace.machines.length || runnableFlows.length}
-						<h3>Simulations</h3>
-						<ul class="flat">
-							{#each workspace.systems as s (s.qualifiedName)}
-								<li>
-									<button
-										type="button"
-										class="item"
-										title={s.doc ?? `Run the machines of ${s.name} together`}
-										onclick={() =>
-											ui.open({ kind: 'emulator', machine: s.qualifiedName, title: s.name })}
-									>
-										<Play size={14} />
-										<span class="label"
-											>Run {viewTitle(s.name)} ({s.parts.length} machines together)</span
-										>
-									</button>
-								</li>
-							{/each}
-							{#each workspace.machines as m (m.qualifiedName ?? m.name)}
-								<li>
-									<button
-										type="button"
-										class="item"
-										title={m.doc ?? `Run ${m.name} step by step`}
-										onclick={() =>
-											ui.open({
-												kind: 'emulator',
-												machine: m.qualifiedName ?? m.name,
-												title: m.name
-											})}
-									>
-										<Play size={14} /> <span class="label">Run {viewTitle(m.name)}</span>
-									</button>
-								</li>
-							{/each}
-							{#each runnableFlows as f (f.qualifiedName ?? f.name)}
-								<li>
-									<button
-										type="button"
-										class="item"
-										title={f.doc ?? `Run ${f.name} step by step`}
-										onclick={() =>
-											ui.open({
-												kind: 'flow',
-												action: f.qualifiedName ?? f.name,
-												title: f.name
-											})}
-									>
-										<Play size={14} /> <span class="label">Run {viewTitle(f.name)}</span>
-									</button>
-								</li>
-							{/each}
-						</ul>
 					{/if}
-					{#if reports.length}
-						<h3>Reports</h3>
-						<ul class="flat">
-							{#each reports as r (r.name)}
-								<li>
-									<button
-										type="button"
-										class="item"
-										title={r.doc}
-										onclick={() => ui.open({ kind: 'view', name: r.name, title: r.title })}
-									>
-										<FileText size={14} /> <span class="label">{r.title}</span>
-									</button>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-					<details class="group" bind:open={packagesOpen}>
-						<summary>Package diagrams</summary>
-						{#if packagesOpen}
-							<ul class="flat">
-								{#each packages as p (p.element.key)}
-									<li>
-										<button
-											type="button"
-											class="item"
-											onclick={() =>
-												ui.open({
-													kind: 'diagram',
-													view: 'general',
-													scope: p.element.name,
-													title: p.element.label
-												})}
-										>
-											<Network size={14} /> <span class="label">{p.element.label}</span>
-										</button>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</details>
 				</section>
-			{/if}
-			<section aria-labelledby="model-heading">
-				<div class="section-head">
-					<h2 id="model-heading">Model</h2>
-					<!-- Escape or leaving the menu closes it. -->
-					<div
-						class="new-menu"
-						role="presentation"
-						onkeydown={(e) => {
-							if (e.key === 'Escape' && newOpen) {
-								newOpen = false;
-								e.currentTarget.querySelector('button')?.focus();
-							}
-						}}
-						onfocusout={(e) => {
-							if (!e.currentTarget.contains(e.relatedTarget as Node | null)) newOpen = false;
-						}}
-					>
-						<button
-							type="button"
-							class="mini"
-							aria-expanded={newOpen}
-							aria-controls="explorer-new"
-							onclick={() => (newOpen = !newOpen)}
-						>
-							<Plus size={13} aria-hidden="true" /> New
-						</button>
-						{#if newOpen}
-							<ul id="explorer-new" class="new-list" aria-label="New">
-								<li>
-									<button type="button" class="item" onclick={() => create({ kind: 'view' })}>
-										<Table2 size={14} /> <span class="label">View…</span>
-									</button>
-								</li>
-								<li>
-									<button type="button" class="item" onclick={() => create({ kind: 'trade' })}>
-										<Scale size={14} /> <span class="label">Trade study…</span>
-									</button>
-								</li>
-								<li>
-									<button type="button" class="item" onclick={() => create({ kind: 'fmea' })}>
-										<ShieldAlert size={14} /> <span class="label">FMEA…</span>
-									</button>
-								</li>
-								<li>
-									<button type="button" class="item" onclick={() => create({ kind: 'hazard' })}>
-										<TriangleAlert size={14} /> <span class="label">Hazard…</span>
-									</button>
-								</li>
-								<li>
-									<button type="button" class="item" onclick={() => create({ kind: 'dsm' })}>
-										<Grid3x3 size={14} /> <span class="label">Dependency matrix…</span>
-									</button>
-								</li>
-								<li>
-									<button type="button" class="item" onclick={newFile}>
-										<FilePlus size={14} /> <span class="label">File…</span>
-									</button>
-								</li>
-							</ul>
+				{#if libraryRoots.length}
+					<details class="libraries" bind:open={librariesOpen}>
+						<summary>Project libraries</summary>
+						{#if librariesOpen}{@render tree(libraryRoots, 0, 'libraries/')}{/if}
+					</details>
+				{/if}
+				<details class="libraries" bind:open={standardOpen}>
+					<summary>SysML standard library</summary>
+					{#if standardOpen}
+						{#if !standardIndex.length}
+							<p class="empty">Reading the library…</p>
 						{/if}
-					</div>
-				</div>
-				{#if userRoots.length}
-					{@render tree(userRoots, 0, '')}
-				{:else}
-					<EmptyState
-						compact
-						title="Nothing in the model yet"
-						actions={[{ label: 'How to start', run: () => ui.showHelp('text-diagrams-tables') }]}
-					>
-						Write <code>package Name {'{ }'}</code> in a <code>.sysml</code> file under Files, and add
-						parts and requirements inside it.
-					</EmptyState>
-				{/if}
-			</section>
-			{#if libraryRoots.length}
-				<details class="libraries" bind:open={librariesOpen}>
-					<summary>Project libraries</summary>
-					{#if librariesOpen}{@render tree(libraryRoots, 0, 'libraries/')}{/if}
-				</details>
-			{/if}
-			<details class="libraries" bind:open={standardOpen}>
-				<summary>SysML standard library</summary>
-				{#if standardOpen}
-					{#if !standardIndex.length}
-						<p class="empty">Reading the library…</p>
+						{#each standardGroups as [folder, entries] (folder)}
+							<details class="group">
+								<summary>{folder || 'Library'}</summary>
+								<ul class="flat">
+									{#each entries as entry (entry.path)}
+										<li>
+											<button
+												type="button"
+												class="item"
+												onclick={() => ui.open({ kind: 'library', path: entry.path })}
+											>
+												<BookLock size={14} />
+												<span class="label">{entry.package}</span>
+											</button>
+										</li>
+									{/each}
+								</ul>
+							</details>
+						{/each}
 					{/if}
-					{#each standardGroups as [folder, entries] (folder)}
-						<details class="group">
-							<summary>{folder || 'Library'}</summary>
-							<ul class="flat">
-								{#each entries as entry (entry.path)}
-									<li>
-										<button
-											type="button"
-											class="item"
-											onclick={() => ui.open({ kind: 'library', path: entry.path })}
-										>
-											<BookLock size={14} />
-											<span class="label">{entry.package}</span>
-										</button>
-									</li>
-								{/each}
-							</ul>
-						</details>
-					{/each}
-				{/if}
-			</details>
+				</details>
+			</div>
 		{/if}
 	{:else}
 		<FilesPanel {workspace} {ui} />
@@ -712,6 +749,45 @@
 		overflow-y: auto;
 		padding: var(--space-2);
 		font-size: var(--text-sm);
+	}
+	/* Views and the model each scroll on their own, so a long list of views never hides the model. */
+	@media (min-height: 34rem) {
+		.explorer:not(.phone):has(> .views) {
+			overflow: hidden;
+		}
+		.views {
+			flex: none;
+			max-height: 45%;
+			overflow-y: auto;
+			border-bottom: 1px solid var(--border);
+		}
+		.views .section-head {
+			position: sticky;
+			top: 0;
+			z-index: 1;
+			background: var(--surface);
+		}
+		.views + .model {
+			flex: 1;
+			min-height: 0;
+			overflow-y: auto;
+		}
+	}
+	.fold {
+		display: flex;
+		align-items: center;
+		margin-left: calc(-1 * var(--space-2));
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-transform: inherit;
+		cursor: pointer;
+	}
+	.fold:hover {
+		color: var(--text);
 	}
 	.tabs {
 		display: flex;

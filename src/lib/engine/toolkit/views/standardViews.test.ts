@@ -69,6 +69,13 @@ describe('standard views', () => {
 			columns: ['name', 'kind', 'type', 'owner'],
 			rows: [['p', 'part', 'Battery', 'Reqs']]
 		});
+		// Its own name can be typed in the table; where it is and what it is can't.
+		expect(host.renderView(project, 'one').editable?.map((e) => e?.field ?? null)).toEqual([
+			'name',
+			null,
+			null,
+			null
+		]);
 	});
 
 	it('opens a view by how it, or its view def, says to render', () => {

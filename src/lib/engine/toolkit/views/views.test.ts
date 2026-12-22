@@ -750,7 +750,9 @@ describe('the demo’s tables', () => {
 		// The columns end with how each requirement's verification went.
 		expect(shape(t)).toEqual([25, 14]);
 		expect(t.columns.slice(-3)).toEqual(['result', 'package', 'subject']);
-		expect(new Set(col(t, 'package'))).toEqual(new Set(['StakeholderNeeds', 'SystemRequirements']));
+		expect(new Set(col(t, 'package'))).toEqual(
+			new Set(['DroneFmea', 'DroneReliability', 'StakeholderNeeds', 'SystemRequirements'])
+		);
 		expect(col(t, 'result')[col(t, 'id').indexOf('SYS-001')]).toBe('not run');
 		expect(col(t, 'result')[col(t, 'id').indexOf('SYS-005')]).toBe('');
 		expect(col(t, 'id').slice(0, 8)).toEqual([
@@ -777,7 +779,9 @@ describe('the demo’s tables', () => {
 			check: 'satisfied',
 			verifiedBy: 'enduranceFlightTest',
 			// Planned, with no result recorded yet.
-			result: 'not run'
+			result: 'not run',
+			package: 'SystemRequirements',
+			subject: 'DeliveryDrone'
 		});
 		expect(record(t, 0)).toMatchObject({
 			satisfiedBy: 'batteryManagementSystem',
@@ -799,6 +803,9 @@ describe('the demo’s tables', () => {
 			'metadata:StatusInfo.owner',
 			null,
 			null,
+			null,
+			null,
+			// Its package and subject: where it is and what it is about, not values to type.
 			null,
 			null
 		]);

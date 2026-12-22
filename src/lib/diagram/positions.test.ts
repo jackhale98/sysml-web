@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	LAYOUT_FILE,
 	LAYOUT_FORMAT,
+	changeLayout,
 	diagramKey,
 	layoutFormat,
 	freeSpot,
@@ -84,6 +85,39 @@ describe('layout file', () => {
 		expect(parseShown(again)).toEqual(parseShown(v1));
 		expect(layoutFormat('not json')).toBe(1);
 		expect(layoutFormat('{"#format": 2}')).toBe(2);
+	});
+
+	it('is not written over when it is damaged or from a newer version', () => {
+		const move = (text: string | undefined) =>
+			changeLayout(text, (file) => ({
+				file: withPositions(file, 'general:N', { z: { x: 1, y: 2 } })
+			}));
+		const conflicted =
+			'{\n<<<<<<< HEAD\n\t"general:M": { "a": [1, 2] }\n=======\n\t"general:M": { "a": [3, 2] }\n>>>>>>> x\n}\n';
+		expect(move(conflicted)).toEqual({
+			refused:
+				'Can’t save changes to diagrams: layout/diagrams.json is damaged. Correct its text or delete it.'
+		});
+		expect(move('[1, 2]')).toHaveProperty('refused');
+		expect(move('{"#format": 2, "general:M": { "a": [1, 2] }}')).toEqual({
+			refused: expect.stringMatching(/a newer version of Tessera wrote layout\/diagrams\.json/)
+		});
+		// Nothing there yet, or nothing in it: written.
+		for (const text of [undefined, '', '{}\n'])
+			expect(parseLayout((move(text) as { text: string }).text)).toEqual({
+				'general:N': { z: [1, 2] }
+			});
+	});
+
+	it('keeps what it doesn’t know in the file', () => {
+		const text =
+			'{\n\t"#format": 1,\n\t"#zoom": 2,\n\t"general:M": {\n\t\t"#notes": ["keep me"],\n\t\t"a": [1, 2],\n\t\t"b": {"x":1,"w":9}\n\t}\n}\n';
+		const same = changeLayout(text, () => ({}));
+		expect(same).toEqual({ text });
+		const cleared = changeLayout(text, (file) => ({
+			file: withPositions(file, 'general:M', null)
+		}));
+		expect(cleared).toEqual({ text: text.replace('\t\t"a": [1, 2],\n', '') });
 	});
 
 	it('clears a diagram', () => {

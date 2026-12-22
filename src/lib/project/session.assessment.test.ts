@@ -12,6 +12,8 @@ const stored = new Map<string, StoredProject>();
 /** When set, the next saves fail with this error (as IndexedDB does when the quota is used up). */
 let failSave: Error | null = null;
 let saves = 0;
+/** When set, saves wait for it (a slow disk, a large project). */
+let slowSave: Promise<void> | null = null;
 vi.mock('./store.ts', () => ({
 	// Copies, as IndexedDB gives and keeps (the folder handle is kept as it is).
 	loadProject: async (id: string) => {
@@ -22,6 +24,7 @@ vi.mock('./store.ts', () => ({
 	},
 	// As the store does: refused when `expected` is given and someone else saved since.
 	saveProject: async (project: StoredProject, expected?: string | null) => {
+		await slowSave;
 		if (failSave) throw failSave;
 		const current = stored.get(project.id);
 		if (expected !== undefined && current && current.updated !== expected)
@@ -161,11 +164,29 @@ const textOf = (id: string, path: string) =>
 beforeEach(() => {
 	stored.clear();
 	failSave = null;
+	slowSave = null;
 	saves = 0;
 	budget.left = Infinity;
 });
 
 describe('saving in this browser', () => {
+	it('a flush waits for a save already under way (the page would reload on top of it)', async () => {
+		browserProject({ 'Rover.sysml': 'package Rover {\n}\n' });
+		const { workspace, session } = await openTab('p');
+		let written = () => {};
+		slowSave = new Promise((resolve) => (written = resolve));
+		workspace.setText('Rover.sysml', 'package Rover {\n    part arm;\n}\n');
+		void session.save();
+		let flushed = false;
+		const flush = session.flush().then(() => (flushed = true));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(flushed).toBe(false);
+		written();
+		await flush;
+		expect(session.saveState).toBe('saved');
+		expect(textOf('p', 'Rover.sysml')).toContain('part arm;');
+	});
+
 	it('reports a save the browser refused (storage full), asks before leaving, and saves on retry', async () => {
 		browserProject({ 'Rover.sysml': 'package Rover {\n}\n' });
 		const { workspace, session } = await openTab('p');

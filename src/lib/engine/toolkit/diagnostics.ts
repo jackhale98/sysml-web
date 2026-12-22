@@ -21,6 +21,12 @@
  *   circular specialization is allowed (KerML 7.3.2.3, "Specialization
  *   relationships can form cycles"; 8.2.3.5.1) and not shown, though the
  *   toolkit reports it as an error.
+ * - **Said twice.** `satisfy spec.lihgt;` is an unresolved name; that it "must
+ *   reference a RequirementUsage" too adds nothing, and is not shown.
+ * - **Not errors.** `X meta T` and `X @@ T` are about the element X, whatever
+ *   it is (KerML 8.2.5.8.1, MetadataAccessExpression), and a connection may be
+ *   typed by any association (the standard library's `Flows` does): the
+ *   toolkit reports both, the OMG pilot neither.
  * - **Names.** An element the toolkit names by its id (`@1c0f…`) is named as
  *   people write it (`nameOf`).
  */
@@ -78,6 +84,10 @@ export function toProblems(
 		for (const word of words(units.get(path)!.original.text)) brokenWords.add(word);
 	}
 
+	const unresolved = new Set(
+		session.filter((f) => UNRESOLVED.test(f.message)).map((f) => `${f.unit}:${f.line}`)
+	);
+
 	let hidden = 0;
 	for (const f of session) {
 		const unit = units.get(f.unit);
@@ -91,7 +101,14 @@ export function toProblems(
 			hidden++;
 			continue;
 		}
-		if (CIRCULAR.test(f.message)) continue;
+		if (CIRCULAR.test(f.message) || TYPED_BY_ASSOCIATION.test(f.message)) continue;
+		if (WRONG_REFERENCE.test(f.message)) {
+			let said = false;
+			for (let line = f.line; line <= f.endLine; line++)
+				said ||= unresolved.has(`${f.unit}:${line}`);
+			if (said) continue;
+		}
+		if (aboutMetadata(f, unit)) continue;
 		const diagnostic: Diagnostic = {
 			file: unit.path,
 			span: spanIn(unit, f, true),
@@ -130,6 +147,24 @@ function spanIn(unit: UnitInfo, f: TkFinding, repaired: boolean) {
 const UNRESOLVED = /^unresolved reference `/;
 /** A specialization cycle, which KerML allows. */
 const CIRCULAR = /circular specialization/i;
+
+/** `satisfy x;` where x is no requirement: also said of an x that doesn't resolve. */
+const WRONG_REFERENCE = /^\w+Usage must reference an? \w+/;
+/** `connection : HappensDuring connect a to b;` */
+const TYPED_BY_ASSOCIATION =
+	/must be typed by AssociationStructure; the declared type is an? Association\b/;
+
+/** A finding that takes X in `X meta T` or `X @@ T` for a feature, or doesn't know what `(X meta T).isAbstract` is. */
+function aboutMetadata(f: TkFinding, unit: UnitInfo): boolean {
+	const { text } = unit.repaired;
+	const at = unit.repaired.offsetOf(f.line, f.col, 'byte');
+	if (/must name a feature \[validateFeatureReferenceExpression/.test(f.message))
+		return /^[\w:.']*(?:'[^']*')?\s*(?:@@|meta\b)/.test(text.slice(at, at + 200));
+	return (
+		UNRESOLVED.test(f.message) &&
+		/\bmeta\s+[\w:']+\s*\)\s*\.\s*$/.test(text.slice(Math.max(0, at - 200), at))
+	);
+}
 
 /** `@<id>` in a message, as the element's name. */
 function named(message: string, nameOf: (id: string) => string | null): string {

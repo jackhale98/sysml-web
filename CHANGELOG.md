@@ -11,6 +11,40 @@ copy you are running.
 
 - Fairtide is now **Tessera**: a new name, logo, loader and app icons.
 
+### Organising and reviewing
+
+- **Sort and group any table** by its columns: requirements by package, kind,
+  status or priority, a parts list by type. Groups fold, a table keeps its
+  sort and filters while you look elsewhere, and a filtered or sorted table
+  can be saved as a view.
+- Requirement tables say which **package** and **subject** each requirement
+  belongs to, and read the kinds SysML's own library defines
+  (`FunctionalRequirementCheck`, `PerformanceRequirementCheck`, …).
+- **Views in plain SysML open as they say**: `render asElementTable;` is a
+  table with no annotation of ours, a `render` on the view definition counts,
+  and `filter` and `expose X::**[…]` conditions are read as the standard
+  writes them. A table narrowed to packages is saved as a plain `expose`.
+- The overview starts with how far the requirements are met and tested, the
+  gaps and the problems.
+- The explorer keeps the model in sight below the views, which fold away.
+- On a tablet the details panel sits under the view; on a phone requirements
+  are short cards that open.
+
+### Standard
+
+- Diagrams draw lines, ports and compartments as the SysML v2 notation has
+  them.
+- Problems now report what other SysML tools reject and the engine accepts: a
+  connection that connects nothing, `render` of something that is no
+  rendering, `not @X` without parentheses.
+- Valid text no longer gets an error for `X meta T`, `X @@ T` or a connection
+  typed by a library association, and a misspelt name is reported once.
+- `include` is a step of a use case's flow, and an arrow on the use case
+  diagram, however it is written; `verify requirement : R;` counts for R.
+- `part drone { satisfy R; }` counts as the drone satisfying R and is checked
+  against its values, as `satisfy R by drone;` always was; `not satisfy` no
+  longer counts as satisfied.
+
 ### Modelling
 
 - **Variants and configurations**: product lines with `variation` points and
@@ -55,6 +89,10 @@ copy you are running.
 
 ### Fixes
 
+- Checks read names in quotes, and say what they assume about °C and °F.
+- Diagrams open below their toolbar, not under it.
+- The simulator's panel no longer scrolls away from the variables, and Step
+  says what it is waiting for.
 - Lines on an interconnection view run to the ports they connect, not to the
   middle of a box's side.
 - On a phone a large diagram opens at a readable size, and the state machine
