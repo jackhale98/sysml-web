@@ -279,7 +279,7 @@
 		/>
 		<p class="hint">
 			{#if kind}
-				{selected.length} chosen, all {words(kind.split('::').pop() ?? '')}.
+				{selected.length} {words(kind.split('::').pop() ?? '')} alternatives.
 			{:else}
 				Choose two or more of the same kind.
 			{/if}

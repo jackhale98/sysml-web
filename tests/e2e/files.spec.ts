@@ -119,7 +119,7 @@ test('make a file in a new folder, use it, rename it, delete it and undo', async
 	await expectAccessible(page, 'the file menu');
 	await menu.getByRole('menuitem', { name: 'Rename…' }).click();
 	// The name is selected without its extension, ready to type over.
-	await expect(dialog(page).getByText('.sysml', { exact: true })).toBeVisible();
+	await expect(dialog(page).getByLabel('Name', { exact: true })).toHaveValue('Power.sysml');
 	await page.keyboard.type('PowerSupply');
 	await expect(dialog(page)).toContainText('Renames it to structure/PowerSupply.sysml.');
 	await page.keyboard.press('Enter');

@@ -85,7 +85,7 @@ export const VIEW_KINDS: readonly ViewKind[] = [
 		id: 'bom',
 		group: 'tables',
 		label: 'Bill of materials',
-		description: 'Parts and quantities',
+		description: 'Parts and their quantities',
 		definition: 'BillOfMaterials',
 		library: 'ModelViews',
 		covers: 'part',
