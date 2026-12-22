@@ -19,7 +19,7 @@
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import { setField, undoAction } from '#lib/workbench/actions.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
-	import { viewElementOf, viewTitle } from '#lib/workbench/views.ts';
+	import { viewElementOf, viewNamed, viewTitle } from '#lib/workbench/views.ts';
 	import { buildReport } from './build.ts';
 	import type { ReportContext } from './context.ts';
 	import type { BaselineStatus } from '#lib/project/baselines.ts';
@@ -33,6 +33,7 @@
 		type Text,
 		type TreeItem
 	} from './document.ts';
+	import { darkFigures, diagramsToAdd, type DrawnBefore, type Figure } from './figures.ts';
 	import { prepareReport, renderParts } from './gather.ts';
 	import { standardReport } from './kinds.ts';
 	import EditableValue from './EditableValue.svelte';
@@ -71,6 +72,7 @@
 
 	/** While text is typed, only the newest is worked out. */
 	const newest = latestOnly();
+	const drawn: DrawnBefore = new Map();
 	async function refresh(forEditing = untrack(() => editing || opening)) {
 		const current = ++generation;
 		try {
@@ -91,7 +93,7 @@
 						}
 					: null
 			});
-			const ctx = await renderParts(base, engine, workspace.sourceFiles(), forEditing);
+			const ctx = await renderParts(base, engine, workspace.sourceFiles(), forEditing, drawn);
 			if (current !== generation) return;
 			context = ctx;
 			doc = buildReport(ctx);
@@ -178,6 +180,36 @@
 		if (!ui.phone) ui.inspectorOpen = true;
 	}
 
+	/** Open a diagram of the report on its canvas. */
+	function openDiagram(view: string) {
+		const info = workspace.views.find((v) => (v.qualifiedName ?? v.name) === view);
+		if (!info) return;
+		const name = viewNamed(workspace.views, info.name) === info ? info.name : view;
+		ui.open({ kind: 'view', name, title: viewTitle(info.name) });
+	}
+
+	/** Under this part of its own size a diagram's text can't be read: it scrolls sideways instead. */
+	const LEAST_SCALE = 0.5;
+	/** A tall diagram is drawn smaller, to see more of it at once. */
+	const TALL = 900;
+	/** Printed on a page of its own, on its side. */
+	const isWide = ({ width = 0, height = 0 }: Figure) => width > 1200 && width > 1.25 * height;
+	function figureSize({ width, height }: Figure): string | undefined {
+		if (!width || !height) return undefined;
+		const scale = Math.max(LEAST_SCALE, Math.min(1, TALL / height));
+		const least = Math.round(width * LEAST_SCALE);
+		return `width: ${Math.round(width * scale)}px; max-width: max(100%, ${least}px)`;
+	}
+	/** A diagram that scrolls can be scrolled with the keyboard too. */
+	function scrollable(node: HTMLElement) {
+		const observer = new ResizeObserver(() => {
+			if (node.scrollWidth > node.clientWidth + 1) node.tabIndex = 0;
+			else node.removeAttribute('tabindex');
+		});
+		observer.observe(node);
+		return () => observer.disconnect();
+	}
+
 	/** In-page links scroll the report rather than change the address. */
 	function onclick(event: MouseEvent) {
 		const link = (event.target as HTMLElement).closest('a[href^="#"]');
@@ -191,6 +223,7 @@
 
 	// The chapter and section in view, for the mini contents.
 	let current = $state<string | null>(null);
+	const first = $derived(doc?.sections[0]);
 	$effect(() => {
 		const root = scroller;
 		void doc;
@@ -285,6 +318,32 @@
 			: undefined
 	);
 
+	/** The project's saved diagrams that can be made a chapter of this one, its own view. */
+	const addable = $derived(
+		editing && info?.isUsage && !info.builtin && !isLibraryFile(info.file)
+			? diagramsToAdd(info, workspace.views)
+			: []
+	);
+	let toAdd = $state('');
+	let adding = $state(false);
+	async function addDiagram() {
+		const view = addable.find((v) => (v.qualifiedName ?? v.name) === toAdd);
+		if (!view || !info || adding) return;
+		adding = true;
+		const { addDiagramChapter } = await import('./save.ts');
+		const { error, edit } = await addDiagramChapter(workspace, info, view);
+		if (error) toasts.show(error, { tone: 'error' });
+		else {
+			toasts.show(`Added ${viewTitle(view.name)} as a chapter`, {
+				tone: 'success',
+				...(edit !== undefined ? { action: undoAction(workspace, edit) } : {})
+			});
+			toAdd = '';
+			await remade();
+		}
+		adding = false;
+	}
+
 	let saving = $state(false);
 	async function save() {
 		if (!context || !standard || saving) return;
@@ -318,7 +377,7 @@
 	$effect(() => {
 		const style = document.createElement('style');
 		style.dataset.report = '';
-		style.textContent = `${reportCss}\n${APP_PRINT_CSS}\n${doc ? pageCss(doc) : ''}`;
+		style.textContent = `${reportCss}\n${APP_PRINT_CSS}\n${darkFigures()}\n${doc ? pageCss(doc) : ''}`;
 		document.head.append(style);
 		return () => style.remove();
 	});
@@ -459,13 +518,23 @@
 	{:else if b.type === 'note'}
 		<p class="rd-note {b.tone}"><strong>{b.label}</strong>{@render runs(b.text)}</p>
 	{:else if b.type === 'diagram'}
-		<figure class="rd-figure">
-			<div class="rd-diagram" role="img" aria-label={b.alt}>
-				<!-- Built by diagram.ts with every name escaped. -->
-				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-				{@html b.svg}
+		<figure class="rd-figure" class:rd-sideways={isWide(b)}>
+			<div class="rd-diagram" role="img" aria-label={b.alt} {@attach scrollable}>
+				<div class="rd-picture" style={figureSize(b)}>
+					<!-- Built by diagram.ts and export/svg.ts with every name escaped. -->
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+					{@html b.svg}
+				</div>
 			</div>
-			<figcaption>{b.caption}</figcaption>
+			<figcaption>
+				{#if b.view}{@const view = b.view}<button
+						type="button"
+						class="rd-ref"
+						title="Open this diagram"
+						onclick={() => openDiagram(view)}>{b.caption}</button
+					>{:else}{b.caption}{/if}
+				{#if b.detail}<span>{b.detail}</span>{/if}
+			</figcaption>
 		</figure>
 	{/if}
 {/snippet}
@@ -518,8 +587,9 @@
 		<div class="what">
 			<span class="eyebrow">{doc?.kindLabel ?? standard?.title ?? 'Report'}</span>
 			<code class="keyword"
-				>{#if info?.isUsage}view {info.name} :
-					{#if definitionInfo}<button
+				>{#if info?.isUsage}view {info.name}{info.definition
+						? ' : '
+						: ''}{#if definitionInfo}<button
 							type="button"
 							class="definition"
 							onclick={() => showView(definitionInfo)}
@@ -533,7 +603,7 @@
 			<select
 				class="goto"
 				aria-label="Go to section"
-				value={current ?? ''}
+				value={current ?? (first ? anchor(first.id) : '')}
 				onchange={(e) => goTo(e.currentTarget.value)}
 			>
 				{#each chapters as c (c.id)}
@@ -669,6 +739,19 @@
 				</nav>
 
 				{#each chapters as c (c.id)}{@render section(c, 1)}{/each}
+				{#if addable.length}
+					<div class="add-diagram">
+						<select bind:value={toAdd} aria-label="Diagram to add as a chapter">
+							<option value="">Choose a diagram…</option>
+							{#each addable as v (v.qualifiedName)}
+								<option value={v.qualifiedName ?? v.name}>{viewTitle(v.name)}</option>
+							{/each}
+						</select>
+						<button type="button" class="add" disabled={!toAdd || adding} onclick={addDiagram}>
+							<Plus size={14} aria-hidden="true" />Add as a chapter
+						</button>
+					</div>
+				{/if}
 
 				<footer class="rd-footer">
 					Generated by Tessera from the {doc.project} model on {doc.date} ({doc.revision
@@ -842,8 +925,36 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
-	.add:hover {
+	.add:hover:not(:disabled) {
 		background: var(--accent-weak);
+	}
+	.add:disabled {
+		color: var(--text-3);
+		cursor: default;
+	}
+	.add-diagram {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin-top: var(--space-6);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--border);
+	}
+	.add-diagram .add {
+		margin-top: 0;
+	}
+	.add-diagram select {
+		min-width: 0;
+		max-width: 100%;
+		min-height: 2.5rem;
+		padding: 0 var(--space-3);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		color: var(--text);
+		font: inherit;
+		font-family: var(--rd-sans);
+		font-size: var(--text-sm);
 	}
 	.actions {
 		display: flex;

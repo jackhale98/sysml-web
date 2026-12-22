@@ -42,7 +42,8 @@
 		draft = null;
 		error = null;
 		await tick();
-		opener?.focus();
+		// Back to where it was, unless something else was opened while it saved.
+		if (document.activeElement === document.body) opener?.focus();
 	}
 
 	async function save(leaving = false) {

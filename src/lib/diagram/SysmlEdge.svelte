@@ -10,7 +10,7 @@
 	import { roundedPath } from '#lib/sim/layout.ts';
 	import { useEditing } from './editing.svelte.ts';
 	import { useLabels } from './labels.svelte.ts';
-	import { edgeText } from './layout.ts';
+	import { edgeText, movedRoute } from './layout.ts';
 	import { edgeStyle } from './notation.ts';
 	import type { XY } from './layout.ts';
 	import type { SysmlEdgeData, SysmlNodeData } from './types.ts';
@@ -45,6 +45,8 @@
 	const route = $derived.by(() => {
 		const r = data?.route;
 		if (!r) return null;
+		const at = from.current?.internals.positionAbsolute;
+		if (source === target && at) return movedRoute(r, { x: at.x - r.from.x, y: at.y - r.from.y });
 		const ok =
 			near(from.current?.internals.positionAbsolute, r.from) &&
 			near(to.current?.internals.positionAbsolute, r.to);

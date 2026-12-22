@@ -56,7 +56,19 @@ export type Block =
 	| { type: 'metrics'; items: { label: string; value: string; detail?: string; tone?: Tone }[] }
 	| { type: 'tree'; items: TreeItem[] }
 	| { type: 'note'; label: string; text: Text; tone: Tone; edit?: EditTarget }
-	| { type: 'diagram'; svg: string; caption: string; alt: string };
+	| {
+			type: 'diagram';
+			svg: string;
+			/** Its size as drawn; without one it fills the text's width. */
+			width?: number;
+			height?: number;
+			caption: string;
+			/** What it shows, after its name. */
+			detail?: string;
+			/** The saved view it is, to open it. */
+			view?: string;
+			alt: string;
+	  };
 
 export interface Section {
 	/** Anchor, unique in the document. */

@@ -200,24 +200,21 @@ export function viewNamed(views: readonly ViewInfo[], name: string): ViewInfo | 
 }
 
 /**
- * The project's saved views, each with the name to open it by. The chapters
- * of a report's `view def` are part of the documents made from it, not views
- * of their own.
+ * The project's saved views, each with the name to open it by. A view inside
+ * another is a chapter of that document, not a view of its own.
  */
 export function savedViews(
 	views: readonly ViewInfo[],
 	isLibrary: (path: string) => boolean
 ): { info: ViewInfo; name: string }[] {
-	const inside = views.flatMap((v) =>
-		v.isUsage || !v.qualifiedName ? [] : [`${v.qualifiedName}::`]
-	);
+	const inside = views.flatMap((v) => (v.qualifiedName ? [`${v.qualifiedName}::`] : []));
 	return views
 		.filter(
 			(v) =>
 				v.isUsage &&
 				!v.builtin &&
 				!isLibrary(v.file) &&
-				!inside.some((def) => v.qualifiedName?.startsWith(def))
+				!inside.some((outer) => v.qualifiedName?.startsWith(outer))
 		)
 		.map((info) => ({
 			info,

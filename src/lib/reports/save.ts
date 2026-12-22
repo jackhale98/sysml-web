@@ -4,11 +4,16 @@
  * the project's `ModelViews` when it has none yet, and a `view` typed by
  * the def goes next to the project's other saved views.
  */
+import { Arrangement } from '#lib/diagram/arrangement.svelte.ts';
+import { diagramKey } from '#lib/diagram/positions.ts';
 import type { Engine } from '#lib/engine/client.ts';
-import type { ModelElement } from '#lib/project/elements.ts';
+import type { ViewInfo } from '#lib/engine/types.ts';
+import { byteToUtf16, type ModelElement } from '#lib/project/elements.ts';
 import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 import modelViews from '/src/demo/drone/libraries/ModelViews.sysml?raw';
+import { presentationOf, viewElementOf, viewTitle } from '#lib/workbench/views.ts';
 import { buildReport } from './build.ts';
+import { chapterName } from './figures.ts';
 import type { ReportContext } from './context.ts';
 import { STANDARD_REPORTS } from './kinds.ts';
 import { diagramScope, icdModel } from './icd.ts';
@@ -169,4 +174,69 @@ export async function saveReport(
 		}
 	);
 	return error ? { error } : { name: created, ...(edit !== undefined ? { edit } : {}) };
+}
+
+/**
+ * Make a saved diagram a chapter of a document: the view as it is written,
+ * inside the document's own, under a name of its own.
+ */
+export async function addDiagramChapter(
+	workspace: Workspace,
+	document: ViewInfo,
+	diagram: ViewInfo
+): Promise<{ error: string | null; edit?: number }> {
+	const target = viewElementOf(workspace.elements, document);
+	const from = viewElementOf(workspace.elements, diagram);
+	const source = workspace.text(document.file);
+	if (!target || !from || source === undefined)
+		return { error: 'The model has changed. Try again.' };
+	const name = chapterName(diagram);
+	const written = source.slice(
+		byteToUtf16(source, from.span.start_byte),
+		byteToUtf16(source, from.span.end_byte)
+	);
+	const at = written.indexOf(diagram.name);
+	const text = unindented(written.slice(0, at) + name + written.slice(at + diagram.name.length));
+	return workspace.transaction(
+		`Added ${viewTitle(diagram.name)} to ${viewTitle(document.name)}`,
+		async (workspace) => {
+			const failed = await workspace.edit(document.file, {
+				op: 'insertMember',
+				path: document.file,
+				source,
+				parent: target.name,
+				parentLine: target.span.start_row,
+				...(target.id ? { parentId: target.id } : {}),
+				text
+			});
+			if (failed) return failed;
+			// A general view's arrangement goes by the view: its copy looks the same.
+			const [was, now] = [
+				diagram,
+				{ ...diagram, name, qualifiedName: `${document.qualifiedName ?? document.name}::${name}` }
+			]
+				.map(presentationOf)
+				.map((p) => (p.kind === 'diagram' ? diagramKey(p.view, p.scope) : ''));
+			return was && now
+				? new Arrangement(
+						() => workspace,
+						() => was
+					).copyTo(workspace, now)
+				: null;
+		}
+	);
+}
+
+/** A member's text without the indentation its later lines have where it is written. */
+function unindented(text: string): string {
+	const indents = text
+		.split('\n')
+		.slice(1)
+		.filter((l) => l.trim())
+		.map((l) => /^\s*/.exec(l)![0].length);
+	const least = indents.length ? Math.min(...indents) : 0;
+	return text
+		.split('\n')
+		.map((l, i) => (i ? l.slice(least) : l))
+		.join('\n');
 }

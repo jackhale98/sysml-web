@@ -123,6 +123,7 @@ export function elementsChapter(
 	const { index } = ctx;
 	const traces = new Map(requirementsInScope(ctx).map((tr) => [tr.row.key, tr]));
 	const { satisfies, verifies } = tracedFrom(ctx.requirements);
+	const figures = (e: ModelElement) => (chapter.filters.length ? [] : (ctx.figures[e.key] ?? []));
 	const childrenOf = (e: ModelElement) =>
 		(index.children.get(e.key) ?? []).filter((c) => !APART.has(c.kind));
 	const visible = (e: ModelElement) => shown(e) && inScope(index, e, ctx.scope);
@@ -194,7 +195,11 @@ export function elementsChapter(
 
 	function requirement(trace: RequirementTrace, e: ModelElement): Section {
 		const section = requirementEntry(ctx, trace);
-		return { ...section, sections: members(e, (c) => c.kind === 'requirement') };
+		return {
+			...section,
+			blocks: [...section.blocks, ...figures(e)],
+			sections: members(e, (c) => c.kind === 'requirement')
+		};
 	}
 
 	function entry(e: ModelElement): Section {
@@ -220,6 +225,7 @@ export function elementsChapter(
 			blocks: [
 				...text.blocks,
 				...(facts.length ? [{ type: 'facts' as const, facts }] : []),
+				...figures(e),
 				...(made ? [made] : [])
 			],
 			sections: members(e, (c) => c.isDefinition || c.kind === 'requirement')
@@ -238,6 +244,7 @@ export function elementsChapter(
 			const own =
 				inScope(index, e, ctx.scope) && !!e.doc && !(index.children.get(e.key) ?? []).length;
 			if (!sections.length && !own) return [];
+			const text = prose(e);
 			return [
 				{
 					id: slug(e.label),
@@ -245,7 +252,8 @@ export function elementsChapter(
 					title: viewTitle(e.label),
 					ref: e.key,
 					addTo: e.key,
-					...prose(e),
+					...text,
+					blocks: [...text.blocks, ...figures(e)],
 					sections
 				}
 			];

@@ -33,6 +33,7 @@ export function pageCss(doc: ReportDocument): string {
 	@bottom-left { content: ${cssString(id || doc.date)}; font: 8pt sans-serif; color: #666; }
 	@bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt sans-serif; color: #666; }
 }
+@page rd-sideways { size: A4 landscape; }
 @page :first {
 	@top-left { content: none; }
 	@top-right { content: none; }

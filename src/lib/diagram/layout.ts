@@ -197,6 +197,12 @@ interface ElkResult {
 	}[];
 }
 
+/** A route drawn elsewhere: a line from a node back to itself goes where the node goes. */
+export function movedRoute(route: Route, by: XY): Route {
+	const move = (p: XY) => ({ x: p.x + by.x, y: p.y + by.y });
+	return { points: route.points.map(move), label: route.label && move(route.label) };
+}
+
 /** The text drawn on an edge, keyword first; shared with SysmlEdge.svelte. */
 export function edgeText(kind: string, label: string | null): string {
 	const keyword =
@@ -229,7 +235,7 @@ export async function layout(
 	const portId = (node: string, key: string | undefined) =>
 		key && anchors.get(node)?.has(key) ? `${node}\u0000${key}` : node;
 	const edges = graph.edges.flatMap((e, i) => {
-		if (!ids.has(e.source) || !ids.has(e.target) || e.source === e.target) return [];
+		if (!ids.has(e.source) || !ids.has(e.target)) return [];
 		const source = portId(e.source, e.source_port);
 		const target = portId(e.target, e.target_port);
 		const [from, to] = UPWARD.has(e.kind) ? [target, source] : [source, target];
@@ -252,6 +258,7 @@ export async function layout(
 			'elk.spacing.edgeEdge': '14',
 			'elk.spacing.edgeLabel': '4',
 			'elk.spacing.componentComponent': '56',
+			'elk.spacing.nodeSelfLoop': '26',
 			'elk.edgeLabels.placement': 'CENTER',
 			'elk.layered.mergeEdges': 'false',
 			'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',

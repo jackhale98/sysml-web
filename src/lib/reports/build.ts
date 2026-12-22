@@ -6,7 +6,7 @@
  * view is included as the table the engine renders.
  */
 import type { RenderedTable } from '#lib/engine/types.ts';
-import { viewTitle } from '#lib/workbench/views.ts';
+import { presentationOf, viewTitle } from '#lib/workbench/views.ts';
 import type { Chapter, ReportContext } from './context.ts';
 import {
 	cleanDoc,
@@ -32,6 +32,7 @@ import {
 import { docEdit } from './editing.ts';
 import { elementsChapter, filteredKinds } from './elements.ts';
 import type { ReportKind } from './kinds.ts';
+import { parseExpose } from './model.ts';
 import {
 	coverageChapter,
 	gapsChapter,
@@ -52,6 +53,7 @@ export type ChapterKind =
 	| 'items'
 	| 'portUsage'
 	| 'elements'
+	| 'diagram'
 	| 'table'
 	| 'unsupported';
 
@@ -68,13 +70,15 @@ export function chapterKind(chapter: Chapter): ChapterKind {
 		case 'RequirementGaps':
 			return 'gaps';
 		case 'InterconnectionView':
-			return 'interconnection';
+			// With something of its own to show it is that diagram; else the scope's.
+			return chapter.info?.exposes?.length ? 'diagram' : 'interconnection';
 		case 'ConnectionTable':
 			return 'connections';
 		case 'InterfaceTable':
 		case 'PortTable':
 			return 'portUsage';
 		case 'GeneralView': {
+			if (chapter.info?.renderAs === 'asTreeDiagram') return 'diagram';
 			const filter = chapter.filters.join(' ');
 			if (/InterfaceDefinition/.test(filter)) return 'interfaces';
 			if (/PortDefinition/.test(filter)) return 'portDefinitions';
@@ -82,9 +86,16 @@ export function chapterKind(chapter: Chapter): ChapterKind {
 			return filteredKinds(chapter.filters) ? 'elements' : 'unsupported';
 		}
 		default:
-			return chapter.hasTable ? 'table' : 'unsupported';
+			if (chapter.hasTable) return 'table';
+			return chapter.info && presentationOf(chapter.info).kind === 'diagram'
+				? 'diagram'
+				: 'unsupported';
 	}
 }
+
+/** Whether a chapter reads the whole of its scope, so the saved diagrams of it belong there. */
+export const tellsOfModel = (chapter: Chapter) =>
+	chapterKind(chapter) === 'elements' && !chapter.filters.length;
 
 /** The chapters of the standard reports, as `ModelViews.sysml` defines them. */
 export const STANDARD_CHAPTERS: Record<'model' | 'specification' | 'icd', Chapter[]> = {
@@ -177,6 +188,25 @@ function tableChapter(ctx: ReportContext, chapter: Chapter): Section {
 	return { id: slug(chapter.name), number: '', title: chapterTitle(chapter), blocks, sections: [] };
 }
 
+/** A chapter that is a diagram view: its text, then the diagram. */
+function diagramChapter(ctx: ReportContext, chapter: Chapter): Section {
+	const picture = ctx.pictures[chapter.qualifiedName];
+	const title = chapterTitle(chapter);
+	const blocks: Block[] = cleanDoc(chapter.doc).map((p) => ({ type: 'paragraph', text: [t(p)] }));
+	if (picture && !('error' in picture)) {
+		// The chapter's text says it already.
+		blocks.push({ ...picture, caption: title, detail: undefined });
+	} else {
+		blocks.push({
+			type: 'note',
+			label: 'Not drawn',
+			text: [t(picture?.error ?? 'This diagram has not been drawn.')],
+			tone: 'plain'
+		});
+	}
+	return { id: slug(chapter.name), number: '', title, blocks, sections: [] };
+}
+
 /** An engine-rendered table as a document table; the first column links to each row's element. */
 export function renderedTable(ctx: ReportContext, table: RenderedTable): Block {
 	const keyOf = (i: number) => {
@@ -254,7 +284,10 @@ function unsupported(chapter: Chapter): Section {
 	};
 }
 
-export function chapterSection(ctx: ReportContext, chapter: Chapter): Section {
+export function chapterSection(report: ReportContext, chapter: Chapter): Section {
+	// A chapter's own `expose` is what it shows; without one, what the report covers.
+	const own = chapter.info?.exposes ?? [];
+	const ctx = own.length ? { ...report, exposes: own, scope: own.map(parseExpose) } : report;
 	switch (chapterKind(chapter)) {
 		case 'requirements':
 			return requirementsChapter(ctx, chapter);
@@ -278,6 +311,8 @@ export function chapterSection(ctx: ReportContext, chapter: Chapter): Section {
 			return portUsageChapter(ctx, chapter);
 		case 'elements':
 			return elementsChapter(ctx, chapter, chapterTitle(chapter), filteredKinds(chapter.filters)!);
+		case 'diagram':
+			return diagramChapter(ctx, chapter);
 		case 'table':
 			return tableChapter(ctx, chapter);
 		default:
@@ -293,18 +328,23 @@ const HOW_TO_READ: Partial<Record<ReportKind, string>> = {
 	icd: 'Parts connect through ports. A port definition says what goes in and what comes out; an interface definition is a reusable kind of connection between two matching ports, and says what flows across it. Each connection joins two ports of the parts in scope.'
 };
 
+/** What the report covers: its `expose` targets, or its chapters' when each has its own; none is the whole model. */
+function covers(ctx: ReportContext): string[] {
+	if (ctx.exposes.length) return ctx.exposes;
+	const own = ctx.chapters.map((c) => c.info?.exposes ?? []);
+	return own.every((e) => e.length) ? [...new Set(own.flat())] : [];
+}
+
 function introduction(ctx: ReportContext): Section {
 	const blocks: Block[] = [];
-	if (ctx.exposes.length) {
+	const covered = covers(ctx);
+	if (covered.length) {
 		blocks.push({
 			type: 'facts',
 			facts: [
 				{
 					label: 'Covers',
-					value: ctx.exposes.flatMap((e, i): Text => [
-						...(i ? [t(', ')] : []),
-						{ text: e, code: true }
-					])
+					value: covered.flatMap((e, i): Text => [...(i ? [t(', ')] : []), { text: e, code: true }])
 				}
 			]
 		});
@@ -336,11 +376,17 @@ function baselineSentence(ctx: ReportContext): string {
 /** `Commit 3f2a9c1 …` → `commit 3f2a9c1 …`, `Not committed` → `not committed`. */
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
+const STANDARD_NAMES = new Set(
+	Object.values(STANDARD_CHAPTERS).flatMap((l) => l.map((c) => c.name))
+);
+
 export function buildReport(ctx: ReportContext): ReportDocument {
 	const sections = [
 		introduction(ctx),
 		...ctx.chapters.map((c) => ({
 			...chapterSection(ctx, c),
+			// A chapter of the project's own is called what its view is.
+			...(STANDARD_NAMES.has(c.name) ? {} : { id: slug(c.name), title: chapterTitle(c) }),
 			source: { name: c.name, definition: c.definition, ...(c.file ? { file: c.file } : {}) }
 		}))
 	];
@@ -371,7 +417,7 @@ export function buildReport(ctx: ReportContext): ReportDocument {
 		date: longDate(ctx.date),
 		revision: ctx.revision,
 		baseline: ctx.baseline,
-		scope: ctx.exposes,
+		scope: covers(ctx),
 		summary,
 		sections: numberSections(sections)
 	};

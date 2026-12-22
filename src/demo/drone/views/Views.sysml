@@ -244,6 +244,36 @@ package DroneViews {
         expose DroneInterfaces::*;
     }
 
+    // A document of your own: any view with `render asDocument`. Each view inside it is a
+    // chapter, in order: a diagram, or a table from ModelViews.
+
+    view deliveryOperations {
+        doc /* How a delivery works: who takes part, the steps of the flight, and what the drone does when something goes wrong. */
+        @DocumentInfo { title = "Delivery operations"; number = "DRN-OPS-001"; status = "Draft for review"; }
+
+        view whoTakesPart : UseCaseView {
+            doc /* The operator starts a delivery, and the recipient ends it by taking the parcel. */
+            expose DeliveryMission::DeliverParcel;
+        }
+
+        view stepsOfTheFlight : ActionFlowView {
+            doc /* The drone hovers above the drop point and checks that the zone is clear before it lets the parcel go. */
+            expose DeliveryMission::DeliveryFlight;
+        }
+
+        view messages : SequenceView {
+            doc /* What the operator, the ground station and the drone tell each other, first to last. */
+            expose DeliverySequence::ParcelDelivery;
+        }
+
+        view flightModes : StateTransitionView {
+            doc /* The drone flies home by itself when it loses the link or runs low on battery. */
+            expose FlightControl::FlightModes;
+        }
+
+        render asDocument;
+    }
+
     // A use case diagram (UseCaseView, libraries/ModelViews.sysml): who takes part in what.
 
     view deliveryUseCases : UseCaseView {

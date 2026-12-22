@@ -36,6 +36,11 @@ copy you are running.
   whole model as text, package by package, on a phone too. **Edit** changes the
   text, requirement attributes and values where they are read, in the SysML.
   A report also shows a general view with any `filter` on kinds of element.
+- **Diagrams in documents**: the whole-model document shows each saved diagram
+  beside what it is of, as you arranged it. Any diagram can be a chapter:
+  choose it at the end of a saved document while editing, or write a view with
+  `render asDocument;` and the chapters as views inside it. Wide ones print on
+  a page on its side.
 - **Swimlanes**: an action flow can show a lane for each part, from the model's
   `allocate` and `perform`. Drag a step to another lane, or use **Who does it**
   in its menu, to give it to another part.
@@ -127,6 +132,12 @@ copy you are running.
 
 ### Fixes
 
+- A chapter of a document shows only what its own `expose` names, when it has
+  one, and is called what its view is.
+- Editing a document: a value opened while the text before it is being saved
+  stays open.
+- A transition from a state to itself is drawn as a loop with its label beside
+  it, on the canvas and in exports, and keeps it when the state is moved.
 - A project with two saved views of the same name opens again (it stayed blank),
   and each view opens as itself. The chapters of a report definition are no
   longer listed as views when the view library is not under `libraries/`.

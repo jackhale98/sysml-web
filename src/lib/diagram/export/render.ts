@@ -33,7 +33,7 @@ export interface ExportOptions {
 let context: CanvasRenderingContext2D | null | undefined;
 
 /** Text widths in the fonts the page has loaded (Inter, JetBrains Mono). */
-const measure: Measure = (text, font) => {
+export const measure: Measure = (text, font) => {
 	context ??= document.createElement('canvas').getContext('2d');
 	if (!context) return text.length * font.size * 0.58;
 	context.font = `${font.italic ? 'italic ' : ''}${font.weight ?? 400} ${font.size}px ${

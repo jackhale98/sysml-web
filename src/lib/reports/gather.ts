@@ -2,20 +2,21 @@
  * Collect what a report is built from: the view and its chapters (its
  * subviews, or the standard ones when the project's library has no report
  * defs), `@DocumentInfo`, scope, requirements, derivations; then, from the
- * engine, the tables of plain table chapters and the interconnection
- * diagram.
+ * engine, the tables of plain table chapters and the diagrams.
  */
 import type { Engine } from '#lib/engine/client.ts';
 import type { Analysis, ViewInfo } from '#lib/engine/types.ts';
+import { LAYOUT_FILE } from '#lib/diagram/positions.ts';
 import type { TreeNode } from '#lib/project/elements.ts';
 import { stringValue } from '#lib/project/names.ts';
 import type { RequirementRow } from '#lib/project/requirements.ts';
 import type { RevisionInfo } from '#lib/project/verification.ts';
 import { describingPackage, docSummary } from '#lib/workbench/home/model.ts';
 import { viewTitle } from '#lib/workbench/views.ts';
-import { chapterKind, STANDARD_CHAPTERS } from './build.ts';
+import { chapterKind, STANDARD_CHAPTERS, tellsOfModel } from './build.ts';
 import type { Chapter, DocumentMeta, ReportContext } from './context.ts';
 import type { ReportBaseline } from './document.ts';
+import { figureOf, placedDiagrams, type DrawnBefore } from './figures.ts';
 import { diagramScope } from './icd.ts';
 import { reportKindOf, standardReport, STANDARD_REPORTS } from './kinds.ts';
 import { indexModel, parseExpose } from './model.ts';
@@ -75,6 +76,7 @@ function toChapter(analyses: Analysis[], view: ViewInfo): Chapter {
 		doc: view.doc,
 		filters: filtersOf(analyses, view),
 		hasTable: view.hasTable,
+		info: view,
 		file: view.file
 	};
 }
@@ -93,7 +95,7 @@ function metaOf(analyses: Analysis[], view: ViewInfo | undefined): DocumentMeta 
 	return meta as DocumentMeta;
 }
 
-/** Everything but the engine-rendered parts (tables, diagram). */
+/** Everything but the engine-rendered parts (tables, diagrams). */
 export function prepareReport(
 	name: string,
 	source: ReportSource,
@@ -150,6 +152,9 @@ export function prepareReport(
 		texts: source.texts,
 		tables: {},
 		diagram: null,
+		pictures: {},
+		figures: {},
+		views: source.views,
 		fields: {},
 		date,
 		revision: source.revision?.stamp ?? 'Not committed',
@@ -158,12 +163,13 @@ export function prepareReport(
 	};
 }
 
-/** Add what the engine renders: plain table chapters and the interconnection diagram. */
+/** Add what the engine renders: plain table chapters and the diagrams. */
 export async function renderParts(
 	ctx: ReportContext,
 	engine: Engine,
 	files: { path: string; text: string }[],
-	editing = false
+	editing = false,
+	drawn: DrawnBefore = new Map()
 ): Promise<ReportContext> {
 	const tables: ReportContext['tables'] = {};
 	for (const chapter of ctx.chapters) {
@@ -190,6 +196,22 @@ export async function renderParts(
 			}
 		}
 	}
+	const layoutText = ctx.texts[LAYOUT_FILE];
+	const pictures: ReportContext['pictures'] = {};
+	for (const chapter of ctx.chapters) {
+		if (chapterKind(chapter) !== 'diagram') continue;
+		// A chapter that names nothing of its own shows what the report covers.
+		const info = chapter.info!;
+		const view = info.exposes?.length ? info : { ...info, exposes: ctx.exposes };
+		pictures[chapter.qualifiedName] = await figureOf(view, engine, files, layoutText, drawn);
+	}
+	const figures: ReportContext['figures'] = {};
+	if (ctx.chapters.some(tellsOfModel)) {
+		for (const { view, at } of placedDiagrams(ctx.views, ctx.index)) {
+			const figure = await figureOf(view, engine, files, layoutText, drawn);
+			if (!('error' in figure)) (figures[at] ??= []).push(figure);
+		}
+	}
 	// Requirements are edited as in their table: it says how (the choices of each attribute).
 	const fields: ReportContext['fields'] = {};
 	if (editing && ctx.requirements.length) {
@@ -199,5 +221,5 @@ export async function renderParts(
 			if (edit) fields[column] = edit;
 		});
 	}
-	return { ...ctx, tables, diagram, fields };
+	return { ...ctx, tables, diagram, pictures, figures, fields };
 }

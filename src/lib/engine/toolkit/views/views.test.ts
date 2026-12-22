@@ -724,7 +724,8 @@ describe('the demo’s tables', () => {
 		// and the fault tree's diagram and three tables (five view defs and the demo's five).
 		// The demo's safety requirements and its requirements by component.
 		// The system description: its view def and two chapters, one of them a table.
-		expect(views).toHaveLength(86);
+		// The demo's own document, with its four diagrams.
+		expect(views).toHaveLength(91);
 		expect(views.filter((v) => v.hasTable)).toHaveLength(56);
 		expect(views.every((v) => !v.builtin)).toBe(true);
 		expect(views.find((v) => v.name === 'droneBreakdown')).toEqual({

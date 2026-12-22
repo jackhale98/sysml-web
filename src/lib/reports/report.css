@@ -546,18 +546,27 @@
 }
 
 .rd-figure .rd-diagram {
-	padding: 1rem;
+	padding: 0.25rem;
 	border: 1px solid var(--rd-rule);
 	border-radius: 10px;
 	background: var(--rd-paper);
+	overflow-x: auto;
+}
+
+.rd-figure .rd-picture {
+	max-width: 46rem;
+	margin: 0 auto;
 }
 
 .rd-figure svg {
 	display: block;
 	width: 100%;
-	max-width: 46rem;
 	height: auto;
-	margin: 0 auto;
+}
+
+.rd-figure figcaption span {
+	display: block;
+	font-weight: 400;
 }
 
 .rd-figure figcaption {
@@ -762,8 +771,21 @@
 		padding: 0;
 	}
 
+	.rd-figure .rd-picture {
+		max-width: 100% !important;
+	}
+
 	.rd-figure svg {
 		max-height: 200mm;
+	}
+
+	/* A wide diagram has a page of its own, on its side. */
+	.rd-sideways {
+		page: rd-sideways;
+	}
+
+	.rd-sideways svg {
+		max-height: 135mm;
 	}
 
 	.rd-table {

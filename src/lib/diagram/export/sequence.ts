@@ -7,7 +7,12 @@
  * unless asked, and without the canvas's selection and highlights.
  */
 import { escapeXml } from '#lib/dataio/xml.ts';
-import { SEQUENCE, labelParts, type SequenceLayout } from '../sequenceLayout.ts';
+import {
+	SEQUENCE,
+	labelParts,
+	type Measure as SequenceMeasure,
+	type SequenceLayout
+} from '../sequenceLayout.ts';
 import { familyColors, mixOklab, TOKENS, type ExportTheme } from './palette.ts';
 import {
 	approximateMeasure,
@@ -16,11 +21,12 @@ import {
 	type BuiltSvg,
 	type FontSpec,
 	type IconShape,
+	type Measure,
 	type SvgOptions
 } from './svg.ts';
 
 /** `--syntax-keyword` in each theme (global.css): the `of` before a payload. */
-const KEYWORD: Record<ExportTheme, string> = { light: '#8a2c8f', dark: '#d79bf0' };
+export const KEYWORD: Record<ExportTheme, string> = { light: '#8a2c8f', dark: '#d79bf0' };
 
 const F = {
 	keyword: { size: 11 },
@@ -33,6 +39,17 @@ const F = {
 	of: { size: 11.5, mono: true, italic: true },
 	title: { size: 12, mono: true }
 } satisfies Record<string, FontSpec>;
+
+/** The widths a sequence diagram is laid out with, from those of the fonts it is drawn in. */
+export const sequenceMeasure =
+	(measure: Measure): SequenceMeasure =>
+	(text, style) =>
+		measure(
+			text,
+			{ name: F.head, keyword: F.keyword, label: F.name, payload: F.payload, number: F.number }[
+				style
+			]
+		);
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 

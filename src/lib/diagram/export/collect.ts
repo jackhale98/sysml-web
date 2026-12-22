@@ -4,7 +4,7 @@
  * and where its label sits. Selection, highlights and handles are left out.
  */
 import type { Edge, Node } from '@xyflow/svelte';
-import { edgeText } from '../layout.ts';
+import { edgeText, movedRoute } from '../layout.ts';
 import type { SysmlEdgeData, SysmlNodeData } from '../types.ts';
 import type { Boundary } from '../useCaseLayout.ts';
 import type { ExportDiagram, IconShape, XY } from './svg.ts';
@@ -81,8 +81,13 @@ export function collectDiagram(
 				?.getAttribute('d');
 			const route = e.data.route;
 			// ELK's route holds while both ends are where the layout put them (as SysmlEdge draws it).
-			const routed =
-				route && near(position.get(e.source), route.from) && near(position.get(e.target), route.to)
+			const at = position.get(e.source);
+			const loop = route && at && e.source === e.target;
+			const routed = loop
+				? movedRoute(route, { x: at.x - route.from.x, y: at.y - route.from.y })
+				: route &&
+					  near(position.get(e.source), route.from) &&
+					  near(position.get(e.target), route.to)
 					? route
 					: null;
 			const path =

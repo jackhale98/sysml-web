@@ -97,8 +97,13 @@ test('the whole model reads as a document, and is changed where it is read', asy
 	await expect(entry).toContainText('at least 25 minutes');
 	await entry.getByRole('button', { name: 'Edit Statement of Flight endurance' }).click();
 	await field.fill('The drone shall fly for at least 27 minutes.');
-	await entry.getByRole('button', { name: 'Save' }).click();
-	await entry.getByRole('button', { name: /^Edit Priority of Flight endurance/ }).click();
+	// The next value opened while the text is still being saved stays open.
+	await entry.evaluate((e) => {
+		const buttons = [...e.querySelectorAll('button')];
+		buttons.find((b) => b.textContent?.trim() === 'Save')!.click();
+		buttons.find((b) => b.ariaLabel?.startsWith('Edit Priority of Flight endurance'))!.click();
+	});
+	await expect(entry).toContainText('at least 27 minutes');
 	await entry.getByRole('combobox', { name: /Priority/ }).selectOption('low');
 	await expect(entry.getByRole('button', { name: /Priority of .*: low/ })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Problems: 0 errors/ })).toBeVisible();
@@ -119,6 +124,36 @@ test('the whole model reads as a document, and is changed where it is read', asy
 	await expect(entry).toContainText(/Priority\s*Low/);
 });
 
+test('a document shows the diagrams of the model, and takes another as a chapter', async ({
+	page
+}) => {
+	test.setTimeout(120_000);
+	const report = await openDocument(page);
+	// Beside what it shows; its name opens it.
+	const modes = report.getByRole('figure').filter({ hasText: 'Flight mode states' });
+	await expect(modes.getByRole('img').first()).toHaveAccessibleName(/idle.*returningHome/);
+	await modes.getByRole('button', { name: 'Flight mode states' }).click();
+	await expect(page.getByRole('region', { name: 'Flight mode states diagram' })).toBeVisible();
+
+	// A document of the project's own, each of its views a chapter.
+	const views = page.locator('section[aria-labelledby="views-heading"]');
+	await views.getByRole('button', { name: 'Delivery operations' }).click();
+	const operations = page.getByRole('article', { name: 'Delivery operations' });
+	await expect(operations.getByRole('figure')).toHaveCount(4, { timeout: 20_000 });
+	await expectAccessible(page);
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	const choice = page.getByRole('combobox', { name: 'Diagram to add as a chapter' });
+	await choice.selectOption({ label: 'Drone breakdown' });
+	await page.getByRole('button', { name: 'Add as a chapter' }).click();
+	await expect(operations.getByRole('heading', { name: '6 Drone breakdown' })).toBeVisible({
+		timeout: 20_000
+	});
+	await expect(operations.getByRole('figure')).toHaveCount(5);
+	await expect(choice.getByRole('option', { name: 'Drone breakdown' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /^Problems: 0 errors/ })).toBeVisible();
+	await expectAccessible(page);
+});
+
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -126,6 +161,11 @@ test.describe('on a phone', () => {
 		test.setTimeout(90_000);
 		const report = await openDocument(page);
 		await expectNoSidewaysScroll(page);
+		// A wide diagram scrolls in its own frame, large enough to read.
+		const wide = report.getByRole('img', { name: /^Drone interconnection/ });
+		const sizes = await wide.evaluate((e) => [e.scrollWidth, e.clientWidth, e.tabIndex]);
+		expect(sizes[0]).toBeGreaterThan(sizes[1]! * 2);
+		expect(sizes[2]).toBe(0);
 		const goTo = page.getByRole('combobox', { name: 'Go to section' });
 		await goTo.selectOption({ label: '2.5 System requirements' });
 		const heading = report.getByRole('heading', { name: '2.5 System requirements' });

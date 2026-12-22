@@ -59,7 +59,7 @@ function block(b: Block): string {
 		case 'note':
 			return `**${escape(b.label)}:** ${inline(b.text)}`;
 		case 'diagram':
-			return `*${escape(b.caption)}: the diagram is in the HTML and printed versions.*`;
+			return `*${escape(b.caption)}${b.detail ? ` (${escape(b.detail)})` : ''}: the diagram is in the HTML and printed versions.*`;
 	}
 }
 

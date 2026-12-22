@@ -82,6 +82,7 @@ describe('report views', () => {
 		expect(entries.map((e) => [e.name, e.saved])).toEqual([
 			['droneSpecification', true],
 			['droneInterfaceControl', true],
+			['deliveryOperations', true],
 			['SystemDescription', false]
 		]);
 		expect(wholeModel(views, isLibraryFile).name).toBe('SystemDescription');
@@ -89,6 +90,7 @@ describe('report views', () => {
 		const unsaved = views.filter((v) => v.name !== 'droneSpecification');
 		expect(reportEntries(unsaved, isLibraryFile).map((e) => e.name)).toEqual([
 			'droneInterfaceControl',
+			'deliveryOperations',
 			'SystemDescription',
 			'SpecificationDocument'
 		]);
