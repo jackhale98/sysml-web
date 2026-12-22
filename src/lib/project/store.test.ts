@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LAYOUT_FILE, layoutFormat, parseLayout, parseShown } from '#lib/diagram/positions.ts';
-import { NEWER_FORMAT, PROJECT_FORMAT, readStored, type StoredProject } from './store.ts';
+import { copyOf, NEWER_FORMAT, PROJECT_FORMAT, readStored, type StoredProject } from './store.ts';
 
 const fixture = (name: string): StoredProject =>
 	JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/formats', name), 'utf8'));
@@ -52,5 +52,50 @@ describe('stored project format', () => {
 		expect(readStored({ ...v1, format: PROJECT_FORMAT })?.format).toBe(PROJECT_FORMAT);
 		expect(() => readStored({ ...v1, format: PROJECT_FORMAT + 1 })).toThrow(NEWER_FORMAT);
 		expect(readStored(undefined)).toBeUndefined();
+	});
+});
+
+describe('a copy of a project', () => {
+	const as = { id: 'rover-copy', name: 'Rover copy', now: '2026-05-01T09:00:00.000Z' };
+	const files = [{ path: 'Rover.sysml', text: 'package Rover;' }];
+
+	it('has the files under its own name and id', () => {
+		const original: StoredProject = {
+			id: 'rover',
+			info: { name: 'Rover', description: 'A rover.' },
+			files,
+			origin: 'new',
+			template: 'blank',
+			created: '2026-01-01T09:00:00.000Z',
+			updated: '2026-02-01T09:00:00.000Z'
+		};
+		expect(copyOf(original, as)).toEqual({
+			id: 'rover-copy',
+			info: { name: 'Rover copy', description: 'A rover.' },
+			files,
+			origin: 'new',
+			template: 'blank',
+			created: as.now,
+			updated: as.now
+		});
+	});
+
+	it('is not connected to the repository or the folder of the original', () => {
+		const original = {
+			id: 'rover',
+			info: { name: 'Rover' },
+			files,
+			origin: 'folder',
+			folder: {} as FileSystemDirectoryHandle,
+			unsavedToFolder: ['Rover.sysml'],
+			folderTexts: { 'Rover.sysml': '' },
+			git: { owner: 'acme', repo: 'rover', branch: 'main', files: {} },
+			created: as.now,
+			updated: as.now
+		} as unknown as StoredProject;
+		const copy = copyOf(original, as);
+		expect(copy.origin).toBe('archive');
+		for (const key of ['folder', 'git', 'unsavedToFolder', 'folderTexts'])
+			expect(copy).not.toHaveProperty(key);
 	});
 });

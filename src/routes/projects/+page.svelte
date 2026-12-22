@@ -4,17 +4,18 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
-		ArrowRight,
 		CircleQuestionMark,
-		FileArchive,
+		Copy,
+		Ellipsis,
+		FileInput,
 		FilePlus,
 		Flashlight,
 		FolderOpen,
-		FolderUp,
 		GitBranch,
 		ListChecks,
+		Pencil,
 		Plus,
-		Rocket,
+		Search,
 		Settings as SettingsIcon,
 		Trash2
 	} from '@lucide/svelte';
@@ -43,9 +44,11 @@
 	} from '#lib/project/templates/catalog.ts';
 	import {
 		deleteProject,
+		duplicateProject,
 		listProjects,
 		newProjectId,
 		persistStorage,
+		renameProject,
 		saveProject,
 		type ProjectSummary,
 		type StoredProject
@@ -54,7 +57,13 @@
 	import type { InterchangeImport } from '#lib/exchange/types.ts';
 	import { pendingLabel } from '#lib/project/pending.ts';
 	import InstallCard from '#lib/offline/InstallCard.svelte';
-	import { forgetProject, lastProject, launchTarget, LAUNCH_PARAM } from '#lib/offline/launch.ts';
+	import {
+		forgetProject,
+		lastProject,
+		launchTarget,
+		LAUNCH_PARAM,
+		openedTimes
+	} from '#lib/offline/launch.ts';
 	import { pwa } from '#lib/offline/pwa.svelte.ts';
 	import Logo from '#lib/ui/Logo.svelte';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
@@ -69,6 +78,9 @@
 	let error = $state<string | null>(null);
 	let folderAccess = $state(false);
 	let nameField: HTMLInputElement | undefined = $state();
+	/** Opened with "New project"; with no projects yet it is open from the start. */
+	let creating = $state(false);
+	const formOpen = $derived(creating || projects?.length === 0);
 	let confirmDelete = $state<string | null>(null);
 	let githubOpen = $state(false);
 	let settingsOpen = $state(false);
@@ -100,13 +112,19 @@
 				if (launched) history.replaceState(history.state, '', location.pathname);
 			}
 		})();
-		if (params.has('new') || params.has('template') || location.hash === '#new')
-			void tick().then(() => nameField?.focus());
+		if (params.has('new') || params.has('template') || location.hash === '#new') void startNew();
 	});
+
+	async function startNew() {
+		creating = true;
+		await tick();
+		nameField?.focus();
+	}
 
 	async function refresh() {
 		try {
 			projects = await listProjects();
+			opened = openedTimes();
 		} catch (e) {
 			projects = [];
 			error = `This browser can't store projects: ${e instanceof Error ? e.message : String(e)}`;
@@ -294,16 +312,127 @@
 		await refresh();
 	}
 
+	// --- Finding one of many ------------------------------------------------
+
+	/** With this many projects or fewer, the list is read at a glance: no search or sort. */
+	const HANDFUL = 5;
+	const many = $derived((projects?.length ?? 0) > HANDFUL);
+	let search = $state('');
+	let order = $state<'opened' | 'name'>('opened');
+	let opened = $state.raw<Record<string, string>>({});
+	const shown = $derived.by(() => {
+		const words = many ? search.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
+		const found = (projects ?? []).filter((p) => {
+			const text =
+				`${p.info.name} ${p.info.description ?? ''} ${p.git ? `${p.git.owner}/${p.git.repo}` : ''}`.toLowerCase();
+			return words.every((w) => text.includes(w));
+		});
+		const last = (p: ProjectSummary) => opened[p.id] ?? p.updated;
+		return many && order === 'name'
+			? found.sort((a, b) =>
+					a.info.name.localeCompare(b.info.name, undefined, { numeric: true, sensitivity: 'base' })
+				)
+			: found.sort((a, b) => last(b).localeCompare(last(a)));
+	});
+
+	// --- Each project's menu ------------------------------------------------
+
+	const uid = $props.id();
+	const moreId = (id: string) => `${uid}-more-${id}`;
+	let menuFor = $state<string | null>(null);
+	let menu = $state<HTMLElement>();
+	let renaming = $state<{ id: string; name: string } | null>(null);
+	let renameField = $state<HTMLInputElement>();
+
+	async function openMenu(id: string) {
+		menuFor = id;
+		await tick();
+		menu?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+	}
+
+	/** Back to the project's ⋯ button, so the keyboard keeps its place. */
+	async function focusMore(id: string) {
+		await tick();
+		document.getElementById(moreId(id))?.focus();
+	}
+
+	function menuKeys(event: KeyboardEvent) {
+		const items = [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+		const at = items.indexOf(document.activeElement as HTMLElement);
+		const id = menuFor;
+		if (event.key === 'Escape' && id) {
+			menuFor = null;
+			void focusMore(id);
+		} else if (event.key === 'ArrowDown') items[(at + 1) % items.length]?.focus();
+		else if (event.key === 'ArrowUp') items[(at - 1 + items.length) % items.length]?.focus();
+		else if (event.key === 'Home') items[0]?.focus();
+		else if (event.key === 'End') items.at(-1)?.focus();
+		else {
+			if (event.key === 'Tab') menuFor = null;
+			return;
+		}
+		event.preventDefault();
+	}
+
+	async function startRename(p: ProjectSummary) {
+		menuFor = null;
+		confirmDelete = null;
+		renaming = { id: p.id, name: p.info.name };
+		await tick();
+		renameField?.select();
+	}
+
+	async function rename(event: SubmitEvent) {
+		event.preventDefault();
+		const to = renaming;
+		if (!to?.name.trim()) return;
+		renaming = null;
+		await tryTo(() => renameProject(to.id, to.name.trim()));
+		await focusMore(to.id);
+	}
+
+	async function duplicate(id: string) {
+		menuFor = null;
+		await tryTo(async () => {
+			const copy = await duplicateProject(id);
+			await refresh();
+			await focusMore(copy);
+		});
+	}
+
+	async function tryTo(change: () => Promise<unknown>) {
+		error = null;
+		try {
+			await change();
+			await refresh();
+		} catch (e) {
+			error = e instanceof Error ? e.message : String(e);
+		}
+	}
+
 	/** Show which account a GitHub project saves with, when several are connected. */
 	const severalAccounts = $derived(accounts.list.length > 1);
 
+	/** Where a project came from, when that says something (one made here says nothing). */
 	const ORIGIN: Record<StoredProject['origin'], string> = {
-		new: 'Created here',
+		new: '',
 		folder: 'Folder on this computer',
 		archive: 'Imported',
 		demo: 'Demo',
 		git: 'GitHub'
 	};
+
+	/** The line under a project's name, after its repository: what it is and when it changed. */
+	function details(p: ProjectSummary): string {
+		const account = p.git && severalAccounts && (p.git.account ?? accounts.github?.user.login);
+		return [
+			p.git ? (account ? `as @${account}` : '') : ORIGIN[p.origin],
+			p.fileCount === 1 ? '1 file' : `${p.fileCount} files`,
+			`edited ${ago(p.updated)}`
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
 
 	function ago(iso: string): string {
 		const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -341,35 +470,88 @@
 	</header>
 
 	<main>
-		<h1>Your projects</h1>
-		<p class="lede">
-			Projects are standard SysML v2 files. They're kept in this browser as you work. Open one from
-			GitHub to share it with your team, open a folder to work on files on your computer, or
-			download a <code>.kpar</code> to back it up.
-		</p>
+		<div class="head">
+			<div>
+				<h1>Your projects</h1>
+				<p class="lede">Kept in this browser. Save to GitHub or download to back up.</p>
+			</div>
+			<div class="ways">
+				<button
+					type="button"
+					class="primary"
+					aria-expanded={formOpen}
+					onclick={startNew}
+					disabled={!!busy}
+				>
+					<Plus size={16} aria-hidden="true" /> New project
+				</button>
+				<button
+					type="button"
+					onclick={() => (githubOpen = true)}
+					disabled={!!busy || !pwa.online}
+					aria-describedby={pwa.online ? undefined : 'github-offline'}
+				>
+					<GitHubMark size={16} /> Open from GitHub…
+				</button>
+				{#if folderAccess}
+					<button type="button" onclick={openFolder} disabled={!!busy}>
+						<FolderOpen size={16} aria-hidden="true" /> Open folder…
+					</button>
+				{:else}
+					<label class="file-button">
+						<FolderOpen size={16} aria-hidden="true" /> Open folder…
+						<input
+							type="file"
+							webkitdirectory
+							multiple
+							onchange={uploadFolder}
+							aria-describedby="folder-copy"
+						/>
+					</label>
+				{/if}
+				<label class="file-button" title=".kpar, .zip or SysML v2 JSON">
+					<FileInput size={16} aria-hidden="true" /> Import file…
+					<input
+						type="file"
+						accept=".kpar,.zip,.json,application/zip,application/json"
+						onchange={importArchive}
+					/>
+				</label>
+			</div>
+		</div>
+		{#if !pwa.online}
+			<p class="notice" id="github-offline">
+				You're offline. Opening a repository needs a connection to GitHub.
+			</p>
+		{/if}
+		{#if projects && !folderAccess}
+			<p class="limit" id="folder-copy">
+				This browser opens a copy of a folder and can't save back to it.
+			</p>
+		{/if}
 
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		{#if busy}<p class="busy" role="status">{busy}</p>{/if}
 
 		<InstallCard />
 
-		<section class="start" aria-label="Start">
-			<form class="card new" onsubmit={create} id="new">
-				<h2><Plus size={18} aria-hidden="true" /> New project</h2>
-				<p>Name it, choose where to start, and it opens with a short tour of what to do next.</p>
-				<label>
-					<span>Name</span>
-					<input
-						bind:this={nameField}
-						bind:value={name}
-						placeholder="e.g. Delivery drone"
-						required
-					/>
-				</label>
-				<label>
-					<span>What is it? <small>(optional)</small></span>
-					<input bind:value={description} placeholder="One sentence about the system" />
-				</label>
+		{#if formOpen}
+			<form class="new" onsubmit={create} id="new" aria-label="New project">
+				<div class="fields">
+					<label>
+						<span>Name</span>
+						<input
+							bind:this={nameField}
+							bind:value={name}
+							placeholder="e.g. Delivery drone"
+							required
+						/>
+					</label>
+					<label>
+						<span>Description <small>(optional)</small></span>
+						<input bind:value={description} />
+					</label>
+				</div>
 				<fieldset class="templates">
 					<legend>Start from</legend>
 					{#each TEMPLATES as t (t.id)}
@@ -383,135 +565,159 @@
 							</span>
 						</label>
 					{/each}
-					<button
-						type="button"
-						class="template from-github"
-						onclick={() => (githubOpen = true)}
-						disabled={!!busy || !pwa.online}
-					>
-						<span class="template-icon" aria-hidden="true"><GitHubMark size={18} /></span>
-						<span class="template-text">
-							<strong>From GitHub</strong>
-							<span>Open a repository's models you already have.</span>
-						</span>
-						<ArrowRight size={16} aria-hidden="true" />
-					</button>
 				</fieldset>
-				<button type="submit" class="primary" disabled={!!busy || !name.trim()}>
-					Create project <ArrowRight size={16} />
-				</button>
+				<div class="form-actions">
+					<button type="submit" class="primary" disabled={!!busy || !name.trim()}>
+						Create project
+					</button>
+					{#if projects?.length}
+						<button type="button" onclick={() => (creating = false)}>Cancel</button>
+					{/if}
+				</div>
 			</form>
+		{/if}
 
-			<div class="card github">
-				<h2><GitHubMark size={18} /> Open from GitHub</h2>
-				<p>
-					Work on a repository's models, then save back to it, start a branch or propose changes for
-					review. No git know-how needed.
-				</p>
-				<button
-					type="button"
-					class="dark"
-					onclick={() => (githubOpen = true)}
-					disabled={!!busy || !pwa.online}
-					aria-describedby={pwa.online ? undefined : 'github-offline'}
-				>
-					{accounts.github ? 'Choose a repository…' : 'Connect GitHub…'}
-				</button>
-				{#if !pwa.online}
-					<p class="offline" id="github-offline">
-						You're offline. Opening a repository needs a connection to GitHub.
-					</p>
-				{/if}
-			</div>
-
-			<div class="card">
-				<h2><FolderOpen size={18} aria-hidden="true" /> Open a folder</h2>
-				{#if folderAccess}
-					<p>
-						Work on the <code>.sysml</code> files in a folder (e.g. a git checkout) and save back to it.
-					</p>
-					<button type="button" onclick={openFolder} disabled={!!busy}>Choose a folder…</button>
-				{:else}
-					<p>
-						Load the <code>.sysml</code> files from a folder. This browser can't save back to it;
-						download a <code>.kpar</code> instead.
-					</p>
-					<label class="file-button">
-						<FolderUp size={16} aria-hidden="true" /> Choose a folder…
-						<input type="file" webkitdirectory multiple onchange={uploadFolder} />
-					</label>
-				{/if}
-			</div>
-
-			<div class="card">
-				<h2><FileArchive size={18} aria-hidden="true" /> Import</h2>
-				<p>
-					A <code>.kpar</code> or SysML v2 JSON (<code>.json</code>) from any SysML v2 tool, or a
-					<code>.zip</code> of a repository.
-				</p>
-				<label class="file-button">
-					<FileArchive size={16} aria-hidden="true" /> Choose a file…
-					<input
-						type="file"
-						accept=".kpar,.zip,.json,application/zip,application/json"
-						onchange={importArchive}
-					/>
-				</label>
-			</div>
-
-			<a class="card demo" href={resolve('/p/[project]', { project: 'demo' })}>
-				<h2><Rocket size={18} aria-hidden="true" /> The demo</h2>
-				<p>A delivery drone: requirements, architecture, interfaces, behaviour and analysis.</p>
-				<span class="go">Open the demo <ArrowRight size={16} /></span>
-			</a>
-		</section>
-
-		<section aria-labelledby="recent">
-			<h2 id="recent">In this browser</h2>
+		<section class="stored" aria-label="In this browser">
 			{#if projects === null}
 				<p class="muted">Looking…</p>
 			{:else if projects.length === 0}
-				<p class="muted">Nothing yet. Create a project, open a folder or import one above.</p>
+				<p class="muted">No projects yet.</p>
 			{:else}
+				{#if many}
+					<div class="find">
+						<label class="search">
+							<Search size={16} aria-hidden="true" />
+							<span class="visually-hidden">Search projects</span>
+							<input type="search" bind:value={search} placeholder="Search" />
+						</label>
+						<label class="sort">
+							<span>Sort by</span>
+							<select bind:value={order} aria-label="Sort by">
+								<option value="opened">Last opened</option>
+								<option value="name">Name</option>
+							</select>
+						</label>
+					</div>
+				{/if}
+				{#if shown.length === 0}
+					<p class="muted" role="status">No project matches “{search.trim()}”.</p>
+				{/if}
 				<ul class="list">
-					{#each projects as p (p.id)}
+					{#each shown as p (p.id)}
 						<li>
-							<a href={resolve('/p/[project]', { project: p.id })}>
-								<strong>{p.info.name}</strong>
-								{#if p.info.description}<span class="desc">{p.info.description}</span>{/if}
-								<span class="meta">
-									{#if p.git}
-										<span class="gh"
-											><GitHubMark size={12} />
-											{p.git.owner}/{p.git.repo}
-											<GitBranch size={12} aria-hidden="true" />{p.git.branch}</span
-										>{#if severalAccounts && (p.git.account ?? accounts.github?.user.login)}
-											· as @{p.git.account ?? accounts.github?.user.login}{/if}
-									{:else}{ORIGIN[p.origin]}{/if} · {p.fileCount} files · edited {ago(p.updated)}
-								</span>
-								{#if pendingLabel(p)}
-									<span class="pending">{pendingLabel(p)}</span>
-								{/if}
-							</a>
-							{#if confirmDelete === p.id}
-								<span class="confirm">
-									Delete from this browser?
-									<button type="button" class="danger" onclick={() => remove(p.id)}>Delete</button>
-									<button type="button" onclick={() => (confirmDelete = null)}>Keep</button>
-								</span>
+							{#if renaming?.id === p.id}
+								<form class="rename" onsubmit={rename}>
+									<input
+										bind:this={renameField}
+										bind:value={renaming.name}
+										aria-label="New name for {p.info.name}"
+										required
+										onkeydown={(e) => {
+											if (e.key !== 'Escape') return;
+											renaming = null;
+											void focusMore(p.id);
+										}}
+									/>
+									<button type="submit" class="primary" disabled={!renaming.name.trim()}>
+										Rename
+									</button>
+									<button
+										type="button"
+										onclick={() => {
+											renaming = null;
+											void focusMore(p.id);
+										}}>Cancel</button
+									>
+								</form>
 							{:else}
-								<button
-									type="button"
-									class="icon"
-									aria-label="Delete {p.info.name}"
-									onclick={() => (confirmDelete = p.id)}
-								>
-									<Trash2 size={16} />
-								</button>
+								<a href={resolve('/p/[project]', { project: p.id })}>
+									<strong>{p.info.name}</strong>
+									{#if p.info.description}<span class="desc">{p.info.description}</span>{/if}
+									<span class="meta">
+										{#if p.git}
+											<span class="gh"
+												><GitHubMark size={12} />
+												{p.git.owner}/{p.git.repo}
+												<GitBranch size={12} aria-hidden="true" />{p.git.branch}</span
+											>&nbsp;·
+										{/if}{details(p)}
+									</span>
+									{#if pendingLabel(p)}
+										<span class="pending">{pendingLabel(p)}</span>
+									{/if}
+								</a>
+								{#if confirmDelete === p.id}
+									<span class="confirm" role="group" aria-label="Delete {p.info.name}">
+										<span>Delete from this browser?</span>
+										<button type="button" class="danger" onclick={() => remove(p.id)}>Delete</button
+										>
+										<button
+											type="button"
+											onclick={() => {
+												confirmDelete = null;
+												void focusMore(p.id);
+											}}>Cancel</button
+										>
+									</span>
+								{:else}
+									<button
+										type="button"
+										class="icon"
+										id={moreId(p.id)}
+										aria-label="{p.info.name}: more"
+										aria-haspopup="menu"
+										aria-expanded={menuFor === p.id}
+										onclick={() => (menuFor === p.id ? (menuFor = null) : void openMenu(p.id))}
+									>
+										<Ellipsis size={18} aria-hidden="true" />
+									</button>
+								{/if}
+								{#if menuFor === p.id}
+									<div
+										class="menu"
+										role="menu"
+										tabindex="-1"
+										aria-label={p.info.name}
+										bind:this={menu}
+										onkeydown={menuKeys}
+										onfocusout={(e) => {
+											const to = e.relatedTarget as Node | null;
+											if (
+												!e.currentTarget.contains(to) &&
+												to !== document.getElementById(moreId(p.id))
+											)
+												menuFor = null;
+										}}
+									>
+										<button type="button" role="menuitem" onclick={() => startRename(p)}>
+											<Pencil size={15} aria-hidden="true" /> Rename
+										</button>
+										<button type="button" role="menuitem" onclick={() => duplicate(p.id)}>
+											<Copy size={15} aria-hidden="true" /> Duplicate
+										</button>
+										<button
+											type="button"
+											role="menuitem"
+											class="delete"
+											onclick={() => {
+												menuFor = null;
+												confirmDelete = p.id;
+											}}
+										>
+											<Trash2 size={15} aria-hidden="true" /> Delete…
+										</button>
+									</div>
+								{/if}
 							{/if}
 						</li>
 					{/each}
 				</ul>
+			{/if}
+			{#if projects && !projects.some((p) => p.id === 'demo')}
+				<p class="demo">
+					<a href={resolve('/p/[project]', { project: 'demo' })}>Open the demo</a>: a delivery drone
+					with requirements, interfaces, tests and an FMEA.
+				</p>
 			{/if}
 		</section>
 	</main>
@@ -577,30 +783,9 @@
 		background: var(--surface-hover);
 		color: var(--text);
 	}
-	.github {
-		border-color: color-mix(in oklab, var(--text) 18%, var(--border));
-	}
-	.offline {
-		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-sm);
-		background: var(--warn-weak);
-		color: var(--text);
-		font-size: var(--text-sm);
-	}
-	.dark {
-		border: 0;
-		background: var(--text);
-		color: var(--surface);
-	}
-	.dark:hover {
-		opacity: 0.9;
-	}
-	.dark:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
 	.gh {
 		display: inline-flex;
+		vertical-align: bottom;
 		align-items: center;
 		gap: 4px;
 	}
@@ -609,21 +794,38 @@
 		margin: 0 auto;
 		padding: var(--space-4) var(--space-5) var(--space-8, 4rem);
 	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		justify-content: space-between;
+		gap: var(--space-4) var(--space-5);
+		margin-bottom: var(--space-5);
+	}
 	h1 {
-		font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+		font-size: var(--text-2xl);
 		letter-spacing: -0.02em;
 	}
 	.lede {
-		max-width: 62ch;
-		margin: var(--space-2) 0 var(--space-5);
+		margin-top: var(--space-1);
 		color: var(--text-2);
 	}
-	code {
-		padding: 0 4px;
-		border-radius: 4px;
-		background: var(--surface-2);
-		font-family: var(--font-mono);
-		font-size: 0.9em;
+	.ways {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.notice {
+		margin-bottom: var(--space-4);
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-sm);
+		background: var(--warn-weak);
+		color: var(--text);
+	}
+	.limit {
+		margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+		color: var(--text-2);
+		font-size: var(--text-sm);
 	}
 	.error {
 		margin-bottom: var(--space-4);
@@ -636,51 +838,36 @@
 		margin-bottom: var(--space-4);
 		color: var(--text-2);
 	}
-	.start {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-		gap: var(--space-4);
-		margin-bottom: var(--space-6);
-	}
-	.card {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		padding: var(--space-4);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg, 14px);
-		background: var(--surface);
-		box-shadow: var(--shadow-sm);
-		color: var(--text);
-		text-decoration: none;
-	}
-	.card h2 {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		font-size: 1.05rem;
-	}
-	.card p {
-		flex: 1;
-		color: var(--text-2);
-		font-size: var(--text-sm);
-	}
 	.new {
-		grid-row: span 2;
-		border-color: color-mix(in oklab, var(--accent) 35%, var(--border));
-		background: linear-gradient(160deg, var(--accent-weak), var(--surface) 55%);
+		display: grid;
+		gap: var(--space-4);
+		margin-bottom: var(--space-5);
+		padding: var(--space-4);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-md);
+		background: var(--surface);
 	}
-	.new p {
-		flex: 0;
+	.fields {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+		gap: var(--space-3) var(--space-4);
 	}
-	label {
+	.form-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.fields label {
 		display: grid;
 		gap: 4px;
+		min-width: 0;
 		color: var(--text-2);
 		font-size: var(--text-sm);
 	}
 	.templates {
 		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+		min-width: 0;
 		gap: var(--space-2);
 		margin: 0;
 		padding: 0;
@@ -761,17 +948,13 @@
 		font-size: var(--text-xs);
 		line-height: 1.35;
 	}
-	.from-github {
-		border-style: dashed;
-	}
-	.from-github:disabled {
-		opacity: 0.55;
-		cursor: not-allowed;
-	}
 	small {
 		color: var(--text-3);
 	}
-	input:not([type='file']) {
+	input:not([type='file'], [type='radio']),
+	select {
+		width: 100%;
+		min-width: 0;
 		height: 2.5rem;
 		padding: 0 var(--space-3);
 		border: 1px solid var(--border-strong);
@@ -781,8 +964,7 @@
 		font: inherit;
 	}
 	button,
-	.file-button,
-	.go {
+	.file-button {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -794,11 +976,21 @@
 		background: var(--surface);
 		color: var(--text);
 		font: inherit;
-		font-weight: 600;
+		font-weight: 550;
+		white-space: nowrap;
 		cursor: pointer;
+	}
+	button:hover:not(:disabled),
+	.file-button:hover {
+		background: var(--surface-hover);
+	}
+	button:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 	.file-button {
 		position: relative;
+		overflow: hidden;
 	}
 	.file-button input {
 		position: absolute;
@@ -809,46 +1001,66 @@
 	.file-button:focus-within {
 		outline: 2px solid var(--focus);
 	}
-	.primary {
-		margin-top: auto;
-		border: 0;
+	button.primary {
+		border-color: transparent;
 		background: var(--accent);
 		color: var(--accent-text);
 	}
-	.primary:disabled {
-		opacity: 0.6;
-	}
-	.demo:hover {
-		border-color: var(--accent);
-	}
-	.go {
-		align-self: flex-start;
-		border: 0;
-		padding: 0;
-		min-height: 0;
-		color: var(--accent);
-	}
-	section > h2 {
-		margin-bottom: var(--space-3);
-		font-size: 1.1rem;
+	button.primary:hover:not(:disabled) {
+		background: var(--accent-hover);
 	}
 	.muted {
 		color: var(--text-2);
 	}
-	.list {
-		display: grid;
-		gap: var(--space-2);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.list li {
+	.find {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin-bottom: var(--space-3);
+	}
+	.search {
+		position: relative;
+		flex: 1;
+		max-width: 22rem;
+		color: var(--text-3);
+	}
+	.search :global(svg) {
+		position: absolute;
+		top: 50%;
+		left: var(--space-3);
+		translate: 0 -50%;
+		pointer-events: none;
+	}
+	.search input {
+		padding-left: 2.25rem;
+	}
+	.sort {
+		display: inline-flex;
+		align-items: center;
 		gap: var(--space-2);
+		color: var(--text-2);
+		white-space: nowrap;
+	}
+	.list {
+		margin: 0;
+		padding: 0;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface);
+		list-style: none;
+	}
+	.list:empty {
+		display: none;
+	}
+	.list li {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.list li + li {
+		border-top: 1px solid var(--border);
 	}
 	.list a {
 		display: grid;
@@ -875,11 +1087,6 @@
 		font-size: var(--text-xs);
 	}
 	.pending {
-		justify-self: start;
-		margin-top: 2px;
-		padding: 1px var(--space-2);
-		border-radius: var(--radius-pill);
-		background: var(--warn-weak);
 		color: var(--warn);
 		font-size: var(--text-xs);
 		font-weight: 600;
@@ -892,6 +1099,46 @@
 		background: transparent;
 		color: var(--text-2);
 	}
+	.menu {
+		position: absolute;
+		top: calc(50% + 1.25rem);
+		right: var(--space-2);
+		z-index: 6;
+		display: grid;
+		min-width: 11rem;
+		padding: var(--space-1);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--surface);
+		box-shadow: var(--shadow-lg);
+	}
+	.menu button {
+		justify-content: flex-start;
+		padding: 0 var(--space-3);
+		border: 0;
+		background: transparent;
+		font-weight: 400;
+	}
+	.menu .delete {
+		color: var(--danger);
+	}
+	.rename {
+		display: flex;
+		flex: 1;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		padding: var(--space-3);
+	}
+	.rename input {
+		flex: 1 1 14rem;
+	}
+	.demo {
+		margin-top: var(--space-4);
+		color: var(--text-2);
+	}
+	.demo a {
+		font-weight: 550;
+	}
 	.confirm {
 		display: inline-flex;
 		align-items: center;
@@ -901,10 +1148,11 @@
 		font-size: var(--text-sm);
 		white-space: nowrap;
 	}
-	.danger {
-		border: 0;
+	button.danger,
+	button.danger:hover:not(:disabled) {
+		border-color: transparent;
 		background: var(--danger);
-		color: #fff;
+		color: var(--surface);
 	}
 	@media (max-width: 760px) {
 		/* Comfortable to tap. */
@@ -917,6 +1165,35 @@
 		.icon-button {
 			width: 2.75rem;
 			height: 2.75rem;
+		}
+		.ways {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			width: 100%;
+		}
+		.ways > * {
+			padding: 0 var(--space-2);
+		}
+		input:not([type='file'], [type='radio']),
+		select {
+			height: 2.75rem;
+		}
+		/* The question under the project's name, its buttons within reach. */
+		.list li:has(.confirm) {
+			flex-wrap: wrap;
+		}
+		.confirm {
+			flex-wrap: wrap;
+			width: 100%;
+			margin: 0;
+			padding: 0 var(--space-4) var(--space-3);
+			white-space: normal;
+		}
+		.confirm span {
+			width: 100%;
+		}
+		.sort span {
+			display: none;
 		}
 	}
 </style>

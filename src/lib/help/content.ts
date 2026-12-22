@@ -63,13 +63,12 @@ export const HELP: HelpSection[] = [
 				title: 'A project',
 				keywords: 'new create template start blank flashlight requirements first',
 				blocks: [
-					'A project is one system model: the text files that describe it, the views saved with it and a short tour. Make one from **Your projects**: give it a name and choose where to start.',
+					'A project is one system model: the text files that describe it, the views saved with it and a short tour. Make one from **Your projects**: give it a name and choose where to start. **Open from GitHub**, **Open folder** and **Import file** open models you already have.',
 					{
 						list: [
-							'**Blank**: a first requirement, the system part and three views. Build it your way.',
-							'**Requirements first**: for moving a requirements spreadsheet. The usual columns, a trace and a report.',
-							'**Small system**: a flashlight with parts, a wire between them, a mass budget and its on/off states. Good for learning.',
-							'**From GitHub**: open the models in a repository you already have.'
+							'**Blank**: one requirement, one part and three views.',
+							'**Requirements first**: for importing a spreadsheet. The usual columns, a trace and a report.',
+							'**Small system**: a flashlight with parts, a wire between them, a mass budget and its on/off states. Good for learning.'
 						]
 					},
 					'A new project opens on its **Overview**, with **Next steps** that tick themselves as you do them, and **Start the tour** for a walk through what is there.'

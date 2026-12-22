@@ -17,17 +17,17 @@ export const TEMPLATES: readonly TemplateInfo[] = [
 	{
 		id: 'blank',
 		title: 'Blank',
-		summary: 'A first requirement, the system part and three views. Build it your way.'
+		summary: 'One requirement, one part, three views.'
 	},
 	{
 		id: 'requirements',
 		title: 'Requirements first',
-		summary: 'For moving a requirements spreadsheet: the usual columns, a trace and a report.'
+		summary: 'For importing a spreadsheet.'
 	},
 	{
 		id: 'flashlight',
 		title: 'Small system',
-		summary: 'A flashlight: parts, a wire between them, a mass budget and its on/off states.'
+		summary: 'A flashlight: parts, wiring, a mass budget and states.'
 	}
 ];
 

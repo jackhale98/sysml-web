@@ -171,7 +171,7 @@ test('a new project is ready to use, survives a reload, and round-trips as .kpar
 }) => {
 	await page.goto('/projects');
 	await page.getByLabel('Name').fill('Test bench');
-	await page.getByLabel(/What is it/).fill('A rig for testing motors.');
+	await page.getByLabel(/^Description/).fill('A rig for testing motors.');
 	await page.getByRole('button', { name: /Create project/ }).click();
 	await expect(page).toHaveURL(/\/p\/test-bench$/);
 	await expect(page.getByRole('status').filter({ hasText: 'Model ready' })).toBeVisible({

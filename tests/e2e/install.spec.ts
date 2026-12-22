@@ -375,7 +375,7 @@ test('two accounts: each project uses its own, and the picker browses either', a
 	);
 
 	// The repository picker lists the chosen account's repositories.
-	await page.getByRole('button', { name: 'Choose a repository…' }).click();
+	await page.getByRole('button', { name: 'Open from GitHub…' }).click();
 	const picker = page.getByRole('dialog', { name: 'Open from GitHub' });
 	await expect(picker.getByText('drone', { exact: true })).toBeVisible();
 	await picker.getByRole('combobox', { name: 'Account' }).selectOption('bob');

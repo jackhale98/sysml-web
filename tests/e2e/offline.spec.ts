@@ -54,9 +54,7 @@ test('the landing page installs the app shell but not the engine', async ({ page
 	// Offline, the landing page still opens.
 	await context.setOffline(true);
 	await page.reload();
-	await expect(page.getByRole('heading', { level: 1 })).toContainText(
-		'Write it. Draw it. Understand it.'
-	);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('SysML v2 in text and diagrams');
 });
 
 test('the demo opens and analyses offline, with the engine from the cache', async ({
@@ -110,9 +108,7 @@ test('stored projects and the project list open offline', async ({ page, context
 	await page.goto('/projects');
 	await expect(page.getByRole('heading', { level: 1, name: 'Your projects' })).toBeVisible();
 	await expect(page.getByText('Field rig').first()).toBeVisible();
-	await expect(
-		page.getByRole('button', { name: /Connect GitHub|Choose a repository/ })
-	).toBeDisabled();
+	await expect(page.getByRole('button', { name: 'Open from GitHub…' })).toBeDisabled();
 	await expect(page.getByText('Opening a repository needs a connection')).toBeVisible();
 	await expectAccessible(page);
 });

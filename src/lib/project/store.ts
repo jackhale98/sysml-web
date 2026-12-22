@@ -164,6 +164,67 @@ export async function deleteProject(id: string): Promise<void> {
 }
 
 /**
+ * Rename a stored project. Its `updated` time is kept, so a tab that has it
+ * open goes on saving (and, with the name it knows, wins).
+ */
+export async function renameProject(id: string, name: string): Promise<void> {
+	const database = await open();
+	await new Promise<void>((resolve, reject) => {
+		const transaction = database.transaction(STORE, 'readwrite');
+		const store = transaction.objectStore(STORE);
+		// Read and written in one go: an edit saved meanwhile isn't lost.
+		const current = store.get(id);
+		current.onsuccess = () => {
+			try {
+				const stored = readStored(current.result as StoredProject | undefined);
+				if (stored) store.put({ ...stored, info: { ...stored.info, name } });
+			} catch (e) {
+				reject(e);
+				transaction.abort();
+			}
+		};
+		transaction.oncomplete = () => resolve();
+		transaction.onerror = transaction.onabort = () =>
+			reject(transaction.error ?? new Error('Browser storage failed.'));
+	});
+}
+
+/**
+ * A copy of a project, to try something out: its files and what was kept
+ * here with them. It isn't connected to the repository or the folder of the
+ * original, so nothing done in it reaches them.
+ */
+export function copyOf(
+	project: StoredProject,
+	as: { id: string; name: string; now: string }
+): StoredProject {
+	return {
+		id: as.id,
+		info: { ...project.info, name: as.name },
+		files: project.files,
+		origin: project.origin === 'new' ? 'new' : 'archive',
+		...(project.origin === 'new' && project.template ? { template: project.template } : {}),
+		...(project.checkpoint ? { checkpoint: project.checkpoint } : {}),
+		...(project.baselines ? { baselines: project.baselines } : {}),
+		created: as.now,
+		updated: as.now
+	};
+}
+
+/** Keep a copy of a stored project under a new name ("Rover copy"); gives its id. */
+export async function duplicateProject(id: string): Promise<string> {
+	const project = await loadProject(id);
+	if (!project) throw new Error('This project is no longer in this browser.');
+	const taken = new Set((await listProjects()).map((p) => p.info.name));
+	const base = `${project.info.name} copy`;
+	let name = base;
+	for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+	const copy = copyOf(project, { id: await newProjectId(name), name, now: timestamp() });
+	await saveProject(copy);
+	return copy.id;
+}
+
+/**
  * Give every GitHub project that doesn't say which account it uses this one
  * (the default account until now), so adding another account doesn't change
  * the account those projects save with. Their `updated` time is kept.

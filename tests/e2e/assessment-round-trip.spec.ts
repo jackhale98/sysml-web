@@ -50,7 +50,7 @@ async function openFolderProject(page: Page, files: Record<string, string>) {
 			await writable.close();
 		}
 	}, files);
-	await page.getByRole('button', { name: 'Choose a folder…' }).click();
+	await page.getByRole('button', { name: 'Open folder…' }).click();
 	await expect(page).toHaveURL(/\/p\//);
 	await ready(page);
 }

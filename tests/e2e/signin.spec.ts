@@ -98,7 +98,7 @@ async function fakeGitHub(page: Page, options: { installed: boolean }) {
 
 async function openConnect(page: Page) {
 	await page.goto('/projects');
-	await page.getByRole('button', { name: 'Connect GitHub…' }).click();
+	await page.getByRole('button', { name: 'Open from GitHub…' }).click();
 	return page.getByRole('dialog', { name: 'Open from GitHub' });
 }
 
