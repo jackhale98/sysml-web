@@ -86,7 +86,9 @@ summarised from the git history.
   satisfy and verify pickers), command palette, undo that takes back only its
   own edit.
 - Starting points (blank, requirements first, a small system) and the
-  delivery-drone demo with its tour.
+  delivery-drone demo with its tour. The demo separates requirements on the
+  drone from requirements on a component, and has views for the safety
+  requirements and for the requirements by component.
 
 ### Analysis
 
