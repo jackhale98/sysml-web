@@ -12,6 +12,7 @@
 	import { FileCode, Maximize, Minus, Plus } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import type { Engine } from '#lib/engine/client.ts';
+	import { latestOnly } from '#lib/engine/latest.ts';
 	import type { FaultTreeDrawing, FaultTreeEvent } from '#lib/engine/types.ts';
 	import type { ModelElement } from '#lib/project/elements.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
@@ -75,6 +76,8 @@
 
 	// ---- Loading ----
 
+	/** While text is typed, only the newest is worked out. */
+	const newest = latestOnly();
 	async function refresh() {
 		const current = ++generation;
 		try {
@@ -103,7 +106,7 @@
 		lastTexts = texts;
 		const delay = untrack(() => drawings) ? 300 : 0;
 		clearTimeout(timer);
-		timer = setTimeout(() => void refresh(), delay);
+		timer = setTimeout(() => void newest(() => refresh()), delay);
 		return () => clearTimeout(timer);
 	});
 

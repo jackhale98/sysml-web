@@ -4,6 +4,7 @@
 	import { untrack } from 'svelte';
 	import { BookmarkPlus, Code, FileDown, FileText, LoaderCircle, Printer } from '@lucide/svelte';
 	import type { Engine } from '#lib/engine/client.ts';
+	import { latestOnly } from '#lib/engine/latest.ts';
 	import { download } from '#lib/project/sources.ts';
 	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
@@ -54,6 +55,8 @@
 	const reportBaseline = (status: BaselineStatus | null): ReportBaseline | null =>
 		status ? { name: status.baseline.name, exact: status.exact } : null;
 
+	/** While text is typed, only the newest is worked out. */
+	const newest = latestOnly();
 	async function refresh() {
 		const current = ++generation;
 		try {
@@ -94,7 +97,7 @@
 		if (!Object.keys(workspace.analyses).length) return;
 		const delay = untrack(() => doc) ? 400 : 0;
 		clearTimeout(timer);
-		timer = setTimeout(() => void refresh(), delay);
+		timer = setTimeout(() => void newest(() => refresh()), delay);
 		return () => clearTimeout(timer);
 	});
 

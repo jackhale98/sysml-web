@@ -37,6 +37,7 @@
 		Waypoints
 	} from '@lucide/svelte';
 	import type { Engine } from '#lib/engine/client.ts';
+	import { latestOnly } from '#lib/engine/latest.ts';
 	import type { DiagramGraph, DiagramView } from '#lib/engine/types.ts';
 	import type { ModelElement } from '#lib/project/elements.ts';
 	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
@@ -680,6 +681,8 @@
 		offersConfiguration ? chosenConfiguration(workspace.variability, ui.configuration) : null
 	);
 
+	/** While text is typed, only the newest is worked out. */
+	const newest = latestOnly();
 	async function refresh(relayout = false) {
 		const current = ++generation;
 		try {
@@ -943,7 +946,7 @@
 		lastTexts = texts;
 		const delay = untrack(() => nodes.length) ? 300 : 0;
 		clearTimeout(timer);
-		timer = setTimeout(() => void refresh(), delay);
+		timer = setTimeout(() => void newest(() => refresh()), delay);
 	});
 	// Not on every run above: a write to another file (the layout) in the meantime
 	// would cancel the redraw the model text asked for.
@@ -955,7 +958,7 @@
 		const name = configuration?.qualifiedName ?? null;
 		if (lastConfiguration !== undefined && lastConfiguration !== name) {
 			clearTimeout(timer);
-			timer = setTimeout(() => void refresh(), 0);
+			timer = setTimeout(() => void newest(() => refresh()), 0);
 		}
 		lastConfiguration = name;
 	});
@@ -970,7 +973,7 @@
 		}
 		lastShown = key;
 		clearTimeout(timer);
-		timer = setTimeout(() => void refresh(), 0);
+		timer = setTimeout(() => void newest(() => refresh()), 0);
 	});
 
 	// Reflect the selection without relaying out.

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { MARK_WORDS, reviewMarks } from '#lib/review/marks.svelte.ts';
+	import { latestOnly } from '#lib/engine/latest.ts';
 	import { tick, untrack } from 'svelte';
 	import {
 		ArrowDown,
@@ -303,6 +304,8 @@
 		configurable ? chosenConfiguration(workspace.variability, ui.configuration) : null
 	);
 
+	/** While text is typed, only the newest is worked out. */
+	const newest = latestOnly();
 	async function refresh() {
 		const current = ++generation;
 		try {
@@ -334,7 +337,7 @@
 		void ui.configuration;
 		const delay = untrack(() => table) ? 300 : 0;
 		clearTimeout(timer);
-		timer = setTimeout(() => void refresh(), delay);
+		timer = setTimeout(() => void newest(() => refresh()), delay);
 		return () => clearTimeout(timer);
 	});
 

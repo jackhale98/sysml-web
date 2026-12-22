@@ -12,6 +12,7 @@
 		Zap
 	} from '@lucide/svelte';
 	import ExportMenu from '#lib/dataio/ExportMenu.svelte';
+	import { latestOnly } from '#lib/engine/latest.ts';
 	import RelationPopover from '#lib/diagram/RelationPopover.svelte';
 	import { modelContext, syntaxCheck } from '#lib/diagram/modelContext.ts';
 	import { connectOption, type Plan, type RelationOption } from '#lib/diagram/relationships.ts';
@@ -81,6 +82,8 @@
 		!!info && info.isUsage && !info.builtin && !isLibraryFile(info.file) && !!viewElement
 	);
 
+	/** While text is typed, only the newest is worked out. */
+	const newest = latestOnly();
 	async function refresh() {
 		const current = ++generation;
 		try {
@@ -104,7 +107,7 @@
 		void name;
 		const delay = untrack(() => matrix) ? 300 : 0;
 		clearTimeout(timer);
-		timer = setTimeout(() => void refresh(), delay);
+		timer = setTimeout(() => void newest(() => refresh()), delay);
 		return () => clearTimeout(timer);
 	});
 

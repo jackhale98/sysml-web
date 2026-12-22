@@ -24,6 +24,7 @@ import {
 	type Tooltip
 } from '@codemirror/view';
 import type { Engine } from '#lib/engine/client.ts';
+import { latestOnly } from '#lib/engine/latest.ts';
 import type { CodeAction, DefinitionTarget, FileChange, FileRange } from '#lib/engine/types.ts';
 import { parseBlocks, type Inline } from '#lib/markdown/markdown.ts';
 import { inLineBreaksOf, withLineBreak, type LineBreak } from '#lib/project/lineBreaks.ts';
@@ -141,13 +142,15 @@ export function renderMarkdown(markdown: string): HTMLElement {
 }
 
 function hover(ctx: LanguageContext) {
+	// The tooltip is asked for again at every change of the text under the pointer.
+	const newest = latestOnly();
 	return hoverTooltip(
 		async (view, pos): Promise<Tooltip | null> => {
 			const { state } = view;
 			const files = ctx
 				.files()
 				.map((f) => (f.path === ctx.path ? { path: f.path, text: fileText(state) } : f));
-			const info = await ctx.engine.hover(files, ctx.path, toFile(state, pos));
+			const info = await newest(() => ctx.engine.hover(files, ctx.path, toFile(state, pos)));
 			if (!info) return null;
 			return {
 				pos: toDoc(state, info.from),
