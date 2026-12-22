@@ -429,7 +429,7 @@
 					type="button"
 					onclick={save}
 					disabled={!doc || saving}
-					title="Save this report as a view in the model, to change what it covers"
+					title="Save this report as a view"
 				>
 					<BookmarkPlus size={16} aria-hidden="true" /><span>Save to model</span>
 				</button>
@@ -460,7 +460,7 @@
 							<button
 								type="button"
 								onclick={() => showView(def)}
-								title="Show the view def that lists this report's chapters, in its SysML file"
+								title="Show the view def in its SysML file"
 								><Code size={13} aria-hidden="true" /><code>view def {def.name}</code></button
 							>
 						</p>

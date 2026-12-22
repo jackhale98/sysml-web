@@ -270,7 +270,7 @@
 						<button type="button" class="card trade" onclick={() => (ui.create = { kind: 'dsm' })}>
 							<span class="glyph"><Grid3x3 size={18} aria-hidden="true" /></span>
 							<strong>Dependency matrix (DSM)</strong>
-							<small>Parts, steps or requirements against each other: what links to what.</small>
+							<small>What links to what</small>
 						</button>
 					{/if}
 					{#if g.id === 'analysis'}
@@ -281,14 +281,12 @@
 						>
 							<span class="glyph"><Scale size={18} aria-hidden="true" /></span>
 							<strong>Trade study</strong>
-							<small>Compare alternatives on weighted criteria and rank them.</small>
+							<small>Options ranked on weighted criteria</small>
 						</button>
 						<button type="button" class="card trade" onclick={() => (ui.create = { kind: 'fmea' })}>
 							<span class="glyph"><ShieldAlert size={18} aria-hidden="true" /></span>
 							<strong>FMEA worksheet</strong>
-							<small
-								>What can fail, what follows, and how serious, likely and detectable it is.</small
-							>
+							<small>Failure modes and ratings</small>
 						</button>
 						<button
 							type="button"
@@ -297,7 +295,7 @@
 						>
 							<span class="glyph"><TriangleAlert size={18} aria-hidden="true" /></span>
 							<strong>Hazard log</strong>
-							<small>Hazards, the harms they can cause and the risk controls on them.</small>
+							<small>Hazards, harms and controls</small>
 						</button>
 					{/if}
 				</div>
@@ -311,7 +309,7 @@
 			label={coverPrompt(kind)}
 			selectable={(e, q) =>
 				canCover(kind, { qualifiedName: q, kind: e.kind, isDefinition: e.isDefinition })}
-			empty="The model has nothing this view can show yet: add it first, in a diagram or the text."
+			empty="Nothing to show yet."
 		/>
 		{#if kind.optional}
 			<p class="hint">Choose nothing to cover the whole model.</p>
@@ -342,7 +340,7 @@
 		</div>
 		<label class="field">
 			<span class="name">Description <small class="hint">(optional)</small></span>
-			<textarea bind:value={doc} rows="2" placeholder="What it shows, and for whom."></textarea>
+			<textarea bind:value={doc} rows="2"></textarea>
 		</label>
 		{#if kind.table && columns.length}
 			<details class="columns">

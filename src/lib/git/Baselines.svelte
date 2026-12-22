@@ -107,10 +107,7 @@
 			</button>
 		{/if}
 	</div>
-	<p class="muted">
-		A baseline freezes the model under a name at a design review (SRR, PDR, CDR…), so you can see
-		what changed since.
-	</p>
+	<p class="muted">A named version, e.g. PDR.</p>
 
 	{#if error}
 		<p class="alert" role="alert"><CircleAlert size={16} aria-hidden="true" /> {error}</p>
@@ -156,7 +153,7 @@
 								<button type="button" class="danger" onclick={() => void remove(b)}>
 									Remove
 								</button>
-								<button type="button" onclick={() => (confirming = null)}>Keep</button>
+								<button type="button" onclick={() => (confirming = null)}>Cancel</button>
 							</div>
 						</div>
 					{:else}
@@ -236,11 +233,9 @@
 						? ` as ${tagName(name)}`
 						: ''}, for everyone with the repository.
 				{:else if folder}
-					Keeps a copy of the files as they are now with the project in this browser. Nothing is
-					written to the folder. To share baselines with your team, save the project to GitHub.
+					Kept in this browser; nothing is written to the folder. Save to GitHub to share it.
 				{:else}
-					Keeps a copy of the files as they are now with the project in this browser. To share
-					baselines with your team, save the project to GitHub.
+					Kept in this browser. Save to GitHub to share it.
 				{/if}
 			</p>
 		</form>

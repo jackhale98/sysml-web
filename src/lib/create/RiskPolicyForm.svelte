@@ -186,9 +186,8 @@
 >
 	{#if steps[step]?.id === 'zones'}
 		<p class="hint">
-			Your organisation decides which risks it accepts (ISO 14971). Choose a zone, then tap or drag
-			across the cells it covers. The risk matrix and the worksheets' Acceptability column follow.
-			{#if policy && !policy.zones}Your risk library has no policy yet: saving adds it.{/if}
+			Choose a zone, then tap or drag across the cells it covers.
+			{#if policy && !policy.zones}Saving adds a policy to your risk library.{/if}
 		</p>
 		<div class="segmented brushes" role="radiogroup" aria-label="Zone to paint">
 			{#each levels as zone (zone)}
@@ -260,8 +259,7 @@
 		</details>
 	{:else if steps[step]?.id === 'bands'}
 		<p class="hint">
-			The risk priority number (severity × likelihood × detection, 1 to 1000) falls in a band. Each
-			band starts where you say; the worksheets show it beside the RPN.
+			The risk priority number (severity × likelihood × detection, 1 to 1000) falls in a band.
 		</p>
 		<div class="bands">
 			{#each bands as band (band.name)}
@@ -285,18 +283,15 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="hint">
-			Both figures stay on every worksheet; this says which comes first and how the lines are
-			sorted.
-		</p>
+		<p class="hint">Which comes first on worksheets and sorts the lines.</p>
 		<div class="cards" role="radiogroup" aria-label="Lead with">
 			<label class="card">
 				<input type="radio" name="{uid}-lead" value="actionPriority" bind:group={lead} />
 				<span>
 					<strong>Action priority</strong>
 					<small
-						>High, medium or low from the AIAG-VDA table, which weighs severity first. Lines sort by
-						it, then by RPN. Recommended by AIAG-VDA.</small
+						>High, medium or low from the AIAG-VDA table. Lines sort by it, then by RPN. Recommended
+						by AIAG-VDA.</small
 					>
 				</span>
 			</label>

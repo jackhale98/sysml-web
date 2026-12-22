@@ -67,13 +67,14 @@ export function viewTitle(name: string): string {
 		.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
 		.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
 		.split(/\s+/);
-	return words
+	const title = words
 		.map((w, i) => {
 			const lower = w.toLowerCase();
 			if (ACRONYMS.has(lower) || (w.length > 1 && w === w.toUpperCase())) return w.toUpperCase();
 			return i === 0 ? w[0]!.toUpperCase() + w.slice(1) : lower;
 		})
 		.join(' ');
+	return title.replace('Fussell vesely', 'Fussell-Vesely');
 }
 
 /**
@@ -90,6 +91,10 @@ export function breakable(text: string): string[] {
 
 /** Abbreviations engineers write in capitals, even when a name is camel case (`fmeaWorksheet`). */
 const ACRONYMS = new Set([
+	'tbc',
+	'tbd',
+	'tbr',
+	'mtbf',
 	'fmea',
 	'icd',
 	'bom',

@@ -102,7 +102,7 @@ export const HELP: HelpSection[] = [
 				blocks: [
 					'The **text** is the model. Every **diagram** and **table** is drawn from it, so they never disagree: add a part in a diagram and the line appears in the text; change a cell in a table and the text changes too.',
 					'Open a model file to see its text and its diagram side by side (**Split**), or choose **Text** or **Diagram** at the top right. On a phone, a file opens as its diagram; **Text** is one tap away, for reading: **Edit text** (bottom right) turns typing on, and **Done** puts the keyboard away.',
-					'You don’t have to write SysML. **Add** in a diagram, the forms in the details panel and **New view** write it for you, and show you the text they write, so you learn it as you go.'
+					'You don’t have to write SysML. **Add** in a diagram, the forms in the details panel and **New view** write it for you and show the text they write.'
 				]
 			},
 			{
@@ -132,7 +132,7 @@ export const HELP: HelpSection[] = [
 				keywords: 'home inspector selection problems status bar',
 				blocks: [
 					'The **Overview** shows the project at a glance: what the model has, how many requirements are met and tested, and any problems.',
-					'Select anything (in a diagram, a table, the text or the explorer) and the **details panel** shows what it is, in plain words, with its values and links. On a phone, the details slide up from the bottom.',
+					'Select anything (in a diagram, a table, the text or the explorer) and the **details panel** shows what it is, with its values and links. On a phone, the details slide up from the bottom.',
 					'In the explorer’s model tree, each element has a menu: its **⋯** button, a right-click, or a long press on a phone. It can **Duplicate** the element, **Rename** it (references to it follow), **Show in text**, or **Delete from model** (after saying what else uses it).',
 					'Its **Related elements** say what it refers to (its type, what it specializes, satisfies or is connected to), what refers to it, and where it is. Choose one to go to it: a quick answer to “what uses this?”.',
 					'Give a value with its unit, such as `2 [kg]`, here or in a table. If the package doesn’t know that unit yet, its import (`private import SI::*;`) is added with the value, and one **Undo** takes both back.',
@@ -145,8 +145,7 @@ export const HELP: HelpSection[] = [
 	{
 		id: 'concepts',
 		title: 'Ideas in plain words',
-		intro:
-			'SysML has its own words for things engineers already know. Here they are, as the details panel explains them.',
+		intro: 'SysML’s own words for things engineers already know.',
 		topics: [
 			{
 				id: 'definition-usage',
@@ -304,7 +303,7 @@ export const HELP: HelpSection[] = [
 	{
 		id: 'how-do-i',
 		title: 'How do I…',
-		intro: 'Short answers to the common jobs, each with a button that starts it.',
+		intro: 'Each with a button that starts it.',
 		topics: [
 			{
 				id: 'add-part',
@@ -425,7 +424,7 @@ export const HELP: HelpSection[] = [
 						]
 					},
 					'Any unit of the same kind works: a tolerance in g on a mass in kg. The value itself stays what the budgets add up and what the checks are decided with.',
-					'Budgets then show each total’s **Likely range** (90 % of cases fall inside it) and, where a requirement sets a limit, the share of cases **Within limit**. Design checks say how often they are met, such as “Met in 98.8 % of cases”. The app works this out by trying 10,000 combinations of the values that vary (a Monte Carlo simulation), the same ones each time, so the numbers don’t change unless the model does. Each part varies on its own: four motors are four separate draws. A model without such values looks as it always has.'
+					'Budgets then show each total’s **Likely range** (90 % of cases fall inside it) and, where a requirement sets a limit, the share of cases **Within limit**. Design checks say how often they are met, such as “Met in 98.8 % of cases”. The app works this out by trying 10,000 combinations of the values that vary (a Monte Carlo simulation), the same ones each time, so the numbers don’t change unless the model does. Each part varies on its own: four motors are four separate draws. '
 				],
 				action: { action: 'uncertainty', label: 'Add the uncertainty library' }
 			},
@@ -506,7 +505,7 @@ export const HELP: HelpSection[] = [
 				keywords:
 					'dsm design structure matrix dependency n2 n-squared interface chart modules clustering coupling change impact functional requirement derivation',
 				blocks: [
-					'A **dependency matrix** (DSM) lists the same parts down the side and across the top. The cell in a part’s row and another’s column shows how the first leads to the second: a connection, an item passed along a flow, a binding. Read across a row for what a part affects, down a column for what it depends on. An **N² chart** is the same grid with the interfaces and items named in the cells. It is read from the model, so it is always up to date.',
+					'A **dependency matrix** (DSM) lists the same parts down the side and across the top. The cell in a part’s row and another’s column shows how the first leads to the second: a connection, an item passed along a flow, a binding. Read across a row for what a part affects, down a column for what it depends on. An **N² chart** is the same grid with the interfaces and items named in the cells. ',
 					{
 						steps: [
 							'**New DSM** (in **Make something new**, **New view** or the search box): choose a part DSM, an N² chart, a functional DSM (the steps of a process) or a requirement DSM (which requirements are derived from which).',
@@ -583,9 +582,9 @@ export const HELP: HelpSection[] = [
 				keywords:
 					'git commit push share team branch pull request backup review changes diff compare get latest',
 				blocks: [
-					'**Save to GitHub…** in the project menu connects the project to a repository and saves your changes there, with a note of what changed. Others can then open it from GitHub, and you can start a branch or propose changes for review. No git know-how needed.',
+					'**Save to GitHub…** in the project menu connects the project to a repository and saves your changes there, with a note of what changed. Others can then open it from GitHub, and you can start a branch or propose changes for review. ',
 					'Once a project is on GitHub, the project menu also has **Get latest** (bring in what others saved; where you both changed a file, choose whose to keep), **Propose changes…** (a pull request) and **Open on GitHub**. Sign in with GitHub, or connect with an access token; **Settings** › **Accounts** can hold more than one account. For a GitHub Enterprise Server, enter its address under **Settings** › **Accounts** first, then connect with an access token made on that server: the token goes only there.',
-					'**Review changes** in the project menu says what changed in the model, in plain words: requirements, design, behaviour, verification and risk, with the checks and budgets the change affects first. A changed or removed requirement or risk control names what relies on it: what satisfies it, its mitigations, the tests that verify it, the requirements derived from it and the FMEA lines that name it. Compare with what is not on GitHub yet, a branch, an earlier version or a proposal; diagrams and tables mark what changed. In a project kept only in this browser, **Mark as reviewed** sets the version later changes are compared with.'
+					'**Review changes** in the project menu says what changed in the model: requirements, design, behaviour, verification and risk, with the checks and budgets the change affects first. A changed or removed requirement or risk control names what relies on it: what satisfies it, its mitigations, the tests that verify it, the requirements derived from it and the FMEA lines that name it. Compare with what is not on GitHub yet, a branch, an earlier version or a proposal; diagrams and tables mark what changed. In a project kept only in this browser, **Mark as reviewed** sets the version later changes are compared with.'
 				],
 				action: { action: 'save-github', label: 'Save to GitHub' }
 			},
@@ -595,7 +594,7 @@ export const HELP: HelpSection[] = [
 				keywords:
 					'baseline freeze design review srr pdr cdr milestone tag version snapshot since changed compare release',
 				blocks: [
-					'A baseline freezes the model under a name at a design review, such as SRR, PDR or CDR, so everything afterwards can be judged against it. Open **Source control** (the branch button at the top) and find **Baselines**.',
+					'A baseline freezes the model under a name at a design review, such as SRR, PDR or CDR. Open **Source control** (the branch button at the top) and find **Baselines**.',
 					{
 						steps: [
 							'Under **Mark a baseline**, give it a name and the date it stands for, and a description if you like, then choose **Mark baseline**.',
@@ -614,7 +613,7 @@ export const HELP: HelpSection[] = [
 				keywords:
 					'json interchange kerml export import api server syson pilot omg rest cors kpar other tool standard library open save merge conflict keep mine theirs',
 				blocks: [
-					'Other SysML v2 tools read and write models in three ways, and Tessera does all three. Your SysML text stays the source of truth: what comes in is written as text, and what goes out is made from it.',
+					'There are three ways to exchange a model with other SysML v2 tools. What comes in is written as SysML text; what goes out is made from it.',
 					{
 						list: [
 							'**A .kpar file**: the project’s SysML text in one archive. **Download as .kpar** in the project menu writes one; **Import** on **Your projects** opens one. Everything comes across exactly as written. If your project uses the built-in `ModelViews` or `Reporting` library without holding it, the archive includes it, so other tools can read the archive too. On import, a file whose path leads outside the project, a file the archive holds twice or one that fails the archive’s own check is named; an archive that would unpack to more than 256 MB isn’t opened.',
@@ -629,7 +628,7 @@ export const HELP: HelpSection[] = [
 							'**Save to server**: Tessera reads the branch’s latest version, matches your elements to the server’s and saves only what differs, as one commit. What the server has and your project doesn’t is removed in that commit; earlier commits keep it. Then it reads the branch back: if the server didn’t keep something, it says what, instead of “Saved”. SysON keeps changes to elements it has but not new elements: with SysON, removals go only once the new elements are seen kept, so nothing is lost there.'
 						]
 					},
-					'If someone else saved to the branch since you opened the project from the server (or last saved it there), saving merges first. Their changes come into your project, as one step you can undo, and yours go to the server on top of theirs. Where you both changed the same element differently, or one of you removed something the other changed, both versions are shown in plain words: choose **Keep mine** or **Keep theirs** for each (or **Keep all mine**, **Keep all theirs**). Nothing is written until you save, and the result says what came in and what was sent.',
+					'If someone else saved to the branch since you opened the project from the server (or last saved it there), saving merges first. Their changes come into your project, as one step you can undo, and yours go to the server on top of theirs. Where you both changed the same element differently, or one of you removed something the other changed, both versions are shown: choose **Keep mine** or **Keep theirs** for each (or **Keep all mine**, **Keep all theirs**). Nothing is written until you save, and the result says what came in and what was sent.',
 					'The merge works on the model, not on your text: your files keep their notes and layout, and a new element of theirs is added where it belongs. An element they changed is written again the way the formatter writes it, so `//` notes and layout inside it don’t come through; the review names those elements first.',
 					'The browser talks to the server directly (there is no Tessera server in between), so the server must allow this page. It answers `OPTIONS` requests and sends `Access-Control-Allow-Origin` with this page’s address (or `*`), `Access-Control-Allow-Headers: Authorization, Content-Type`, `Access-Control-Allow-Methods: GET, POST` and `Access-Control-Expose-Headers: Link` (for long lists). If it doesn’t, Tessera says so: ask whoever runs it. A token stays on this device and goes only to its server.'
 				],
@@ -752,7 +751,7 @@ export const HELP: HelpSection[] = [
 	{
 		id: 'data',
 		title: 'Where’s my data?',
-		intro: 'Plainly: on your device, unless you choose to put it somewhere else.',
+		intro: 'On your device, unless you choose to put it somewhere else.',
 		topics: [
 			{
 				id: 'where-data',

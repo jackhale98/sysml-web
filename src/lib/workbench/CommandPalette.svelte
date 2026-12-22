@@ -316,7 +316,9 @@
 		{/if}
 
 		<div class="visually-hidden" role="status">
-			{results.length === 0 ? 'No results' : `${results.length} results`}
+			{results.length === 0
+				? 'No results'
+				: `${results.length} ${results.length === 1 ? 'result' : 'results'}`}
 		</div>
 
 		<div class="footer" aria-hidden="true">

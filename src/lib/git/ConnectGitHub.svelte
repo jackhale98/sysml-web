@@ -84,17 +84,8 @@
 
 {#snippet tokenForm(fallback: boolean)}
 	<form class="connect" class:fallback onsubmit={connect}>
-		{#if fallback}
-			<p class="intro">
-				Rather not sign in? Give Tessera an <strong>access token</strong> instead: a password just for
-				this app, limited to the repositories you choose.
-			</p>
-		{:else}
-			<p class="intro">
-				Tessera works with GitHub straight from your browser. To let it open and save your models,
-				give it an <strong>access token</strong>: a password just for this app, limited to the
-				repositories you choose.
-			</p>
+		{#if !fallback}
+			<p class="intro">GitHub needs an access token to open and save your models.</p>
 		{/if}
 		<ol class="steps">
 			<li>
@@ -102,8 +93,7 @@
 				<div>
 					<strong>Create a token on {enterprise ? apiHost : 'GitHub'}</strong>
 					<p>
-						The permissions are filled in for you: <em>Contents</em> and <em>Pull requests</em>,
-						read and write. Under <em>Repository access</em>, choose
+						The permissions are filled in. Under <em>Repository access</em>, choose
 						<em>Only select repositories</em> and pick the ones with your models.
 					</p>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
@@ -157,8 +147,8 @@
 		<p class="privacy" id="{uid}-privacy">
 			<Lock size={13} aria-hidden="true" />
 			<span>
-				The token stays in this browser and is only ever sent to <code>{apiHost}</code>. Sign out
-				any time in Settings → Accounts.
+				Kept only in this browser and sent only to <code>{apiHost}</code>. Sign out in Settings →
+				Accounts.
 			</span>
 		</p>
 	</form>
@@ -166,9 +156,9 @@
 
 {#snippet anotherNote()}
 	<p class="another" id="{uid}-another">
-		GitHub signs in whichever account is signed in on github.com in this browser. To add a different
-		account, <strong>sign out of GitHub in the browser first</strong> (or switch accounts there), or
-		use an <strong>access token</strong> made for the other account.
+		GitHub signs in whichever account is open on github.com. To add a different one, <strong
+			>sign out of GitHub in the browser first</strong
+		>, or use an <strong>access token</strong> made for that account.
 	</p>
 {/snippet}
 
@@ -177,10 +167,7 @@
 		{#if another}
 			{@render anotherNote()}
 		{:else}
-			<p class="intro">
-				Sign in with GitHub to open your models and save them back. You choose which repositories
-				Tessera can use.
-			</p>
+			<p class="intro">You choose which repositories Tessera can use.</p>
 		{/if}
 		<button
 			type="button"
@@ -201,10 +188,7 @@
 			</p>{/if}
 		<p class="privacy" id="{uid}-how">
 			<Lock size={13} aria-hidden="true" />
-			<span>
-				You'll confirm on GitHub, then come straight back here. Your sign-in is kept only in this
-				browser; sign out any time in Settings → Accounts.
-			</span>
+			<span> Kept only in this browser. Sign out in Settings → Accounts. </span>
 		</p>
 		<details class="other">
 			<summary><ChevronRight size={15} aria-hidden="true" /> Use an access token instead</summary>

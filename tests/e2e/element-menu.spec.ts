@@ -87,7 +87,7 @@ test('the tree’s element menu duplicates, renames, shows in text and deletes',
 	await expect(
 		dialog(page).getByRole('heading', { name: 'Delete Spare from the model?' })
 	).toBeVisible();
-	await expect(dialog(page)).toContainText('Nothing else in the model refers to it.');
+	await expect(dialog(page)).toContainText('Nothing else uses it.');
 	await expectAccessible(page, 'the delete dialog');
 	await dialog(page).getByRole('button', { name: 'Delete' }).click();
 	await expect(dialog(page)).toBeHidden();

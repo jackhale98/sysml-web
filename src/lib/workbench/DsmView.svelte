@@ -320,7 +320,7 @@
 		{@const outside = m.outside.filter((o) => o.item === row && kinds.includes(o.kind))}
 		<p class="detail-head">
 			<strong>{itemPathLabel(m, row)}</strong>
-			{#if item.type}<span class="muted">a {item.type}</span>{/if}
+			{#if item.type}<span class="muted">{item.type}</span>{/if}
 			<span class="muted"
 				>· leads to {links?.out[row]?.size ?? 0} · comes from {links?.in[row]?.size ?? 0}</span
 			>
@@ -392,7 +392,7 @@
 					>
 				</div>
 			{:else}
-				<p class="muted">Select the cell to connect them.</p>
+				<p class="muted">Select to connect them.</p>
 			{/if}
 		{:else}
 			<p class="muted">{why}</p>
@@ -506,16 +506,11 @@
 				</p>
 				{#if info && !editable}
 					<p class="muted">
-						This is the library’s definition: what you choose here is shown, not saved. Make a view
-						of it with New DSM to keep the choices.
+						Choices here aren’t saved. Use New DSM to make a view that keeps them.
 					</p>
 				{/if}
 				{#if order === 'clustered'}
-					<p class="note">
-						<strong>Suggested modules</strong> put {noun[1]} that are linked to each other next to each
-						other, and outline the groups with more links inside than between them. It is a suggestion
-						from the links alone: check it against what you know.
-					</p>
+					<p class="note">Outlined groups have more links inside than between them.</p>
 				{/if}
 				{#if impact && impactFrom !== null}
 					<div class="impact-banner" role="status">
@@ -556,9 +551,7 @@
 					{ label: 'About views', run: () => ui.showHelp('concept-view') }
 				]}
 			>
-				The view lists the {noun[1]} it exposes. Change its <code>expose</code> lines to name the
-				element whose
-				{noun[1]} to compare.
+				Change its <code>expose</code> lines to choose the {noun[1]} to compare.
 			</EmptyState>
 		{:else if ui.phone && !gridOnPhone}
 			<DsmList
@@ -578,16 +571,14 @@
 				onconnect={chooseTarget}
 			/>
 		{:else}
-			<div class="detail" aria-live="polite">
+			<div class="detail" class:idle={!shown} aria-live="polite">
 				{#if shown}
 					{@render cellDetail(shown.row, shown.column)}
 				{:else}
 					<p class="muted hint">
-						Read across a row for what it leads to, down a column for what leads to it. {ui.phone
-							? 'Tap a cell for its links'
-							: 'Point at or select a cell for its links'}{matrix.elements === 'parts'
-							? '; choose an empty one to connect two parts'
-							: ''}.
+						Row → column.{matrix.elements === 'parts'
+							? ' Select an empty cell to connect two parts.'
+							: ''}
 					</p>
 				{/if}
 			</div>
@@ -611,16 +602,13 @@
 			/>
 			<ul class="legend" aria-label="What the marks mean">
 				{#if matrix.cells === 'names'}
-					<li>
-						Each cell: the interfaces between the two parts, and the items that pass from the row's
-						part to the column's.
-					</li>
+					<li>Interfaces and items, row → column</li>
 				{:else}
 					{#each matrix.available.filter((k) => kinds.includes(k)) as kind (kind)}
 						<li>{@render mark(kind)} {KIND_WORDS[kind].legend}</li>
 					{/each}
 				{/if}
-				<li><span class="mark diag" aria-hidden="true"></span> the element itself</li>
+
 				{#if kinds.includes('connection')}
 					<li>
 						<span class="mark untyped" aria-hidden="true"><TriangleAlert size={11} /></span> no interface
@@ -647,11 +635,7 @@
 </section>
 
 {#if ui.phone && matrix}
-	<SheetDialog
-		bind:open={settingsOpen}
-		title="What counts, and the order"
-		description={editable ? 'Saved in the view, so the matrix stays part of the model.' : undefined}
-	>
+	<SheetDialog bind:open={settingsOpen} title="What counts, and the order">
 		<div class="sheet-settings">{@render settings()}</div>
 		{#snippet footer()}
 			<button type="button" class="done" onclick={() => (settingsOpen = false)}>Done</button>
@@ -660,7 +644,6 @@
 	<SheetDialog
 		bind:open={pickerOpen}
 		title="Connect {connectFrom !== null ? itemLabel(matrix.items[connectFrom]!) : ''} to…"
-		description="Choose the part to connect it to."
 	>
 		<ul class="targets">
 			{#each arrangement?.order ?? [] as i (i)}
@@ -931,6 +914,14 @@
 		border-radius: var(--radius-md);
 		background: var(--surface);
 		font-size: var(--text-sm);
+	}
+	/* Nothing chosen: a caption at the grid's edge, without the box. */
+	.detail.idle {
+		display: flex;
+		align-items: flex-end;
+		border-color: transparent;
+		background: none;
+		box-shadow: none;
 	}
 	.detail-head .muted {
 		margin-left: 0.3em;

@@ -382,7 +382,7 @@
 					<p class="sub">
 						<span class="kw">«part»</span>
 						{#if pkg}in {pkg}{/if} · {sys.parts.length} machines on one clock
-						{#if sys.doc}<span class="doc"> · {sys.doc}</span>{/if}
+						{#if sys.doc}<span class="doc"> · {sys.doc.replace(/`/g, '')}</span>{/if}
 					</p>
 				</div>
 			</div>

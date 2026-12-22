@@ -367,9 +367,6 @@
 					<option value="" disabled>Choose a part</option>
 					{#each partOptions as q (q)}<option value={q}>{shortName(q)}</option>{/each}
 				</select>
-				<small class="hint"
-					>It must meet the requirement; its values are checked against the limit.</small
-				>
 			</label>
 		{/if}
 		{#if numbers.length}
@@ -420,14 +417,13 @@
 				</p>
 			{:else if unvalued}
 				<p class="note">
-					{unvalued} has no {words(chosen)} yet: give it one (in its details) and the checks will say
-					whether it meets the limit.
+					{unvalued} has no {words(chosen)} yet, so it can’t be checked.
 				</p>
 			{/if}
 		{:else if !onRequirement || subject || partChoice}
 			<p class="note">
-				{onRequirement ? 'What it is about' : element?.label} has no values that are numbers yet. Give
-				it one (an attribute such as mass) first.
+				{onRequirement ? 'What it is about' : element?.label} has no number values yet. Add one first,
+				such as mass.
 			</p>
 		{/if}
 		{#if onRequirement && subject && needsPart}
@@ -437,7 +433,7 @@
 					<option value="">None yet</option>
 					{#each partOptions as q (q)}<option value={q}>{shortName(q)}</option>{/each}
 				</select>
-				<small class="hint">Without one the check can’t say yet whether it is met.</small>
+				<small class="hint">Needed for the check to give a result.</small>
 			</label>
 		{/if}
 	{:else}
@@ -465,7 +461,7 @@
 				</select>
 			</label>
 		{:else}
-			<p class="note">{element?.label} must meet it: the design checks show whether it does.</p>
+			<p class="note">{element?.label} must meet it.</p>
 		{/if}
 	{/if}
 </CreateDialog>

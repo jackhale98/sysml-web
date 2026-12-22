@@ -50,7 +50,7 @@ export const FMEA_KINDS: readonly FmeaKind[] = [
 		id: 'design',
 		label: 'Design FMEA',
 		short: 'DFMEA',
-		description: 'How the parts of a design can fail, and what each failure does.',
+		description: 'How parts can fail, and the effects',
 		literal: 'design',
 		worksheet: 'DesignFmeaWorksheet',
 		element: 'part',
@@ -67,7 +67,7 @@ export const FMEA_KINDS: readonly FmeaKind[] = [
 		id: 'process',
 		label: 'Process FMEA',
 		short: 'PFMEA',
-		description: 'How the steps of a process can go wrong: making, assembling, servicing.',
+		description: 'What can go wrong in making, assembling or servicing',
 		literal: 'process',
 		worksheet: 'ProcessFmeaWorksheet',
 		element: 'process step',
@@ -84,8 +84,7 @@ export const FMEA_KINDS: readonly FmeaKind[] = [
 		id: 'use',
 		label: 'Use FMEA',
 		short: 'uFMEA',
-		description:
-			'The mistakes a user can make in each task, or foreseeable misuse, and what follows.',
+		description: 'Use errors and foreseeable misuse',
 		literal: "'use'",
 		worksheet: 'UseFmeaWorksheet',
 		element: 'task',
@@ -209,7 +208,7 @@ export function fmeaPackageText(spec: FmeaSheetSpec): string {
 	const covers = spec.covers.length ? ` of ${listWords(spec.covers)}` : '';
 	const doc =
 		spec.note?.trim() ||
-		`${spec.kind.label}${covers}: ${spec.kind.description[0]!.toLowerCase()}${spec.kind.description.slice(1)}`;
+		`${spec.kind.label}${covers}: ${spec.kind.description[0]!.toLowerCase()}${spec.kind.description.slice(1)}.`;
 	const lines = [
 		`package ${sysmlName(spec.packageName)} {`,
 		`    ${docComment(`${doc} One @Fmea line per ${spec.kind.id === 'use' ? 'use error' : 'failure mode'}.`)}`,

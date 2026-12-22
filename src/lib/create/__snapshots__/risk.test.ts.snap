@@ -3,7 +3,7 @@
 exports[`on a new Small system project > a first design FMEA brings the risk libraries, and its worksheet opens empty 1`] = `
 "// risk/FlashlightDesignFMEA.sysml
 package FlashlightDesignFMEA {
-    doc /* Design FMEA of flashlight: how the parts of a design can fail, and what each failure does. One @Fmea line per failure mode. */
+    doc /* Design FMEA of flashlight: how parts can fail, and the effects. One @Fmea line per failure mode. */
 
     private import RiskAnalysis::*;
     private import FlashlightDesign::flashlight;
@@ -88,7 +88,7 @@ view batteryFMEAMatrix : RiskMatrix {
 
 exports[`the generators > write a sheet, its view, a line and a hazard as the demo writes them 1`] = `
 "package PumpDesignFmea {
-    doc /* Design FMEA of pump: how the parts of a design can fail, and what each failure does. One @Fmea line per failure mode. */
+    doc /* Design FMEA of pump: how parts can fail, and the effects. One @Fmea line per failure mode. */
 
     private import RiskAnalysis::*;
     private import Pump::pump;

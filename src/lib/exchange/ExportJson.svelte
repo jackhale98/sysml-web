@@ -75,7 +75,7 @@
 <SheetDialog
 	bind:open
 	title="Download as SysML v2 JSON"
-	description="The standard element JSON other SysML v2 tools and API servers read."
+	description="For other SysML v2 tools and API servers."
 	testid="export-json"
 >
 	{#snippet icon()}<FileJson size={20} aria-hidden="true" />{/snippet}
@@ -93,10 +93,8 @@
 				<li>
 					{#if r.libraryElements}Every reference resolves within the file.{:else}{fmt(
 							r.libraryReferences
-						)} references point at the standard library by its standard ids, which every SysML v2 tool
-						knows.{/if}
+						)} references point at the standard library.{/if}
 				</li>
-				<li>Ids stay the same from one download to the next while names and files stay put.</li>
 			</ul>
 			{#if r.leftOut.length}
 				<div class="xc-note warn">
@@ -136,33 +134,26 @@
 				<label class="xc-option">
 					<input type="radio" name="{uid}-scope" value="model" bind:group={scope} />
 					<strong>Only my model</strong>
-					<span
-						>The elements of your files. References to the standard library use its standard ids,
-						which other tools know.</span
-					>
+					<span>Links to the standard library by its standard ids</span>
 				</label>
 				<label class="xc-option">
 					<input type="radio" name="{uid}-scope" value="library" bind:group={scope} />
 					<strong>Include the standard library</strong>
-					<span
-						>About 91,000 more elements (tens of MB), so the file stands on its own. Takes a while;
-						best on a computer.</span
-					>
+					<span>About 91,000 more elements (tens of MB). Takes a while.</span>
 				</label>
 			</fieldset>
 			<label class="xc-option">
 				<input type="checkbox" bind:checked={withDerived} disabled={phase.kind === 'working'} />
 				<strong>Add derived properties</strong>
 				<span
-					>Names, owners and the like, worked out, plus implied relationships: every property the
-					OMG schema lists. For tools that don't work them out themselves; about twice the size.</span
+					>Every property in the OMG schema, for tools that need them. About twice the size.</span
 				>
 			</label>
 			{#if onhelp}
 				<p class="xc-muted">
-					What comes across and what doesn't: <button type="button" class="link" onclick={onhelp}
-						>Exchange models with other tools</button
-					>.
+					<button type="button" class="link" onclick={onhelp}
+						>What comes across and what doesn't</button
+					>
 				</p>
 			{/if}
 		</div>

@@ -658,7 +658,7 @@
 					<p class="sub">
 						<span class="kw">«state def»</span>
 						{#if pkg}in {pkg}{/if}
-						{#if def.doc}<span class="doc"> · {def.doc}</span>{/if}
+						{#if def.doc}<span class="doc"> · {def.doc.replace(/`/g, '')}</span>{/if}
 					</p>
 				</div>
 			</div>
@@ -679,7 +679,7 @@
 				{#if changed}
 					<div class="callout info" role="status">
 						<RefreshCw size={16} aria-hidden="true" />
-						<p>The model changed since this run started. Restart to emulate the new version.</p>
+						<p>The model changed since this run started. Restart to run the new version.</p>
 						<button type="button" class="callout-action" onclick={restart}>Restart</button>
 					</div>
 				{/if}

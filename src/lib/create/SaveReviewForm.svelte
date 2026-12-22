@@ -74,10 +74,6 @@
 	finishLabel="Save view"
 	onfinish={finish}
 >
-	<p class="hint">
-		The view shows the rows of {request.about} that pass the filters, for everyone who opens the project.
-		It is written in the model, so another SysML tool reads the same condition.
-	</p>
 	<label class="field">
 		<span class="name">Name</span>
 		<!-- svelte-ignore a11y_autofocus -->
@@ -97,8 +93,7 @@
 	{/if}
 	{#if request.left.length}
 		<p class="note">
-			Left out: {request.left.join(', ')}. A view keeps number and level filters; text filters stay
-			a way of looking.
+			Not saved: {request.left.join(', ')}
 		</p>
 	{/if}
 </CreateDialog>

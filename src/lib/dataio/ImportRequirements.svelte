@@ -650,13 +650,6 @@
 
 		<div class="body">
 			{#if !source && !reqif}
-				<p class="intro">
-					Bring requirements in from Excel, Google Sheets or a CSV file, or from a ReqIF file
-					exported by DOORS, Polarion, Jama or another requirements tool. Each row (or ReqIF object)
-					becomes a
-					<code>requirement</code> in your SysML model, with its ID, title and text; you choose what each
-					column means next.
-				</p>
 				<label
 					class="drop"
 					class:dragging
@@ -698,8 +691,7 @@
 						rows="4"
 						bind:value={pasted}
 						{onpaste}
-						placeholder="Copy the rows in Excel or Google Sheets, with the heading row, and paste them here"
-					></textarea>
+						placeholder="Rows from Excel or Google Sheets, with the heading row"></textarea>
 					<button
 						type="button"
 						class="secondary"
@@ -993,13 +985,9 @@
 		overflow: auto;
 		overscroll-behavior: contain;
 	}
-	.intro,
 	.muted {
 		color: var(--text-2);
 		font-size: var(--text-sm);
-	}
-	.intro code {
-		color: var(--syntax-keyword);
 	}
 	.drop {
 		display: grid;

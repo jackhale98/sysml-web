@@ -85,7 +85,7 @@
 			<LoaderCircle size={14} class="spin" aria-hidden="true" /> Reading the changes…
 		</p>
 	{:else if summary.empty}
-		<p class="muted">No change to the model itself: only comments or layout changed.</p>
+		<p class="muted">Only comments or layout changed.</p>
 	{:else}
 		<ul>
 			{#each items.slice(0, SHOWN) as item (item.key)}

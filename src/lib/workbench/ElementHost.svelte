@@ -70,9 +70,7 @@
 	title={kind === 'rename'
 		? `Rename ${element?.label ?? ''}`
 		: `Delete ${element?.label ?? ''} from the model?`}
-	description={kind === 'rename'
-		? 'References to it are renamed too, in every file.'
-		: `Its text is removed from ${element?.file ?? 'its file'}, so it leaves every diagram and table. You can undo this.`}
+	description={kind === 'rename' ? 'References to it are renamed too.' : 'You can undo this.'}
 	size="sm"
 	closeLabel="Cancel"
 	testid="element-dialog"
@@ -104,9 +102,7 @@
 		{#if failed}<p class="error" role="alert">{failed}</p>{/if}
 	</form>
 	{#snippet footer()}
-		<button type="button" class="button" onclick={() => (open = false)}>
-			{kind === 'rename' ? 'Cancel' : 'Keep'}
-		</button>
+		<button type="button" class="button" onclick={() => (open = false)}> Cancel </button>
 		{#if kind === 'rename'}
 			<button type="submit" form="{uid}-form" class="primary" disabled={busy}>Rename</button>
 		{:else}

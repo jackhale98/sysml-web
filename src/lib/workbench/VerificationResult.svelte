@@ -169,9 +169,7 @@
 				placeholder="A link to the test report, or where it is kept"
 			/>
 			{#if result}
-				<p class="hint">
-					It replaces the result recorded now; the earlier one stays in the history.
-				</p>
+				<p class="hint">The earlier result stays in the history.</p>
 			{/if}
 			<div class="buttons">
 				<button type="submit" class="primary" disabled={busy}>Record</button>

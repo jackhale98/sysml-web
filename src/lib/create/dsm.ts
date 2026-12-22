@@ -51,8 +51,7 @@ export const DSM_KINDS: readonly DsmKind[] = [
 	{
 		id: 'parts',
 		label: 'Part DSM',
-		description:
-			'The parts of one element against each other: what connects to, passes items to or is bound to what.',
+		description: 'Connections, flows and bindings between parts',
 		definition: 'DependencyMatrix',
 		elements: 'parts',
 		kinds: ['connection', 'flow', 'binding'],
@@ -64,8 +63,7 @@ export const DSM_KINDS: readonly DsmKind[] = [
 	{
 		id: 'n2',
 		label: 'N² interface chart',
-		description:
-			'The parts on the diagonal, and in each cell the interfaces and items that pass between them.',
+		description: 'Parts on the diagonal, interfaces between them',
 		definition: 'InterfaceN2',
 		elements: 'parts',
 		kinds: ['connection', 'flow'],
@@ -77,8 +75,7 @@ export const DSM_KINDS: readonly DsmKind[] = [
 	{
 		id: 'actions',
 		label: 'Functional DSM',
-		description:
-			'The steps of a process against each other: which comes after which, and which passes items to which.',
+		description: 'Order and flows between the steps of a process',
 		definition: 'FunctionalDsm',
 		elements: 'actions',
 		kinds: ['succession', 'flow'],
@@ -90,8 +87,7 @@ export const DSM_KINDS: readonly DsmKind[] = [
 	{
 		id: 'requirements',
 		label: 'Requirement DSM',
-		description:
-			'Requirements against each other: which are derived from or refine which, to see what a change touches.',
+		description: 'Which requirements derive from or refine others',
 		definition: 'RequirementDsm',
 		elements: 'requirements',
 		kinds: ['derivation', 'refinement'],

@@ -364,8 +364,6 @@
 							>(opens GitHub in a new tab)</span
 						>
 					</a>
-				{:else}
-					<span class="sub">Keep versions, share and review</span>
 				{/if}
 			</div>
 			<button type="button" class="icon" aria-label="Close" onclick={() => (open = false)}>
@@ -412,10 +410,7 @@
 			{#if !pwa.online}
 				<p class="offline" role="status">
 					<WifiOff size={16} aria-hidden="true" />
-					<span
-						>You're offline. Your changes are saved in this browser; saving to and getting the
-						latest from GitHub wait until you're back online.</span
-					>
+					<span>You're offline. Your changes are saved in this browser.</span>
 				</p>
 			{/if}
 			{#if notice}
@@ -505,11 +500,7 @@
 						<CloudUpload size={30} />
 					</div>
 					<h3>This project is only in this browser</h3>
-					<p>
-						Connect it to a GitHub repository to keep every version, share it with your team and
-						propose changes for review. You'll see exactly what will be saved before anything is
-						sent.
-					</p>
+					<p>You review changes before they are sent.</p>
 					<button
 						type="button"
 						class="primary"
@@ -529,8 +520,8 @@
 					</h3>
 					<p class="muted">
 						Choose which version to keep for each. Nothing is overwritten until you finish.
-						{#if updatedCount}{updatedCount} other {updatedCount === 1 ? 'file' : 'files'} will simply
-							be updated from GitHub.{/if}
+						{#if updatedCount}{updatedCount} other {updatedCount === 1 ? 'file' : 'files'} will be updated
+							from GitHub.{/if}
 					</p>
 					<ConflictChoices
 						conflicts={pending.conflicts}
@@ -640,7 +631,8 @@
 												<button type="button" class="danger" onclick={() => discard(change.path)}
 													>Discard</button
 												>
-												<button type="button" onclick={() => (confirmDiscard = null)}>Keep</button>
+												<button type="button" onclick={() => (confirmDiscard = null)}>Cancel</button
+												>
 											</span>
 										{:else}
 											<button
@@ -680,7 +672,6 @@
 				>
 					<label for="{uid}-message">
 						<strong>Describe your changes</strong>
-						<small>so your team knows what changed and why</small>
 					</label>
 					<textarea
 						id="{uid}-message"
@@ -732,9 +723,7 @@
 						<span><strong>Work on a separate branch</strong>{@render term('create branch')}</span>
 					</summary>
 					<p class="muted">
-						A branch is a separate line of work. Changes saved there don't affect <strong
-							>{record.defaultBranch}</strong
-						> until they are reviewed and merged.
+						Changes saved there don't affect <strong>{record.defaultBranch}</strong> until they are merged.
 					</p>
 					<form class="inline" onsubmit={startBranch}>
 						<label for="{uid}-branch-name" class="visually-hidden">New branch name</label>
@@ -755,9 +744,7 @@
 						</button>
 					</form>
 					<p class="muted small" id="{uid}-branch-hint">
-						{#if newBranch}Will be named <code>{newBranch}</code>, starting from the version you
-							have. Your unsaved changes come along.{:else}Starts from the version you have; your
-							unsaved changes come along.{/if}
+						{#if newBranch}Named <code>{newBranch}</code>.{/if} Your unsaved changes come along.
 					</p>
 				</details>
 
@@ -780,23 +767,14 @@
 						</p>
 					{/if}
 					{#if onDefault}
-						<p class="muted">
-							Ask your team to review changes before they reach <strong
-								>{record.defaultBranch}</strong
-							>. Start a separate branch first (above), save your changes there, then propose them
-							here.
-						</p>
+						<p class="muted">Start a separate branch first (above) and save your changes there.</p>
 					{:else}
-						<p class="muted">
-							Ask your team to review the changes on <strong>{record.branch}</strong> and merge them into
-							another branch.
-						</p>
 						{#if changes.length}
 							<p class="warn-note">
 								<CircleAlert size={14} aria-hidden="true" />
 								{changes.length}
-								{changes.length === 1 ? 'change isn’t' : 'changes aren’t'} saved to GitHub yet; save them
-								first so they're part of the proposal.
+								{changes.length === 1 ? 'change isn’t' : 'changes aren’t'} saved to GitHub yet. Save first
+								to include them.
 							</p>
 						{/if}
 						<form class="stack" onsubmit={propose}>
@@ -869,7 +847,7 @@
 	bind:open={linkOpen}
 	title="Connect to a GitHub repository"
 	action="Connect"
-	intro="Pick the repository and branch to save this project to. Nothing is sent yet: you'll review the changes first."
+	intro="Pick a repository and branch. Nothing is sent until you have reviewed the changes."
 	resume="source-control"
 	run={link}
 />
@@ -932,8 +910,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.title a,
-	.sub {
+	.title a {
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
@@ -1305,7 +1282,6 @@
 	.save label {
 		display: grid;
 	}
-	.save label small,
 	label small {
 		color: var(--text-3);
 		font-size: var(--text-xs);

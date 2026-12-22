@@ -51,8 +51,8 @@
 	<p class="xc-note" role="status">
 		<GitMerge size={16} aria-hidden="true" />
 		<span
-			>Someone saved to <strong>{branch}</strong> since this project was opened from the server (or last
-			saved to it). Their changes come into this project; yours go to the server on top of theirs.</span
+			>Someone else saved to <strong>{branch}</strong>. Their changes come into this project; yours
+			go on top of theirs.</span
 		>
 	</p>
 
@@ -71,10 +71,7 @@
 					>
 				</div>
 			</div>
-			<p class="xc-muted">
-				You and they changed these differently. Choose which version each keeps; nothing is written
-				until you save.
-			</p>
+			<p class="xc-muted">Nothing is written until you save.</p>
 			<ul class="conflicts">
 				{#each plan.conflicts as c (c.id)}
 					<li class="conflict" data-testid="merge-conflict">
@@ -122,9 +119,7 @@
 			</ul>
 		{:else}
 			<p class="xc-muted">
-				{plan.conflicts.length
-					? 'Nothing besides the elements above.'
-					: 'Nothing new: what they changed, you changed the same way.'}
+				{plan.conflicts.length ? 'Nothing besides the elements above.' : 'Nothing new.'}
 			</p>
 		{/if}
 	</section>
@@ -141,7 +136,7 @@
 			<p class="xc-muted">
 				{plan.conflicts.length
 					? 'Nothing besides the elements above.'
-					: 'Nothing: the server has every change this project made.'}
+					: 'Nothing: the server has all your changes.'}
 			</p>
 		{/if}
 	</section>
@@ -151,8 +146,8 @@
 			<TriangleAlert size={16} aria-hidden="true" />
 			<div>
 				<p>
-					Some of what the server has can’t be written into your text exactly. Saving sends your
-					text as it then is, so the server’s version of these is replaced:
+					These can’t be written into your text exactly. Saving replaces the server’s version of
+					them:
 				</p>
 				<ul>
 					{#each differences.slice(0, 8) as d, i (i)}<li>{d}</li>{/each}
@@ -167,10 +162,8 @@
 			<TriangleAlert size={16} aria-hidden="true" />
 			<div>
 				<p>
-					The server holds the model, not your text, so the merge is made element by element. Your
-					files stay as you wrote them, except where their changes go in: a new element is added
-					where it belongs, and an element they changed is written again as the formatter writes it.
-					Notes written with <code>//</code>, blank lines and layout inside it don’t come through.
+					Elements they changed are written again: notes written with <code>//</code>, blank lines
+					and layout inside them are lost. The rest of your text stays as it is.
 				</p>
 				{#if rewritten.length}
 					<p>

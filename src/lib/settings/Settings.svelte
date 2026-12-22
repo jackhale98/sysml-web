@@ -39,7 +39,7 @@
 	import GitHubMark from '#lib/git/GitHubMark.svelte';
 	import { githubApi } from '#lib/git/github.ts';
 	import { takeResume } from '#lib/git/oauth.ts';
-	import { chooseRepositories, chooseRepositoriesUrl, SIGN_IN } from '#lib/git/signin.ts';
+	import { chooseRepositories, chooseRepositoriesUrl } from '#lib/git/signin.ts';
 	import {
 		deleteAllData,
 		isStoragePersisted,
@@ -322,7 +322,7 @@
 
 					<fieldset>
 						<legend>Density</legend>
-						<p class="help">How much fits on screen.</p>
+
 						<div class="segmented">
 							<label>
 								<input
@@ -347,7 +347,7 @@
 
 					<fieldset>
 						<legend>Motion</legend>
-						<p class="help">Animations when panels open and diagrams move.</p>
+
 						<div class="segmented">
 							<label>
 								<input
@@ -409,21 +409,19 @@
 					<label class="switch">
 						<span>
 							<strong>Wrap long lines</strong>
-							<small>Long lines continue on the next line instead of scrolling sideways.</small>
 						</span>
 						<input type="checkbox" role="switch" bind:checked={settings.lineWrapping} />
 					</label>
 					<label class="switch">
 						<span>
 							<strong>Line numbers</strong>
-							<small>Show the number of each line beside the text.</small>
 						</span>
 						<input type="checkbox" role="switch" bind:checked={settings.lineNumbers} />
 					</label>
 
 					<fieldset>
 						<legend>On phones, open a file as</legend>
-						<p class="help">Phones show one at a time; switch any time above the editor.</p>
+
 						<div class="segmented">
 							<label>
 								<input
@@ -448,24 +446,22 @@
 				{:else if section === 'projects'}
 					<section class="block">
 						<h3>Where your projects are kept</h3>
-						<p>
-							In <strong>this browser, on this device</strong>. Every change is saved here as you
-							work; nothing is uploaded to a Tessera server (there isn't one).
-						</p>
+						<p>In this browser, on this device only.</p>
 						<ul class="facts">
 							<li>
 								<GitHubMark size={15} />
 								<span>
-									Projects connected to <strong>GitHub</strong> are also saved to their repository
-									when you choose <em>Save to GitHub</em>.
+									GitHub projects: also in their repository, once you choose <strong
+										>Save to GitHub</strong
+									>.
 								</span>
 							</li>
 							<li>
 								<HardDrive size={15} aria-hidden="true" />
 								<span>
-									Projects opened from a <strong>folder</strong> are saved back to it when you
-									choose
-									<em>Save to folder</em>.
+									Folder projects: also in the folder, once you choose <strong
+										>Save to folder</strong
+									>.
 								</span>
 							</li>
 						</ul>
@@ -516,8 +512,7 @@
 							{:else}
 								<ShieldCheck size={18} aria-hidden="true" class="muted-icon" />
 								<p>
-									<strong>Not protected yet.</strong> When space runs low, the browser may clear sites'
-									data. Ask it to keep yours.
+									<strong>Not protected.</strong> When space runs low, the browser may clear your projects.
 								</p>
 								<button type="button" class="button" onclick={persist}>Keep my data</button>
 							{/if}
@@ -556,8 +551,7 @@
 						{#if accounts.list.length}
 							{#if accounts.list.length > 1}
 								<p class="muted">
-									Each project saves with the account that opened it. The default account is the one
-									new projects use.
+									A project saves with the account that opened it; new ones use the default.
 								</p>
 							{/if}
 							{#if justAdded}
@@ -711,10 +705,8 @@
 					<section class="block" aria-labelledby="{uid}-ghes">
 						<h3 id="{uid}-ghes">GitHub Enterprise Server</h3>
 						<p class="muted">
-							Leave empty for github.com. For your organisation's own GitHub server, enter its
-							address: accounts you add afterwards connect there, with an access token made on that
-							server (signing in with GitHub is for github.com). Accounts already added stay with
-							their server.
+							Leave empty for github.com. Accounts you add after setting an address connect there,
+							with an access token made on that server.
 						</p>
 						<label class="server">
 							Server address
@@ -731,16 +723,11 @@
 						</label>
 						{#if serverError}<p class="error" role="alert">{serverError}</p>{/if}
 					</section>
-					<p class="muted small">
-						{SIGN_IN ? 'GitLab is planned.' : 'GitLab and sign-in without a token are planned.'}
-					</p>
 				{:else if section === 'help'}
 					<section class="block">
 						<h3><CircleQuestionMark size={18} aria-hidden="true" /> Help</h3>
 						<p class="muted">
-							How Tessera works, in plain words: projects and their files, what SysML's ideas mean,
-							how to do the common jobs, keyboard shortcuts and where your data is kept. It works
-							offline. Press <kbd>?</kbd> in a project, or type <kbd>?</kbd> in search, to find a topic.
+							Press <kbd>?</kbd> in a project to open help.
 						</p>
 						{#if onhelp}
 							<button
@@ -759,15 +746,9 @@
 					<section class="block">
 						<h3><Smartphone size={18} aria-hidden="true" /> Install the app</h3>
 						{#if pwa.installed}
-							<p class="muted">
-								You're using Tessera as an installed app. It opens straight into your projects and
-								works offline.
-							</p>
+							<p class="muted">Installed.</p>
 						{:else}
-							<p class="muted">
-								Keep Tessera on your Home Screen, Dock or app list: it opens straight into your
-								projects, like any app, and works offline.
-							</p>
+							<p class="muted">Opens straight into your projects.</p>
 							<button type="button" class="button" onclick={() => pwa.offerInstall()}>
 								{pwa.canInstall ? 'Install app' : 'Install app…'}
 							</button>
@@ -1151,10 +1132,6 @@
 	}
 	.switch span {
 		display: grid;
-	}
-	.switch small {
-		color: var(--text-2);
-		font-size: var(--text-sm);
 	}
 	.switch input {
 		appearance: none;

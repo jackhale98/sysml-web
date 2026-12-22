@@ -86,11 +86,7 @@
 			...(out ? [`leads to ${out}`] : []),
 			...(inn ? [`comes from ${inn}`] : [])
 		];
-		if (!parts.length) parts.push('no links');
-		if (it.type) {
-			const type = humanize(it.type).toLowerCase();
-			parts.push(`${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type}`);
-		}
+		if (it.type) parts.push(humanize(it.type));
 		return parts.join(' · ');
 	}
 
@@ -184,7 +180,7 @@
 							{/if}
 						{/each}
 						{#if sides.every((x) => !x.list.length)}
-							<p class="none">Nothing in this matrix links to it, among the kinds counted.</p>
+							<p class="none">Nothing in this matrix links to it.</p>
 						{/if}
 						{#if outside.length}
 							<h3>Outside this matrix</h3>
@@ -203,7 +199,7 @@
 							<p class="impact-line">
 								A change to it may affect <strong>{impact.size} of {matrix.items.length - 1}</strong
 								>:
-								{direct} directly, {impact.size - direct} through others. They are marked below and above.
+								{direct} directly, {impact.size - direct} through others.
 							</p>
 						{/if}
 						<div class="actions">

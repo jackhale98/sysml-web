@@ -164,7 +164,7 @@
 
 	async function markReviewed() {
 		await review.markReviewed();
-		toasts.show('Marked as reviewed. Later changes are compared with this version.', {
+		toasts.show('Marked as reviewed.', {
 			tone: 'success'
 		});
 	}
@@ -374,8 +374,8 @@
 			{#if reviewMarks.visible}
 				<p class="legend">
 					<span class="key added">{MARK_WORDS.added.badge}</span> added
-					<span class="key changed">{MARK_WORDS.changed.badge}</span> changed or has changes inside
-					<span class="sep" aria-hidden="true">·</span> removed elements are listed, not drawn
+					<span class="key changed">{MARK_WORDS.changed.badge}</span> changed (removed elements are only
+					listed)
 				</p>
 			{/if}
 		{/if}
@@ -403,10 +403,6 @@
 			<div class="empty">
 				<span class="art" aria-hidden="true"><CircleCheck size={28} /></span>
 				<h3>No changes to the model</h3>
-				<p>
-					The model is the same as {review.against}. Changes to comments or layout alone don't
-					change it.
-				</p>
 			</div>
 		{:else if summary}
 			{#if summary.impact.length}
@@ -451,7 +447,7 @@
 				<button type="button" onclick={markReviewed}>
 					<Stamp size={15} aria-hidden="true" /> Mark as reviewed
 				</button>
-				<span>Later changes will be compared with the version you have now.</span>
+				<span>The next review starts from here.</span>
 			</div>
 		{/if}
 	</div>
@@ -637,9 +633,7 @@
 		border-color: var(--warn);
 		color: var(--warn);
 	}
-	.legend .sep {
-		margin: 0 2px;
-	}
+
 	.body {
 		display: grid;
 		flex: 1;
@@ -692,10 +686,6 @@
 		gap: var(--space-3);
 		padding: var(--space-7) var(--space-4);
 		text-align: center;
-	}
-	.empty p {
-		max-width: 40ch;
-		color: var(--text-2);
 	}
 	.art {
 		display: grid;

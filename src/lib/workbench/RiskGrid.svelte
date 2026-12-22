@@ -54,8 +54,7 @@
 	{#if levels && zones.length}
 		<div class="legend-row">
 			<p class="legend">
-				{down} down, {across.toLowerCase()} across: each number is how many lines are in that cell ({total}
-				in all). Each cell's colour and pattern is its zone in the risk policy.
+				{total} line{total === 1 ? '' : 's'}, coloured by risk policy
 			</p>
 			{#if onpolicy}
 				<button type="button" class="policy" onclick={onpolicy}>
@@ -77,8 +76,7 @@
 		</ul>
 	{:else}
 		<p class="legend">
-			{down} down, {across.toLowerCase()} across: each number is how many lines are in that cell ({total}
-			in all). Darker cells are more severe and more likely.
+			{total} line{total === 1 ? '' : 's'}
 		</p>
 	{/if}
 	<div class="grid-scroll">

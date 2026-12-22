@@ -514,6 +514,7 @@
 		display: grid;
 		grid-template-columns: auto 1fr;
 		align-items: start;
+		align-content: start;
 		gap: 2px var(--space-3);
 		min-height: 2.75rem;
 		padding: var(--space-3);

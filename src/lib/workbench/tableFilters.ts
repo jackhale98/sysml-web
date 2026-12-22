@@ -115,9 +115,9 @@ export function describeFilter(table: RenderedTable, filter: ColumnFilter): stri
 	return `${heading} contains “${filter.text.trim()}”`;
 }
 
-/** A level as it reads (`inProgress` → `in progress`). */
+/** A level as it reads (`inProgress` → `in progress`, `tbc` → `TBC`). */
 export function levelWord(value: string): string {
-	return viewTitle(value).toLowerCase();
+	return viewTitle(value).replace(/\b[A-Z][a-z]|\b[A-Z]\b/g, (w) => w.toLowerCase());
 }
 
 /** What a column's cells are computed from, in the view's terms: its expression or its field. */

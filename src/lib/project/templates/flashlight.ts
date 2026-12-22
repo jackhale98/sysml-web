@@ -238,9 +238,7 @@ export function flashlightProject(
 
 ${about}
 
-A flashlight is small enough to see whole, and it has everything a bigger
-system has: parts, connections, numbers to add up, requirements to meet, and
-behaviour over time. Change it into your own system, or use it to learn.
+
 
 ## 1. The parts: \`partsTree\`
 
@@ -276,8 +274,7 @@ and step to see the light dim.
 ## Make it yours
 
 Rename the parts, add one with **Add** in a diagram, and use
-[New view](#do:new-view) for more tables and diagrams. [Open the help](#do:help)
-for each idea in plain words.
+[New view](#do:new-view) for more tables and diagrams. See also the [help](#do:help).
 `;
 
 	return {

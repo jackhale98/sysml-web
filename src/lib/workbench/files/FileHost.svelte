@@ -13,7 +13,8 @@
 		foldersOf,
 		nameOf,
 		newFileText,
-		stemOf
+		stemOf,
+		withExtension
 	} from '#lib/project/filenames.ts';
 	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import SheetDialog from '#lib/ui/SheetDialog.svelte';
@@ -99,6 +100,8 @@
 		checked?.error ??
 			(folderChoice === NEW_FOLDER && !newFolder.trim() ? 'Name the new folder.' : null)
 	);
+	/** The ending the file gets when the name has none. */
+	const suffix = $derived(withExtension(name.trim()) === name.trim() ? null : '.sysml');
 	const showError = $derived(touched && !!error);
 	/** Top-level element names, so a new file's package gets one of its own. */
 	const taken = $derived(workspace.tree.flatMap((n) => [n.element.name, n.element.label]));
@@ -125,13 +128,7 @@
 					? `Move ${path ? nameOf(path) : 'file'}`
 					: `Delete ${path ? nameOf(path) : 'file'}?`
 	);
-	const description = $derived(
-		request?.kind === 'new'
-			? 'A SysML file that starts with an empty package, named after the file.'
-			: request?.kind === 'delete'
-				? `${path} leaves the project. You can undo this.`
-				: undefined
-	);
+	const description = $derived(request?.kind === 'delete' ? 'You can undo this.' : undefined);
 
 	async function submit(event?: SubmitEvent) {
 		event?.preventDefault();
@@ -235,9 +232,8 @@
 						<ul class="breaks">
 							{#each breaks as b, i (i)}<li>{b}</li>{/each}
 						</ul>
-						<p class="hint">They show in Problems until you fix them, or undo.</p>
 					{:else}
-						<p>Nothing else in the model uses what it holds.</p>
+						<p>Nothing else uses it.</p>
 					{/if}
 				</div>
 			{:else}
@@ -247,18 +243,21 @@
 				{#if request.kind === 'new' || request.kind === 'rename'}
 					<div class="field">
 						<label class="name" for="{uid}-name">Name</label>
-						<input
-							id="{uid}-name"
-							bind:this={nameInput}
-							bind:value={name}
-							oninput={() => (touched = true)}
-							placeholder="Power"
-							autocomplete="off"
-							autocapitalize="off"
-							spellcheck="false"
-							aria-invalid={showError}
-							aria-describedby="{uid}-path"
-						/>
+						<div class="with-suffix">
+							<input
+								id="{uid}-name"
+								bind:this={nameInput}
+								bind:value={name}
+								oninput={() => (touched = true)}
+								placeholder="Power"
+								autocomplete="off"
+								autocapitalize="off"
+								spellcheck="false"
+								aria-invalid={showError}
+								aria-describedby="{uid}-path"
+							/>
+							{#if suffix}<span class="suffix">{suffix}</span>{/if}
+						</div>
 					</div>
 				{/if}
 				<p class="path" id="{uid}-path" aria-live="polite">
@@ -269,15 +268,8 @@
 						<code>{preview.split('\n')[0]?.replace(' {', '')}</code>.
 					{:else if checked?.path && !unchanged}
 						{request.kind === 'move' ? 'Moves it to' : 'Renames it to'} <code>{checked.path}</code>.
-					{:else if request.kind === 'new'}
-						<code>.sysml</code> is added if you leave it off.
 					{/if}
 				</p>
-				{#if request.kind !== 'new'}
-					<p class="note">
-						Packages and references stay the same; SysML finds them by name, not by file.
-					</p>
-				{/if}
 			{/if}
 			{#if failed}<p class="error" role="alert">{failed}</p>{/if}
 		</form>
@@ -338,15 +330,20 @@
 	input[aria-invalid='true'] {
 		border-color: var(--danger);
 	}
-	.hint,
-	.note {
+	.hint {
 		color: var(--text-2);
 		font-size: var(--text-sm);
 	}
-	.note {
-		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-sm);
-		background: var(--surface-2);
+	.with-suffix {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.suffix {
+		flex: none;
+		color: var(--text-2);
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
 	}
 	.path {
 		min-height: 1.25rem;

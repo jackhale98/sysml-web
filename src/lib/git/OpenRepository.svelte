@@ -21,7 +21,7 @@
 		open = $bindable(false),
 		title = 'Open from GitHub',
 		action = 'Open',
-		intro = 'Pick a repository with SysML files. Its .sysml, .kerml and Markdown files are copied into this browser to work on; save them back with “Save to GitHub”.',
+		intro = 'The model files are copied into this browser; save them back with “Save to GitHub”.',
 		resume = 'open-repository',
 		run
 	}: {
@@ -224,8 +224,7 @@
 		<div class="body">
 			{#if !pwa.online && connected}
 				<p class="offline" role="status">
-					You're offline. Opening a repository needs a connection to GitHub; try again once you're
-					back online.
+					You're offline. Opening a repository needs a connection to GitHub.
 				</p>
 			{/if}
 			{#if !connected}
@@ -286,8 +285,6 @@
 							<div class="none">
 								<p>
 									<strong>Choose the repositories Tessera can use.</strong>
-									GitHub asks you once which of your repositories (or your organisation’s) to open here.
-									You’ll come straight back.
 								</p>
 								{@render chooseLink('Choose repositories on GitHub')}
 							</div>
@@ -331,7 +328,6 @@
 						<div class="branch-row">
 							<label for="{uid}-branch">
 								<GitBranch size={15} aria-hidden="true" /> Branch
-								<small>the line of work to open</small>
 							</label>
 							<select id="{uid}-branch" bind:value={branch} disabled={!branches}>
 								{#if !branches}<option value={branch}>{branch}</option>{/if}
@@ -583,10 +579,6 @@
 		align-items: center;
 		gap: 4px var(--space-2);
 		font-weight: 600;
-	}
-	.branch-row small {
-		color: var(--text-3);
-		font-weight: 400;
 	}
 	select {
 		height: 2.5rem;

@@ -29,7 +29,7 @@
 		class:on={!!chosen}
 		title={chosen
 			? `Showing ${chosen.name} (${describeChoices(chosen)}). The model as written is unchanged.`
-			: 'Show one configuration of the product: its chosen variants instead of the model as written'}
+			: 'Show one configuration'}
 	>
 		<Boxes size={14} aria-hidden="true" />
 		<span class:visually-hidden={compact}>Configuration</span>

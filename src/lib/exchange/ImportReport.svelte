@@ -30,12 +30,7 @@
 	const uid = $props.id();
 </script>
 
-<SheetDialog
-	bind:open
-	title="Import {source}"
-	description="SysML v2 JSON, turned into SysML text."
-	testid="import-report"
->
+<SheetDialog bind:open title="Import {source}" testid="import-report">
 	{#snippet icon()}<FileJson size={20} aria-hidden="true" />{/snippet}
 	<div class="xc-stack">
 		<label class="xc-field" for="{uid}-name">

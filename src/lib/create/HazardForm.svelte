@@ -117,25 +117,27 @@
 	{#if steps[step]?.id === 'hazard'}
 		<label class="field">
 			<span class="name">Hazard</span>
-			<span class="hint"
-				>A source of harm, such as a hot surface, a falling part or a sharp edge.</span
-			>
+
 			<!-- svelte-ignore a11y_autofocus -->
-			<input bind:value={name} placeholder="Battery fire" autocomplete="off" autofocus />
+			<input bind:value={name} placeholder="Hot surface" autocomplete="off" autofocus />
 		</label>
 		<label class="field">
 			<span class="name">Description</span>
 			<textarea
 				bind:value={description}
 				rows="2"
-				placeholder="Fire or explosion of the battery pack, in use or charging"></textarea>
+				placeholder="The motor casing is hot enough to burn during use"></textarea>
 		</label>
 		<fieldset class="group">
-			<legend>When is someone exposed to it? (optional)</legend>
-			<p class="hint">The hazardous situation: the circumstances in which it can do harm.</p>
+			<legend>Hazardous situation (optional)</legend>
+
 			<label class="field">
-				<span class="name">Situation</span>
-				<input bind:value={situationName} placeholder="Charging indoors" autocomplete="off" />
+				<span class="name">When is someone exposed to it?</span>
+				<input
+					bind:value={situationName}
+					placeholder="Changing the propeller after a flight"
+					autocomplete="off"
+				/>
 			</label>
 			{#if situationName.trim()}
 				<label class="field">
@@ -203,14 +205,9 @@
 				{/each}
 			</fieldset>
 		{/if}
-		<p class="hint">
-			The worst harm sets the severity of the FMEA lines that can lead to this hazard.
-		</p>
+		<p class="hint">The worst harm sets the severity on linked FMEA lines.</p>
 	{:else}
-		<p class="hint">
-			Each risk control is a requirement on the design. Once it exists, say what implements it and
-			what tests it from its details. Optional: you can add controls later.
-		</p>
+		<p class="hint">Optional. Each risk control is a requirement on the design.</p>
 		{#each controls as control, i (i)}
 			<fieldset class="group">
 				<legend>Risk control {control.id}</legend>

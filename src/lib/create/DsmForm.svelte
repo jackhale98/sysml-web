@@ -185,11 +185,6 @@
 
 <CreateDialog bind:open title="New DSM" {steps} bind:step {preview} {check} onfinish={finish}>
 	{#if stepId === 'kind'}
-		<p class="hint">
-			A dependency matrix (DSM) lists the same elements down the side and across the top. Each cell
-			shows how the row's element leads to the column's, so clusters and loose ends stand out. It is
-			read from the model, so it stays up to date.
-		</p>
 		<fieldset>
 			<legend class="visually-hidden">Kind of matrix</legend>
 			<div class="cards">
@@ -211,18 +206,18 @@
 			single={kind.single}
 			label={kind.covers}
 			{selectable}
-			note={(e) => (e.typeRef ? `a ${e.typeRef.split('::').pop()}` : null)}
+			note={(e) => e.typeRef?.split('::').pop() ?? null}
 			empty={kind.elements === 'parts'
-				? 'The model has no part with parts yet: add some first, in a diagram or the text.'
+				? 'No part has parts yet.'
 				: kind.elements === 'actions'
-					? 'The model has no actions yet: add a process first, in a diagram or the text.'
+					? 'The model has no actions yet.'
 					: 'The model has no requirements yet.'}
 		/>
 		<p class="hint">{kind.covers}</p>
 		{#if kind.elements === 'parts' && targets.some((t) => t.kind !== 'package')}
 			<label class="check">
 				<input type="checkbox" bind:checked={deeper} />
-				Include the parts inside them too, one level deeper
+				Also include the parts inside them
 			</label>
 		{:else if kind.elements === 'requirements' && !targets.length}
 			<p class="hint">Choose nothing to compare every requirement of the model.</p>
@@ -258,8 +253,8 @@
 			</div>
 			<p class="hint">
 				{order === 'clustered'
-					? 'Elements linked to each other are put together and outlined as suggested modules: a suggestion from the links alone.'
-					: 'As they are written in the model.'} Both can be changed on the matrix later.
+					? 'Linked elements are put together and outlined.'
+					: 'As written in the model.'}
 			</p>
 		</fieldset>
 	{:else if stepId === 'name' && kind}
@@ -282,7 +277,7 @@
 		</div>
 		<label class="field">
 			<span class="name">Description <small class="hint">(optional)</small></span>
-			<textarea bind:value={doc} rows="2" placeholder="What it shows, and for whom."></textarea>
+			<textarea bind:value={doc} rows="2"></textarea>
 		</label>
 	{/if}
 </CreateDialog>

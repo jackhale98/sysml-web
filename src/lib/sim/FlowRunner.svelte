@@ -558,7 +558,7 @@
 					<p class="sub">
 						<span class="kw">«{def.keyword}»</span>
 						{#if pkg}in {pkg}{/if}
-						{#if def.doc}<span class="doc"> · {def.doc}</span>{/if}
+						{#if def.doc}<span class="doc"> · {def.doc.replace(/`/g, '')}</span>{/if}
 					</p>
 				</div>
 			</div>

@@ -49,9 +49,6 @@
 </script>
 
 <div class="filters">
-	{#if !filters.length}
-		<p class="empty">No filters yet. Add one to show only the rows you want to review.</p>
-	{/if}
 	{#each filters as filter, i (filter.column)}
 		{@const shape = filterShape(table, table.columns.indexOf(filter.column))}
 		<fieldset class="filter">
@@ -132,10 +129,7 @@
 		display: grid;
 		gap: var(--space-3);
 	}
-	.empty {
-		color: var(--text-2);
-		font-size: var(--text-sm);
-	}
+
 	.filter {
 		position: relative;
 		display: grid;

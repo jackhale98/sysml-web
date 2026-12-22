@@ -199,7 +199,7 @@
 		</p>
 	{:else if kind === 'chromium'}
 		{#if pwa.canInstall && kind === platform}
-			<p class="note">Your browser can install Tessera as an app, with its own window and icon.</p>
+			<p class="note">Installs with its own window and icon.</p>
 			<button type="button" class="primary" onclick={install}>
 				<MonitorDown size={17} aria-hidden="true" /> Install Tessera
 			</button>
@@ -224,7 +224,7 @@
 	{:else}
 		<p class="note">
 			This browser can't install web apps. Chrome and Edge (on computers and Android) and Safari (on
-			iPhone, iPad and Mac) can. Tessera works just as well here in the browser: keep a bookmark.
+			iPhone, iPad and Mac) can. Or keep a bookmark.
 		</p>
 	{/if}
 {/snippet}
@@ -235,10 +235,7 @@
 		{#if platform === 'installed'}
 			<p class="note">You're using Tessera as an installed app already.</p>
 		{:else}
-			<p class="lede">
-				Open Tessera like any app, straight into your projects. It works offline too, and your
-				projects stay on this device.
-			</p>
+			<p class="lede">Opens straight into your projects, also offline.</p>
 			{@render steps(platform, appleDevice)}
 		{/if}
 		<details class="others">

@@ -153,10 +153,8 @@ export function requirementsProject(
 
 ${about}
 
-This project is set up for requirements: each one has an ID, a title, a
-statement, a priority, a verification method, a status and an owner, like the
-columns of a spreadsheet. They are kept as SysML v2 text, so a requirement can
-also be traced to the part of the design that meets it and the test that checks it.
+Each requirement has an ID, a title, a statement, a priority, a verification
+method, a status and an owner, like the columns of a spreadsheet.
 
 ## Bring in your spreadsheet
 
@@ -185,7 +183,7 @@ what an imported one looks like. Delete them when yours are in.
 3. **Share it.** [Save to GitHub](#do:save-github) keeps every change with who
    made it, or export the table to Excel from its **Export** menu.
 
-[Open the help](#do:help) for what each idea means, in plain words.
+[Help](#do:help)
 `;
 
 	return {

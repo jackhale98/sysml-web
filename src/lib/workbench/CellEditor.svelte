@@ -41,6 +41,10 @@
 		else onsave(next);
 	}
 
+	/** The statuses that are initials read so (`tbc` → `TBC`). */
+	const optionLabel = (option: string) =>
+		/^tb[cdr]$/.test(option) ? option.toUpperCase() : option;
+
 	function cancel() {
 		done = true;
 		oncancel();
@@ -72,7 +76,7 @@
 		<select bind:this={field} bind:value={draft} aria-label={label} onchange={save}>
 			<option value="">—</option>
 			{#each edit.options as option (option)}
-				<option value={option}>{option}</option>
+				<option value={option}>{optionLabel(option)}</option>
 			{/each}
 		</select>
 	{:else if edit.kind === 'enumList' && edit.options?.length}
