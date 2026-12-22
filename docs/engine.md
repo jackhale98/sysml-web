@@ -1035,6 +1035,11 @@ implementation as the reference (`docs/interop-tools.md`):
 - **A connection with no ends, and `render` of a part, pass.** `connection c
   : C;` (KerML `validateConnectorRelatedFeatures`) and `view v { render
   somePart; }`. The app reports both (`structure.ts`).
+- **Errors on valid text** (the pilot reports none; the app hides them,
+  `diagnostics.ts`): `X meta SysML::PartDefinition` and `X @@ …` where X is a
+  definition ("must name a feature"), `(X meta T).isAbstract` (unresolved),
+  and `connection : Occurrences::HappensDuring connect a to b;` ("must be
+  typed by AssociationStructure"), which the library's own `Flows` writes.
 - **`satisfy` without `by` is not verified.** `part drone { satisfy R; }`
   claims it of the drone, but `verify` reports only the claims that have a
   `by`, and `satisfyingFeature` is empty. The app finds and decides these

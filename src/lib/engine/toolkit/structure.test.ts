@@ -166,3 +166,27 @@ describe('requirements by kind, package and subject', () => {
 		expect(g.edges.filter((e) => e.kind !== 'containment').length).toBe(2);
 	});
 });
+
+describe('what the toolkit reports and the standard allows', () => {
+	const problems = (body: string) => {
+		const [a] = host.analyzeProject([{ path: 'x.sysml', text: `package X {\n${body}\n}` }]);
+		return [...a!.model.syntax_errors, ...a!.diagnostics].map((d) => d.message);
+	};
+
+	it.each([
+		'part def U; attribute t = (U @@ SysML::PartDefinition);',
+		'part def U; attribute t = (U meta SysML::PartDefinition).isAbstract;',
+		"part def 'A U'; attribute t = ('A U' meta SysML::PartDefinition).isAbstract;",
+		'part a; part b; connection : Occurrences::HappensDuring connect a to b;'
+	])('%s', (body) => {
+		expect(problems(body)).toEqual([]);
+	});
+
+	it('reports a misspelt name once', () => {
+		expect(problems('requirement s { requirement light; }\npart p { satisfy s.lihgt; }')).toEqual([
+			'unresolved reference `lihgt`'
+		]);
+		expect(problems('part q; part p { satisfy q; }')).toHaveLength(1);
+		expect(problems('part def U; attribute t = U;')).not.toEqual([]);
+	});
+});

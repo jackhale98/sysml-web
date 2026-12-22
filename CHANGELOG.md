@@ -37,6 +37,8 @@ copy you are running.
 - Problems now report what other SysML tools reject and the engine accepts: a
   connection that connects nothing, `render` of something that is no
   rendering, `not @X` without parentheses.
+- Valid text no longer gets an error for `X meta T`, `X @@ T` or a connection
+  typed by a library association, and a misspelt name is reported once.
 - `include` is a step of a use case's flow, and an arrow on the use case
   diagram, however it is written; `verify requirement : R;` counts for R.
 - `part drone { satisfy R; }` counts as the drone satisfying R and is checked
