@@ -64,7 +64,8 @@ describe('diagrams in documents', () => {
 			'Stakeholder needs: Requirement tree',
 			'deliveryService: Service context',
 			'drone: Drone breakdown',
-			'drone: Drone interconnection'
+			'drone: Drone interconnection',
+			'droneFalls: Drone falls tree'
 		]);
 		expect(toMarkdown(doc)).toContain('Flight mode states (The flight modes and what makes');
 	}, 120_000);
@@ -85,6 +86,30 @@ describe('diagrams in documents', () => {
 		const names = savedViews(host.listViews(demoFiles()), isLibraryFile).map((v) => v.name);
 		expect(names).toContain('deliveryOperations');
 		expect(names).not.toContain('stepsOfTheFlight');
+	}, 120_000);
+
+	it('draws a fault tree as a chapter: its own top events, or those the document covers', async () => {
+		const chapter = async (own: string, document = '') => {
+			const files = edited('views/Views.sysml', (t) =>
+				t.replace(
+					'        view messages : SequenceView {',
+					`${document}        view causes : FaultTreeAnalysis::FaultTreeDiagram { ${own} }\n$&`
+				)
+			);
+			const doc = await documentOf('deliveryOperations', files);
+			return doc.sections.find((s) => s.title === 'Causes')!;
+		};
+		const [tree] = figures(await chapter('expose DroneFaultTree::droneFalls;'));
+		expect(tree!.alt).toMatch(
+			/^Causes, a fault tree\. droneFalls: probability 8\.5E-6, .*Its events: droneFalls, lossOfThrust/
+		);
+		expect(tree!.svg).toContain('>batteryRunsFlat<');
+		expect(figures(await chapter('', '        expose DroneFaultTree::*;\n'))).toHaveLength(1);
+		const none = await chapter('', '        expose DroneComponents::*;\n');
+		expect(none.blocks.at(-1)).toMatchObject({
+			label: 'Not drawn',
+			text: [{ text: 'There is no top event in it to draw yet.' }]
+		});
 	}, 120_000);
 
 	it('shows in a chapter what the chapter itself exposes', async () => {
@@ -173,7 +198,7 @@ describe('adding a diagram to a document', () => {
 		const workspace = await openWorkspace(host, demoFiles());
 		const spec = () => workspace.views.find((v) => v.name === 'droneSpecification')!;
 		const offered = () => diagramsToAdd(spec(), workspace.views).map((v) => v.name);
-		expect(offered()).toContain('requirementTree');
+		expect(offered()).toEqual(expect.arrayContaining(['requirementTree', 'droneFallsTree']));
 		expect(offered()).not.toContain('systemRequirements');
 		const tree = workspace.views.find((v) => v.name === 'requirementTree')!;
 		const result = await analysed(workspace, () => addDiagramChapter(workspace, spec(), tree));

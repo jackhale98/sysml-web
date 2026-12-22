@@ -6,7 +6,7 @@
  * view is included as the table the engine renders.
  */
 import type { RenderedTable } from '#lib/engine/types.ts';
-import { presentationOf, viewTitle } from '#lib/workbench/views.ts';
+import { isDrawn, viewTitle } from '#lib/workbench/views.ts';
 import type { Chapter, ReportContext } from './context.ts';
 import {
 	cleanDoc,
@@ -87,9 +87,7 @@ export function chapterKind(chapter: Chapter): ChapterKind {
 		}
 		default:
 			if (chapter.hasTable) return 'table';
-			return chapter.info && presentationOf(chapter.info).kind === 'diagram'
-				? 'diagram'
-				: 'unsupported';
+			return chapter.info && isDrawn(chapter.info) ? 'diagram' : 'unsupported';
 	}
 }
 

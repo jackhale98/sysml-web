@@ -12,7 +12,7 @@ import type { FaultTreeDrawing, FaultTreeEvent } from '#lib/engine/types.ts';
 export const FAULT_TREE = {
 	margin: 24,
 	boxWidth: 184,
-	boxHeight: 62,
+	boxHeight: 66,
 	/** Between a box and the symbol under it. */
 	symbolGap: 6,
 	symbolWidth: 36,
@@ -189,4 +189,22 @@ export function gateWords(event: FaultTreeEvent): string {
 		default:
 			return '';
 	}
+}
+
+/** `8.5E-6`: three significant digits, in exponent form below 0.001. */
+export function probabilityText(p: number | null): string {
+	if (p === null || !Number.isFinite(p)) return '—';
+	if (p === 0) return '0';
+	if (p >= 0.001) return String(Number(p.toPrecision(3)));
+	const [m, e] = p.toExponential(2).split('e');
+	return `${Number(m)}E${Number(e)}`;
+}
+
+/** What the analysis made of a tree: `droneFalls: probability 8.5E-6, at most 1E-5 · 6 minimal cut sets`. */
+export function summaryOf(d: FaultTreeDrawing): string {
+	const top = d.events.find((e) => e.id === d.top)?.name ?? 'Top event';
+	if (d.probability === null) return `${top}: not worked out`;
+	const most = d.tolerable ? `, at most ${probabilityText(d.tolerable.value)}` : '';
+	const sets = `${d.cutSets} minimal cut set${d.cutSets === 1 ? '' : 's'}`;
+	return `${top}: probability ${probabilityText(d.probability)}${most} · ${sets}`;
 }

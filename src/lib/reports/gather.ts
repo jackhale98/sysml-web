@@ -202,8 +202,17 @@ export async function renderParts(
 		if (chapterKind(chapter) !== 'diagram') continue;
 		// A chapter that names nothing of its own shows what the report covers.
 		const info = chapter.info!;
-		const view = info.exposes?.length ? info : { ...info, exposes: ctx.exposes };
-		pictures[chapter.qualifiedName] = await figureOf(view, engine, files, layoutText, drawn);
+		const own = !!info.exposes?.length;
+		const view = own ? info : { ...info, exposes: ctx.exposes };
+		const within = own || !ctx.exposes.length ? undefined : ctx.view;
+		pictures[chapter.qualifiedName] = await figureOf(
+			view,
+			engine,
+			files,
+			layoutText,
+			drawn,
+			within
+		);
 	}
 	const figures: ReportContext['figures'] = {};
 	if (ctx.chapters.some(tellsOfModel)) {

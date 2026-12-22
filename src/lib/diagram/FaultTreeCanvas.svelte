@@ -18,10 +18,13 @@
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
 	import { STATUS_LABEL } from '#lib/project/checks.ts';
+	import DiagramExport from './DiagramExport.svelte';
 	import {
 		FAULT_TREE,
 		gateWords,
 		layoutFaultTrees,
+		probabilityText,
+		summaryOf,
 		symbolPath,
 		type PlacedEvent
 	} from './faultTreeLayout.ts';
@@ -74,6 +77,16 @@
 		ui.select(selectedElement.key, 'diagram');
 	}
 
+	async function exportTrees() {
+		const { faultTreeSvg } = await import('./export/faultTree.ts');
+		const drawn = layout;
+		if (!drawn) throw new Error('the diagram is not drawn yet');
+		const title = label.replace(/ diagram$/, '');
+		return {
+			build: (options: Parameters<typeof faultTreeSvg>[2]) => faultTreeSvg(drawn, title, options)
+		};
+	}
+
 	// ---- Loading ----
 
 	/** While text is typed, only the newest is worked out. */
@@ -112,15 +125,6 @@
 
 	// ---- Words ----
 
-	/** `8.5E-6`: three significant digits, in exponent form below 0.001. */
-	function probability(p: number | null): string {
-		if (p === null || !Number.isFinite(p)) return '—';
-		if (p === 0) return '0';
-		if (p >= 0.001) return String(Number(p.toPrecision(3)));
-		const [m, e] = p.toExponential(2).split('e');
-		return `${Number(m)}E${Number(e)}`;
-	}
-
 	const KIND_WORDS: Record<FaultTreeEvent['kind'], string> = {
 		top: 'Top event',
 		intermediate: 'Event',
@@ -140,14 +144,6 @@
 		return parts.filter(Boolean).join('\n') || undefined;
 	}
 
-	function summary(d: FaultTreeDrawing): string {
-		const top = d.events.find((e) => e.id === d.top);
-		if (d.probability === null) return `${top?.name ?? 'Top event'}: not worked out`;
-		const most = d.tolerable ? `, at most ${probability(d.tolerable.value)}` : '';
-		const sets = `${d.cutSets} minimal cut set${d.cutSets === 1 ? '' : 's'}`;
-		return `${top?.name ?? 'Top event'}: probability ${probability(d.probability)}${most} · ${sets}`;
-	}
-
 	// ---- Pan and zoom ----
 
 	let viewport = $state<HTMLDivElement>();
@@ -155,18 +151,21 @@
 	let height = $state(0);
 	let view = $state({ k: 1, x: 0, y: 0 });
 	let userMoved = $state(false);
-	/** The toolbar's band at the top, with a line per tree's summary: the drawing starts below it. */
-	const TOP = $derived(52 + 30 * Math.max(0, (drawings?.length ?? 1) - 1));
+	let summariesHeight = $state(0);
+	let toolbarWidth = $state(0);
+	/** The band at the top with the toolbar and what each tree comes to: the drawing starts below it. */
+	const TOP = $derived(Math.max(52, summariesHeight + 20));
 
 	function fitted(): { k: number; x: number; y: number } {
 		if (!layout || !width || !height) return view;
 		const k = Math.min(1, (width - 16) / layout.width, (height - TOP - 16) / layout.height);
 		const readable = Math.max(k, width < 560 ? 0.55 : 0.45);
-		return {
-			k: readable,
-			x: Math.max(8, (width - layout.width * readable) / 2),
-			y: TOP
-		};
+		const spare = width - layout.width * readable;
+		// Too wide to show whole: from its top event.
+		const top = layout.trees[0]?.events[0]?.cx ?? 0;
+		const x =
+			spare >= 16 ? spare / 2 : Math.min(8, Math.max(spare - 8, width / 2 - top * readable));
+		return { k: readable, x, y: TOP };
 	}
 
 	// Fit to the viewport (readably) until the person pans or zooms.
@@ -174,6 +173,7 @@
 		void layout;
 		void width;
 		void height;
+		void TOP;
 		if (!untrack(() => userMoved)) view = fitted();
 	});
 
@@ -370,7 +370,7 @@
 									{#if p.event.gate}<span class="gate-word"
 											>{gateWords(p.event)}<span class="visually-hidden"> gate,</span></span
 										>{/if}
-									<span class="p">P = {probability(p.event.probability)}</span>
+									<span class="p">P = {probabilityText(p.event.probability)}</span>
 									{#if p.repeated}<span class="repeat">repeated</span>{/if}
 								</span>
 							</button>
@@ -382,10 +382,15 @@
 	{/if}
 
 	{#if drawings?.length}
-		<ul class="summaries" aria-label="Top events">
+		<ul
+			class="summaries"
+			aria-label="Top events"
+			bind:clientHeight={summariesHeight}
+			style:right="{toolbarWidth + 20}px"
+		>
 			{#each drawings as d (d.top)}
 				<li class={d.status ?? ''}>
-					<span>{summary(d)}</span>
+					<span>{summaryOf(d)}</span>
 					{#if d.status}<span class="verdict">{STATUS_LABEL[d.status]}</span>{/if}
 					{#each d.problems as problem, i (i)}<span class="problem">{problem}</span>{/each}
 				</li>
@@ -393,7 +398,7 @@
 		</ul>
 	{/if}
 
-	<div class="toolbar" role="toolbar" aria-label="Diagram tools">
+	<div class="toolbar" role="toolbar" aria-label="Diagram tools" bind:offsetWidth={toolbarWidth}>
 		<button
 			type="button"
 			onclick={showInText}
@@ -404,6 +409,12 @@
 		>
 			<FileCode size={14} aria-hidden="true" /> <span>Show in text</span>
 		</button>
+		<DiagramExport
+			title={label.replace(/ diagram$/, '')}
+			diagram={exportTrees}
+			share={ui.phone}
+			disabled={!layout?.trees.length}
+		/>
 	</div>
 
 	<div class="zoom" role="toolbar" aria-label="Zoom">
@@ -504,7 +515,7 @@
 		justify-items: center;
 		gap: 1px;
 		margin: 0;
-		padding: 4px 10px;
+		padding: 1px 10px;
 		color: var(--text);
 		background: var(--surface);
 		border: 1.5px solid var(--border-strong);
@@ -572,7 +583,6 @@
 		position: absolute;
 		top: 10px;
 		left: 10px;
-		right: 12rem;
 		z-index: 3;
 		display: grid;
 		gap: 4px;
@@ -654,9 +664,6 @@
 		}
 		.toolbar > button {
 			padding: 0 var(--space-2);
-		}
-		.summaries {
-			right: 4rem;
 		}
 	}
 	.zoom {

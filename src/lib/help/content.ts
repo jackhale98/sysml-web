@@ -499,7 +499,7 @@ export const HELP: HelpSection[] = [
 						]
 					},
 					'The hazard log lists each hazard with its harms, the worst severity and its controls, with gaps left empty. The words come from `libraries/HazardAnalysis.sysml`.',
-					'A **fault tree** shows how a hazard can come about: its top event is broken down through **AND**, **OR** and **k of n** gates into basic events, each a part failing in a given way, with a probability or a failure rate. **Minimal cut sets** lists the smallest combinations of basic events that cause the top event, most likely first; **Basic event importance** shows which matter most. The top event’s probability is worked out exactly from the tree, and one above what its hazard’s harms allow is listed under **Problems**. Write the tree in the text with the words from `libraries/FaultTreeAnalysis.sysml`; the demo’s **Drone falls tree** shows one.'
+					'A **fault tree** shows how a hazard can come about: its top event is broken down through **AND**, **OR** and **k of n** gates into basic events, each a part failing in a given way, with a probability or a failure rate. **Minimal cut sets** lists the smallest combinations of basic events that cause the top event, most likely first; **Basic event importance** shows which matter most. The top event’s probability is worked out exactly from the tree, and one above what its hazard’s harms allow is listed under **Problems**. Write the tree in the text with the words from `libraries/FaultTreeAnalysis.sysml`; the demo’s **Drone falls tree** shows one. **Export** saves the drawing as a picture, and a document shows it beside its top event.'
 				],
 				action: { action: 'hazard', label: 'New hazard' }
 			},
@@ -578,7 +578,7 @@ export const HELP: HelpSection[] = [
 				blocks: [
 					'**Read as a document** on the home page opens the whole model as text: a section for each package, then each element with its documentation and what it is made of.',
 					'**Edit** lets you change it there: the pencil beside a text, or a value such as a priority. **Add to …** at the end of a section adds an element to that package. Every change is written into the SysML, and **Undo** takes it back.',
-					'The diagrams you save appear beside the element they show, as you arranged them. Choose a diagram’s name to open it.',
+					'The diagrams and fault trees you save appear beside the element they show, as you arranged them. Choose a diagram’s name to open it.',
 					'**Save to model** keeps the document as a view, `view systemDescription : SystemDescription`. Its `expose` lines choose the packages and their order.'
 				],
 				action: { action: 'document', label: 'Read as a document' }

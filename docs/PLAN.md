@@ -413,8 +413,8 @@ Diagrams are part of the text: a chapter that is a diagram view is drawn, and
 the whole-model document puts each saved diagram beside the element it exposes,
 arranged as on its canvas (`src/lib/diagram/export/picture.ts`, the drawing the
 SVG export makes). A document of one's own is any view rendered `asDocument`
-with the chapters as views inside it. Next: fault trees and dependency matrices
-as chapters.
+with the chapters as views inside it. A fault tree is drawn the same way
+(`src/lib/diagram/export/faultTree.ts`). Next: dependency matrices as chapters.
 
 ---
 

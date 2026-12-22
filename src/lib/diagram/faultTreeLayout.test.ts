@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { FaultTreeDrawing, FaultTreeEvent } from '#lib/engine/types.ts';
-import { FAULT_TREE, gateWords, layoutFaultTrees } from './faultTreeLayout.ts';
+import {
+	FAULT_TREE,
+	gateWords,
+	layoutFaultTrees,
+	probabilityText,
+	summaryOf
+} from './faultTreeLayout.ts';
 
 const event = (
 	id: string,
@@ -58,6 +64,18 @@ describe('fault tree layout', () => {
 		expect(at('top').cx).toBe((at('top/g1').cx + at('top/g2').cx) / 2);
 		expect(at('top/g1/a').y).toBeGreaterThan(at('top/g1').symbolTop + FAULT_TREE.symbolHeight);
 		expect(tree!.width).toBe(4 * w + 3 * g);
+	});
+
+	it('says a probability, and a tree, in words', () => {
+		expect([null, 0, 0.12345, 0.001, 8.512e-6].map(probabilityText)).toEqual([
+			'—',
+			'0',
+			'0.123',
+			'0.001',
+			'8.51E-6'
+		]);
+		expect(summaryOf(drawing)).toBe('top: probability 0.109 · 2 minimal cut sets');
+		expect(summaryOf({ ...drawing, probability: null })).toBe('top: not worked out');
 	});
 
 	it('says a gate in words', () => {

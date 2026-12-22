@@ -16,6 +16,10 @@ export interface Tokens {
 	text: string;
 	text2: string;
 	text3: string;
+	ok: string;
+	warn: string;
+	danger: string;
+	dangerWeak: string;
 	kinds: Record<Family, string>;
 }
 
@@ -28,6 +32,10 @@ export const TOKENS: Record<ExportTheme, Tokens> = {
 		text: '#1a1b1e',
 		text2: '#50535a',
 		text3: '#686b72',
+		ok: '#18794e',
+		warn: '#9a5b00',
+		danger: '#b42318',
+		dangerWeak: '#fdebe8',
 		kinds: {
 			structure: '#3b5bdb',
 			interface: '#0b7285',
@@ -46,6 +54,10 @@ export const TOKENS: Record<ExportTheme, Tokens> = {
 		text: '#ecedef',
 		text2: '#a9acb3',
 		text3: '#8f939b',
+		ok: '#4cc38a',
+		warn: '#e2a33d',
+		danger: '#f07a6a',
+		dangerWeak: '#2e1613',
 		kinds: {
 			structure: '#91a7ff',
 			interface: '#66d9e8',

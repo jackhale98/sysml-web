@@ -393,7 +393,7 @@ function markerShape(kind: MarkerKind, ink: string, paper: string) {
 // ---- Drawing ----------------------------------------------------------------
 
 /** A text element; `anchor` start, middle or end. */
-function text(
+export function text(
 	x: number,
 	y: number,
 	content: string,
@@ -448,7 +448,7 @@ const F = {
 	boundary: { size: 13, weight: 600 }
 } satisfies Record<string, FontSpec>;
 
-class Drawing {
+export class Drawing {
 	constructor(
 		private t: Tokens,
 		private measure: Measure

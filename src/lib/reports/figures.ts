@@ -5,12 +5,15 @@
  */
 import type { Engine } from '#lib/engine/client.ts';
 import type { ViewInfo } from '#lib/engine/types.ts';
+import { gateColors } from '#lib/diagram/export/faultTree.ts';
 import { KEYWORD } from '#lib/diagram/export/sequence.ts';
 import { familyColors, mixOklab, TOKENS } from '#lib/diagram/export/palette.ts';
+import type { BuiltSvg, SvgOptions } from '#lib/diagram/export/svg.ts';
+import { layoutFaultTrees, summaryOf } from '#lib/diagram/faultTreeLayout.ts';
 import { diagramKey, parseLayout, parseShown } from '#lib/diagram/positions.ts';
 import type { ModelElement } from '#lib/project/elements.ts';
 import type { Family } from '#lib/ui/kinds.ts';
-import { presentationOf, savedViews, viewTitle } from '#lib/workbench/views.ts';
+import { isDrawn, presentationOf, savedViews, viewTitle } from '#lib/workbench/views.ts';
 import type { Block } from './document.ts';
 import { cleanDoc } from './document.ts';
 import { parseExpose, pathInScope, type ModelIndex } from './model.ts';
@@ -29,52 +32,85 @@ export async function figureOf(
 	engine: Engine,
 	files: { path: string; text: string }[],
 	layoutText: string | undefined,
-	drawn: DrawnBefore = new Map()
+	drawn: DrawnBefore = new Map(),
+	/** The view that says what is shown, when this one doesn't: the document's. */
+	within?: string
 ): Promise<Figure | { error: string }> {
-	const presentation = presentationOf(view);
-	if (presentation.kind !== 'diagram')
-		return { error: 'It exposes nothing that can be drawn. Name what it shows with `expose`.' };
 	const id = view.qualifiedName ?? view.name;
-	try {
-		const graph = await engine.diagram(presentation.view, files, presentation.scope);
-		if (!graph.nodes.length) return { error: 'There is nothing in it to draw yet.' };
-		if (graph.nodes.length > MAX_BOXES)
-			return { error: `It has ${graph.nodes.length} elements, too many for a page.` };
-		const place = diagramKey(presentation.view, presentation.scope);
-		const arranged = {
-			pinned: parseLayout(layoutText)[place],
-			shown: parseShown(layoutText)[place]
-		};
-		const doc = cleanDoc(view.doc).join(' ');
-		const key = JSON.stringify([graph, arranged, doc]);
+	const title = viewTitle(view.name);
+	const doc = cleanDoc(view.doc).join(' ');
+	const once = async (from: unknown, draw: () => Promise<{ picture: BuiltSvg; alt: string }>) => {
+		const key = JSON.stringify([from, doc]);
 		const before = drawn.get(id);
 		if (before?.key === key) return before.figure;
-		const [{ drawPicture }, { iconShapes }, { measure }] = await Promise.all([
-			import('#lib/diagram/export/picture.ts'),
-			import('#lib/diagram/export/icons.ts'),
-			import('#lib/diagram/export/render.ts')
-		]);
-		if (typeof document !== 'undefined') await document.fonts?.ready;
-		const picture = await drawPicture(graph, presentation.view, arranged, {
-			background: false,
-			icon: iconShapes,
-			...(typeof document === 'undefined' ? {} : { measure })
-		});
-		const names = graph.nodes.map((n) => n.label).filter(Boolean);
-		const title = viewTitle(view.name);
+		const { picture, alt } = await draw();
 		const figure: Figure = {
 			type: 'diagram',
 			...picture,
 			caption: title,
 			...(doc ? { detail: doc } : {}),
 			view: id,
-			alt: `${title}, a diagram of ${names.slice(0, 20).join(', ')}${names.length > 20 ? ` and ${names.length - 20} more` : ''}`
+			alt: `${title}, ${alt}`
 		};
 		drawn.set(id, { key, figure });
 		return figure;
+	};
+	try {
+		const presentation = presentationOf(view);
+		if (presentation.kind === 'faultTree') {
+			const trees = await engine.faultTrees(files, within ?? presentation.view);
+			if (!trees.length) return { error: 'There is no top event in it to draw yet.' };
+			const layout = layoutFaultTrees(trees);
+			const count = layout.trees.reduce((n, tree) => n + tree.events.length, 0);
+			if (count > MAX_BOXES) return { error: tooMany(count, 'events') };
+			return await once(trees, async () => {
+				const { faultTreeSvg } = await import('#lib/diagram/export/faultTree.ts');
+				const events = trees.flatMap((tree) => tree.events.map((e) => e.name));
+				return {
+					picture: faultTreeSvg(layout, title, await options()),
+					alt: `a fault tree. ${trees.map(summaryOf).join('. ')}. Its events: ${listed(events)}`
+				};
+			});
+		}
+		if (presentation.kind !== 'diagram')
+			return { error: 'It exposes nothing that can be drawn. Name what it shows with `expose`.' };
+		const graph = await engine.diagram(presentation.view, files, presentation.scope);
+		if (!graph.nodes.length) return { error: 'There is nothing in it to draw yet.' };
+		if (graph.nodes.length > MAX_BOXES) return { error: tooMany(graph.nodes.length, 'elements') };
+		const place = diagramKey(presentation.view, presentation.scope);
+		const arranged = {
+			pinned: parseLayout(layoutText)[place],
+			shown: parseShown(layoutText)[place]
+		};
+		return await once([graph, arranged], async () => {
+			const [{ drawPicture }, { iconShapes }] = await Promise.all([
+				import('#lib/diagram/export/picture.ts'),
+				import('#lib/diagram/export/icons.ts')
+			]);
+			return {
+				picture: await drawPicture(graph, presentation.view, arranged, {
+					...(await options()),
+					icon: iconShapes
+				}),
+				alt: `a diagram of ${listed(graph.nodes.map((n) => n.label).filter(Boolean))}`
+			};
+		});
 	} catch (error) {
 		return { error: error instanceof Error ? error.message : String(error) };
 	}
+}
+
+const tooMany = (count: number, what: string) => `It has ${count} ${what}, too many for a page.`;
+
+const listed = (names: string[]) =>
+	names.slice(0, 20).join(', ') + (names.length > 20 ? ` and ${names.length - 20} more` : '');
+
+/** Drawn on the page, its text measured in the fonts it is shown in. */
+async function options(): Promise<SvgOptions> {
+	if (typeof document === 'undefined') return { background: false };
+	const { measure } = await import('#lib/diagram/export/render.ts');
+	await document.fonts?.ready;
+	return { background: false, measure };
 }
 
 /**
@@ -86,7 +122,7 @@ export function placedDiagrams(
 	index: ModelIndex
 ): { view: ViewInfo; at: string }[] {
 	return savedViews(views, index.isLibrary).flatMap(({ info }) => {
-		if (presentationOf(info).kind !== 'diagram' || !info.exposes?.length) return [];
+		if (!isDrawn(info) || !info.exposes?.length) return [];
 		const { path } = parseExpose(info.exposes[0]!);
 		const shown = index.elements.find(
 			(e) =>
@@ -111,7 +147,7 @@ export function diagramsToAdd(document: ViewInfo, views: readonly ViewInfo[]): V
 			!v.builtin &&
 			v.file === document.file &&
 			v.qualifiedName === owner + v.name &&
-			presentationOf(v).kind === 'diagram' &&
+			isDrawn(v) &&
 			!chapters.has(chapterName(v))
 	);
 }
@@ -140,6 +176,12 @@ export function darkFigures(): string {
 		[light.text, dark.text],
 		[light.text2, dark.text2],
 		[light.text3, dark.text3],
+		[light.ok, dark.ok],
+		[light.warn, dark.warn],
+		[light.danger, dark.danger],
+		[light.dangerWeak, dark.dangerWeak],
+		[gateColors(light).fill, gateColors(dark).fill],
+		[gateColors(light).stroke, gateColors(dark).stroke],
 		[KEYWORD.light, KEYWORD.dark],
 		[mixOklab(light.text3, light.surface, 0.14), mixOklab(dark.text3, dark.surface, 0.14)],
 		[mixOklab(light.text2, light.surface, 0.85), mixOklab(dark.text2, dark.bg, 0.85)]

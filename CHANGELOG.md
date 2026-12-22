@@ -41,6 +41,8 @@ copy you are running.
   choose it at the end of a saved document while editing, or write a view with
   `render asDocument;` and the chapters as views inside it. Wide ones print on
   a page on its side.
+- **Fault trees in documents**: beside their top event, or as a chapter, with
+  the probability worked out. A fault tree also has **Export**, as SVG or PNG.
 - **Swimlanes**: an action flow can show a lane for each part, from the model's
   `allocate` and `perform`. Drag a step to another lane, or use **Who does it**
   in its menu, to give it to another part.
@@ -136,6 +138,8 @@ copy you are running.
   one, and is called what its view is.
 - Adding states or steps quickly: the machine starts where you said, not at the
   one added next.
+- A fault tree's boxes show the whole two lines of what an event is, and on a
+  phone it opens at its top event, clear of the result.
 - On a phone, a diagram too large to read whole opens at its first box, not at an
   empty corner.
 - Editing a document: a value opened while the text before it is being saved

@@ -340,6 +340,10 @@ describe('palette', () => {
 				['text', t.text],
 				['text-2', t.text2],
 				['text-3', t.text3],
+				['ok', t.ok],
+				['warn', t.warn],
+				['danger', t.danger],
+				['danger-weak', t.dangerWeak],
 				...Object.entries(t.kinds).map(([k, v]) => [`kind-${k}`, v] as [string, string])
 			];
 			for (const [name, hex] of pairs) expect(value(text, name), `${theme} --${name}`).toBe(hex);

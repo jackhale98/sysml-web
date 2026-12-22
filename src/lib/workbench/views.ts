@@ -74,6 +74,12 @@ export function presentationOf(view: ViewInfo): Presentation {
 	}
 }
 
+/** Whether a view is a picture: a diagram or a fault tree. */
+export function isDrawn(view: ViewInfo): boolean {
+	const { kind } = presentationOf(view);
+	return kind === 'diagram' || kind === 'faultTree';
+}
+
 /** "requirementCoverage" → "Requirement coverage"; "RequirementGaps" → "Requirement gaps". */
 export function viewTitle(name: string): string {
 	const words = name
