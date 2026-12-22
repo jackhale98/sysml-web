@@ -34,6 +34,11 @@ engine, `sysml-cli` built to WebAssembly, served the methods not yet ported,
 and a composite routed each method to one engine or the other. Some notes
 and tests below still compare with what that engine did.
 
+sysml-toolkit 0.14.0 was tried in December 2026 and not adopted: it accepts
+and rejects the same statements as 0.10.10 where the two were compared, fixes
+none of the faults listed under [Upstream requests](#upstream-requests), and
+changes output that about 15 tests pin. Try the next release against that list.
+
 ## Positions
 
 The toolkit reports most positions in UTF-8 **bytes** (`check()` columns,
