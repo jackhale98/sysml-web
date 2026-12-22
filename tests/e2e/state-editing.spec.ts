@@ -121,13 +121,14 @@ test('a state machine drawn in a new project runs, and its transitions can be ch
 	const diagram = await newBehavior(page, 'Lamp bench', 'state def', 'Lamp');
 
 	await add(diagram, 'State', 'off', { start: true });
+	await expect(diagram.locator('.svelte-flow__node[data-id="__initial__"]')).toBeVisible();
 	await add(diagram, 'State', 'on');
 	await add(diagram, 'State', 'broken');
 	await add(diagram, 'Value', 'presses', { type: 'Integer' });
-	await expect(diagram.locator('.svelte-flow__node[data-id="__initial__"]')).toBeVisible();
 
 	// off → on by dragging from one of the state's handles onto the other state, once the
 	// layout has settled (it is laid out again as the machine grows).
+	await nodeOf(diagram, 'off').click();
 	await expect
 		.poll(async () => {
 			const a = await nodeOf(diagram, 'on').boundingBox();
@@ -136,7 +137,6 @@ test('a state machine drawn in a new project runs, and its transitions can be ch
 			return !!a && !!b && a.x === b.x && a.y === b.y;
 		})
 		.toBe(true);
-	await nodeOf(diagram, 'off').click();
 	const handle = nodeOf(diagram, 'off').locator('.svelte-flow__handle.connect.right');
 	const grip = (await handle.boundingBox())!;
 	await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
@@ -241,6 +241,22 @@ test('a state machine drawn in a new project runs, and its transitions can be ch
 	await expect(diagram.locator('.svelte-flow__edge')).toHaveCount(3);
 	await expect(page.getByRole('button', { name: /^Problems: 0 errors/ })).toBeVisible();
 	await expectAccessible(page);
+});
+
+test('where a machine starts is what was chosen, though the model changes meanwhile', async ({
+	page
+}) => {
+	const diagram = await newBehavior(page, 'Fan bench', 'state def', 'Fan');
+	await add(diagram, 'State', 'off', { start: true });
+	await expect(diagram.locator('.svelte-flow__node[data-id="__initial__"]')).toBeVisible();
+	await diagram.getByRole('button', { name: 'Add', exact: true }).first().click();
+	const start = diagram.getByRole('checkbox', { name: 'Starts here' });
+	await expect(start).not.toBeChecked();
+	await start.check();
+	await start.uncheck();
+	await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
+	await expect(nodeOf(diagram, 'off')).toHaveCount(0);
+	await expect(start).not.toBeChecked();
 });
 
 test('an action flow with a decision is drawn step by step', async ({ page }) => {

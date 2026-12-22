@@ -123,7 +123,8 @@
 	let name = $state('');
 	let type = $state('Integer');
 	let value = $state('0');
-	let start = $state(false);
+	/** "Starts here" as the person set it; until then it follows the model. */
+	let chosenStart = $state<boolean | null>(null);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -134,9 +135,7 @@
 	const option = $derived(KINDS.find((k) => k.kind === kind) ?? KINDS[0]!);
 	const canStart = $derived(kind === 'state' || kind === 'action' || isStepKind(kind));
 	// "Starts here" begins checked while the machine doesn't say where it starts.
-	$effect.pre(() => {
-		if (place) start = canStart && !starts(place);
-	});
+	const start = $derived(canStart && (chosenStart ?? (!!place && !starts(place))));
 	// Control nodes get a name to start from; people rarely care what a fork is called.
 	let suggested = '';
 	$effect.pre(() => {
@@ -147,7 +146,7 @@
 	const choice = $derived<BehaviorAddChoice>({
 		kind,
 		name,
-		start: canStart && start,
+		start,
 		type,
 		value,
 		step
@@ -164,6 +163,7 @@
 		busy = false;
 		if (!error) {
 			name = '';
+			chosenStart = null;
 			step = emptyStep();
 		}
 	}
@@ -230,7 +230,11 @@
 	{/if}
 	{#if canStart}
 		<label class="check">
-			<input type="checkbox" bind:checked={start} />
+			<input
+				type="checkbox"
+				checked={start}
+				onchange={(e) => (chosenStart = e.currentTarget.checked)}
+			/>
 			Starts here
 		</label>
 	{/if}

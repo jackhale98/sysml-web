@@ -352,6 +352,8 @@ test('a value with a unit its package doesn’t import brings the import with it
 test('view as shows a saved view as another kind of diagram, in place, undone in one step', async ({
 	page
 }) => {
+	// The accessibility check reads the whole workbench.
+	test.setTimeout(60_000);
 	await openDemo(page);
 	const diagram = await openView(page, 'Drone interconnection');
 	const frame = diagram.locator('.frame');
