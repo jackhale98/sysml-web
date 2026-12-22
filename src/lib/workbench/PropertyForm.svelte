@@ -374,7 +374,7 @@
 					</div>
 				{/if}
 			{/if}
-		{:else if isDef}
+		{:else if isDef && !isPackage}
 			<div class="field">
 				<span class="label">Specializes</span>
 				<div class="chips">

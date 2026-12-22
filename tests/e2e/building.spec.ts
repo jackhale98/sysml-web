@@ -161,6 +161,17 @@ test.describe('on a desktop', () => {
 		await expect(diagram.getByText('Payload', { exact: true })).toBeVisible({ timeout: 20_000 });
 	});
 
+	test('a package has no type or more general definition to choose', async ({ page }) => {
+		await newProject(page, 'Build bench');
+		await row(page, 'BuildBench').click();
+		await expect(inspector(page).getByLabel('Name')).toHaveValue('BuildBench');
+		await expect(inspector(page).getByLabel(/^Documentation/)).toBeVisible();
+		await expect(inspector(page).getByText('Specializes')).toHaveCount(0);
+		await expect(inspector(page).getByText('Abstract')).toHaveCount(0);
+		await row(page, 'System').click();
+		await expect(inspector(page).getByText('Specializes')).toBeVisible();
+	});
+
 	test('a type is picked from another package, and imported', async ({ page }) => {
 		await newProject(page, 'Build bench');
 		const make = async (kind: string, name: string) => {
