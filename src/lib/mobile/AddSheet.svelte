@@ -53,7 +53,8 @@
 			ui.addKind = null;
 		});
 	});
-	const owner = $derived(at ? elementAt(workspace.tree, at) : null);
+	/** Opened before the model was read: where it goes is known once it is. */
+	const owner = $derived(at ? elementAt(workspace.tree, at) : (choice.start ?? null));
 	const places = $derived(
 		owner && !choice.places.some((p) => p.key === owner.key)
 			? [owner, ...choice.places]
@@ -65,7 +66,11 @@
 
 {#snippet form()}
 	{#if !owner}
-		<p class="none">Add a file with a package first.</p>
+		<p class="none">
+			{workspace.state.phase === 'ready'
+				? 'Add a file with a package first.'
+				: 'Reading the model…'}
+		</p>
 	{:else}
 		<label class="owner">
 			<span>Add inside</span>

@@ -91,7 +91,7 @@
 				ListChecks,
 				'Requirements',
 				{ kind: 'requirements' },
-				workspace.requirements.length,
+				workspace.state.phase === 'ready' ? workspace.requirements.length : undefined,
 				'var(--kind-requirement)'
 			)}
 		</ul>

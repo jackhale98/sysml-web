@@ -11,6 +11,18 @@ copy you are running.
 
 - Fairtide is now **Tessera**: a new name, logo, loader and app icons.
 
+### Building models
+
+- **Add anything from anywhere**, on a computer or a phone: the explorer's
+  **New**, an element's menu, its details, the search box, a requirements
+  table or a diagram with nothing selected. A new element opens, selected.
+- A new requirement asks for its title and statement; the next free ID is
+  filled in, and **Add another** keeps going.
+- Pick a type from the project or the standard library, and its import is
+  written with it, in the package that needs it.
+- **Move to** another package, part or file, and **Move up** or **down**;
+  references follow.
+
 ### Organising and reviewing
 
 - **Sort and group any table** by its columns: requirements by package, kind,
@@ -29,6 +41,9 @@ copy you are running.
 - The explorer keeps the model in sight below the views, which fold away.
 - On a tablet the details panel sits under the view; on a phone requirements
   are short cards that open.
+- The projects page lists your projects first, with search, sorting, rename
+  and duplicate; the landing page shows the app itself. Forms, settings and
+  messages say less.
 
 ### Standard
 
@@ -89,6 +104,22 @@ copy you are running.
 
 ### Fixes
 
+- Removing a satisfy, verify, allocation, connection, part or specialization
+  removes exactly that one, also when other elements have the same name.
+- An edit made right after typing waits for the model to be read, or asks you
+  to try again, instead of writing in the wrong place.
+- **Undo** takes back only the edit it names, never what was typed meanwhile;
+  an edit that fails half way leaves nothing behind.
+- A step that crashes the engine fails alone, and when one part of the model
+  can't be read the rest still shows, with what couldn't run in Problems.
+- Saving in the browser recovers when its storage connection is lost, a save
+  to GitHub can't be started twice, and leaving the page waits for a save.
+- A diagram layout file that is damaged or from a newer version is not
+  overwritten.
+- Problem marks stay on their text while you type.
+- Requirements that share a name keep their own priority, kind and status, and
+  the overview, reports and tables agree on what is covered through derived
+  requirements.
 - Checks read names in quotes, and say what they assume about °C and °F.
 - Diagrams open below their toolbar, not under it.
 - The simulator's panel no longer scrolls away from the variables, and Step
