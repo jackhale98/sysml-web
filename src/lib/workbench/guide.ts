@@ -12,6 +12,7 @@ import type { ModelElement } from '#lib/project/elements.ts';
 import { leaving } from '#lib/project/leaving.svelte.ts';
 import type { ProjectSession } from '#lib/project/session.svelte.ts';
 import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
+import { wholeModel } from '#lib/reports/kinds.ts';
 import { toasts } from '#lib/ui/toasts.svelte.ts';
 import { canOwnMembers, type AddKind } from './templates.ts';
 import type { WorkbenchUi } from './ui.svelte.ts';
@@ -36,6 +37,7 @@ export const GUIDE_ACTIONS = [
 	'state-machine',
 	'action-flow',
 	'sequence',
+	'document',
 	'report',
 	'import-requirements',
 	'requirements',
@@ -232,6 +234,11 @@ export async function runGuideAction(action: GuideAction, context: GuideContext)
 				);
 				toasts.show(say);
 			}
+			return;
+		}
+		case 'document': {
+			const { name, title } = wholeModel(workspace.views, isLibraryFile);
+			ui.open({ kind: 'view', name, title });
 			return;
 		}
 		case 'report':

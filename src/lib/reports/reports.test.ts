@@ -12,9 +12,10 @@ import type { ReportContext } from './context.ts';
 import { flatten, plain, type Block, type ReportDocument, type Section } from './document.ts';
 import { prepareReport, type ReportSource } from './gather.ts';
 import { icdModel } from './icd.ts';
-import { reportEntries, reportKindOf } from './kinds.ts';
+import { filteredKinds } from './elements.ts';
+import { reportEntries, reportKindOf, wholeModel } from './kinds.ts';
 import { toMarkdown } from './markdown.ts';
-import { defaultExposes, reportLibrary } from './save.ts';
+import { defaultExposes, reportDefinition, reportLibrary } from './save.ts';
 
 const ROOT = join(import.meta.dirname, '../../demo/drone');
 
@@ -80,12 +81,15 @@ describe('report views', () => {
 		const entries = reportEntries(views, isLibraryFile);
 		expect(entries.map((e) => [e.name, e.saved])).toEqual([
 			['droneSpecification', true],
-			['droneInterfaceControl', true]
+			['droneInterfaceControl', true],
+			['SystemDescription', false]
 		]);
+		expect(wholeModel(views, isLibraryFile).name).toBe('SystemDescription');
 		// A project without saved copies is offered the standard ones.
 		const unsaved = views.filter((v) => v.name !== 'droneSpecification');
 		expect(reportEntries(unsaved, isLibraryFile).map((e) => e.name)).toEqual([
 			'droneInterfaceControl',
+			'SystemDescription',
 			'SpecificationDocument'
 		]);
 	});
@@ -306,5 +310,111 @@ describe('interface control document', () => {
 			{ label: 'Port definitions', value: '6' },
 			{ label: 'Items', value: expect.any(String) }
 		]);
+	});
+});
+
+describe('the model as a document', () => {
+	it('reads package by package, needs and requirements before the design and its checks', () => {
+		const { doc } = report('SystemDescription');
+		expect(doc.title).toBe('Drone UAV system description');
+		expect(doc.sections.map((s) => s.title)).toEqual(['Introduction', 'Model', 'Gaps']);
+		const order = section(doc, 'Model').sections.map((s) => s.title);
+		const read = [
+			'Stakeholder needs',
+			'System requirements',
+			'Drone architecture',
+			'Drone performance',
+			'Drone verification'
+		];
+		expect(order.filter((t) => read.includes(t))).toEqual(read);
+		// Libraries and packages of views are not the system.
+		expect(order).not.toContain('Model views');
+		expect(order).not.toContain('Views');
+	});
+
+	it('shows an element with its text, what it is made of and the requirements it answers', () => {
+		const { doc } = report('SystemDescription');
+		const battery = section(doc, 'Battery');
+		expect(battery.badge?.text).toBe('part def');
+		const table = blocks(battery, 'table')[0] as Extract<Block, { type: 'table' }>;
+		expect(table.columns).toContain('Description');
+		expect(table.rows.map((r) => plain(r[0]!))).toContain('capacity');
+		const test = section(doc, 'enduranceFlightTest');
+		expect(facts(test)['Verifies']).toBe('SYS-001 Flight endurance');
+		expect(facts(section(doc, 'drone'))['Satisfies']).toMatch(/SYS-001 Flight endurance/);
+		// A requirement reads as in the specification.
+		expect(blocks(section(doc, 'Flight endurance'), 'statement')).toHaveLength(1);
+	});
+
+	it('follows what a saved copy exposes, in its order', () => {
+		const text = `package Mine {
+			view brief : ModelViews::SystemDescription {
+				doc /* For the review. */
+				expose DroneArchitecture::**;
+				expose SystemRequirements::**;
+			}
+		}`;
+		const { doc } = report('brief', { ...demo, 'views/Mine.sysml': text });
+		expect(section(doc, 'Model').sections.map((s) => s.title)).toEqual([
+			'Drone architecture',
+			'System requirements'
+		]);
+		expect(doc.prose).toMatchObject({ value: 'For the review.', edit: { field: 'doc' } });
+	});
+
+	it('says what each edit changes, and nothing in a library', () => {
+		const { ctx } = report('SystemDescription');
+		const priority = { field: 'feature:priority', kind: 'enum' as const, options: ['high'] };
+		const doc = buildReport({ ...ctx, fields: { priority } });
+		const sys1 = section(doc, 'Flight endurance');
+		expect(sys1.prose).toMatchObject({ label: 'Statement', edit: { field: 'doc' } });
+		expect((sys1.blocks[0] as { edit?: unknown }).edit).toBe(sys1.prose);
+		expect(sys1.fields).toMatchObject([{ label: 'Priority', value: 'high', edit: priority }]);
+		const sources = flatten(doc.sections).flatMap((s) => (s.prose ? [s.prose.source.file] : []));
+		expect(sources.length).toBeGreaterThan(100);
+		expect(sources.filter(isLibraryFile)).toEqual([]);
+		// Each target writes to the element it is read from.
+		const { source, value } = sys1.prose!;
+		const { changes, syntaxErrors } = host.edit({
+			op: 'setField',
+			path: source.file,
+			source: demo[source.file]!,
+			element: source.element,
+			line: source.line,
+			...(source.id ? { id: source.id } : {}),
+			field: 'doc',
+			value: `${value} At least.`
+		});
+		expect(syntaxErrors).toEqual([]);
+		expect(changes).toHaveLength(1);
+		const before = demo[source.file]!.slice(0, changes[0]!.from);
+		expect(before.lastIndexOf('requirement <')).toBe(before.lastIndexOf("requirement <'SYS-001'>"));
+		expect(changes[0]!.insert).toContain('At least.');
+	});
+
+	it('draws a general view with any filter on kinds of element', () => {
+		const e = (kind: string, isDefinition: boolean) => ({ kind, isDefinition }) as never;
+		const states = filteredKinds(['@SysML::StateDefinition or @SysML::StateUsage'])!;
+		expect([e('state', true), e('state', false), e('part', true)].map(states)).toEqual([
+			true,
+			true,
+			false
+		]);
+		expect(filteredKinds(['@SysML::UseCaseUsage'])!(e('use_case', false))).toBe(true);
+		expect(filteredKinds(['@Safety and mass > 3'])).toBeNull();
+	});
+
+	it('adds only its own def to a project that has the others', () => {
+		const path = 'libraries/ModelViews.sysml';
+		const def = reportDefinition('SystemDescription', demo[path]);
+		expect(def).toMatch(/^ {4}view def SystemDescription \{[\s\S]*render asDocument;\n {4}\}\n$/);
+		const older = demo[path]!.replace(def, '');
+		const texts = { ...demo, [path]: older.replace(/\}\s*$/, `\n${def}}\n`) };
+		const { ctx } = report('SystemDescription', texts);
+		expect(ctx.chapters.map((c) => chapterKind(c))).toEqual(['elements', 'gaps']);
+		// Without it, the standard chapters are read all the same.
+		const { doc } = report('SystemDescription', { ...demo, [path]: older });
+		expect(doc.sections.map((s) => s.title)).toEqual(['Introduction', 'Model', 'Gaps']);
+		expect(defaultExposes(ctx)).toContain('SystemRequirements::**');
 	});
 });

@@ -7,7 +7,7 @@
 import type { ViewInfo } from '#lib/engine/types.ts';
 import { viewTitle } from '#lib/workbench/views.ts';
 
-export type ReportKind = 'specification' | 'icd' | 'document';
+export type ReportKind = 'model' | 'specification' | 'icd' | 'document';
 
 export interface StandardReport {
 	/** The view def in `ModelViews`. */
@@ -21,6 +21,13 @@ export interface StandardReport {
 }
 
 export const STANDARD_REPORTS: readonly StandardReport[] = [
+	{
+		definition: 'SystemDescription',
+		kind: 'model',
+		title: 'System description',
+		label: 'Whole model as a document',
+		description: 'The model to read and edit as text, package by package.'
+	},
 	{
 		definition: 'SpecificationDocument',
 		kind: 'specification',
@@ -49,6 +56,14 @@ export function reportKindOf(view: ViewInfo): ReportKind | null {
 /** A standard report by its view def name (whether or not the project has the def). */
 export function standardReport(name: string): StandardReport | undefined {
 	return STANDARD_REPORTS.find((r) => r.definition === name);
+}
+
+/** The view that shows the whole model as a document: the project's own, else the standard one. */
+export function wholeModel(
+	views: readonly ViewInfo[],
+	isLibraryFile: (path: string) => boolean
+): ReportEntry {
+	return reportEntries(views, isLibraryFile).find((r) => r.kind === 'model')!;
 }
 
 export interface ReportEntry {

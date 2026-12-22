@@ -176,6 +176,7 @@ const FAMILY_OF: Record<string, ViewFamily> = {
 	BasicEventImportance: 'risk',
 	ConstraintChecks: 'analysis',
 	TradeStudyTable: 'analysis',
+	SystemDescription: 'documents',
 	SpecificationDocument: 'documents',
 	InterfaceControlDocument: 'documents'
 };

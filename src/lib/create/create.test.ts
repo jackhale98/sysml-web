@@ -134,6 +134,7 @@ describe('a new view', { timeout: 30_000 }, () => {
 			usecases: [target(workspace, 'Rover')],
 			budget: [target(workspace, 'system')],
 			checks: [],
+			description: [target(workspace, 'Rover')],
 			specification: [target(workspace, 'Rover')],
 			icd: [target(workspace, 'system')]
 		};
@@ -170,6 +171,7 @@ describe('a new view', { timeout: 30_000 }, () => {
 			['myUseCases', { kind: 'diagram', view: 'usecases', scope: 'RoverViews::myUseCases' }],
 			['myBudget', { kind: 'table' }],
 			['myDesignChecks', { kind: 'table' }],
+			['mySystemDescription', { kind: 'none' }],
 			['mySpecification', { kind: 'none' }],
 			['myInterfaceControlDocument', { kind: 'none' }]
 		]);
@@ -179,6 +181,7 @@ describe('a new view', { timeout: 30_000 }, () => {
 			'    view myBillOfMaterials : BillOfMaterials {\n        doc /* A bill of materials. */\n        expose Rover::system::**;\n    }'
 		);
 		expect(text).toContain('expose Rover::*;');
+		expect(text).toMatch(/view mySystemDescription : SystemDescription \{[^}]*expose Rover::\*\*;/);
 		const engine = hostEngine(host);
 		const bom = await engine.renderView(workspace.sourceFiles(), 'myBillOfMaterials');
 		expect(bom.rows.map((r) => r[0])).toEqual([

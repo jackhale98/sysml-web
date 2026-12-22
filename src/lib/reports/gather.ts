@@ -114,7 +114,7 @@ export function prepareReport(
 		...inherited.filter((c) => !own.some((o) => o.name === c.name)),
 		...own
 	].map((v) => toChapter(source.analyses, v));
-	if (!definition && (kind === 'specification' || kind === 'icd')) {
+	if (!definition && kind !== 'document') {
 		chapters = [...STANDARD_CHAPTERS[kind], ...own.map((v) => toChapter(source.analyses, v))];
 	}
 
@@ -150,6 +150,7 @@ export function prepareReport(
 		texts: source.texts,
 		tables: {},
 		diagram: null,
+		fields: {},
 		date,
 		revision: source.revision?.stamp ?? 'Not committed',
 		baseline: source.revision?.baseline ?? null,
@@ -161,7 +162,8 @@ export function prepareReport(
 export async function renderParts(
 	ctx: ReportContext,
 	engine: Engine,
-	files: { path: string; text: string }[]
+	files: { path: string; text: string }[],
+	editing = false
 ): Promise<ReportContext> {
 	const tables: ReportContext['tables'] = {};
 	for (const chapter of ctx.chapters) {
@@ -188,5 +190,14 @@ export async function renderParts(
 			}
 		}
 	}
-	return { ...ctx, tables, diagram };
+	// Requirements are edited as in their table: it says how (the choices of each attribute).
+	const fields: ReportContext['fields'] = {};
+	if (editing && ctx.requirements.length) {
+		const table = await engine.renderView(files, 'RequirementsTable').catch(() => null);
+		table?.columns.forEach((column, i) => {
+			const edit = table.editable?.[i];
+			if (edit) fields[column] = edit;
+		});
+	}
+	return { ...ctx, tables, diagram, fields };
 }

@@ -15,6 +15,7 @@ import {
 	slug,
 	t,
 	type Block,
+	type EditTarget,
 	type ReportDocument,
 	type Section,
 	type Text
@@ -28,6 +29,8 @@ import {
 	portDefinitionsChapter,
 	portUsageChapter
 } from './icd.ts';
+import { docEdit } from './editing.ts';
+import { elementsChapter, filteredKinds } from './elements.ts';
 import type { ReportKind } from './kinds.ts';
 import {
 	coverageChapter,
@@ -48,6 +51,7 @@ export type ChapterKind =
 	| 'portDefinitions'
 	| 'items'
 	| 'portUsage'
+	| 'elements'
 	| 'table'
 	| 'unsupported';
 
@@ -75,7 +79,7 @@ export function chapterKind(chapter: Chapter): ChapterKind {
 			if (/InterfaceDefinition/.test(filter)) return 'interfaces';
 			if (/PortDefinition/.test(filter)) return 'portDefinitions';
 			if (/ItemDefinition/.test(filter)) return 'items';
-			return 'unsupported';
+			return filteredKinds(chapter.filters) ? 'elements' : 'unsupported';
 		}
 		default:
 			return chapter.hasTable ? 'table' : 'unsupported';
@@ -83,7 +87,11 @@ export function chapterKind(chapter: Chapter): ChapterKind {
 }
 
 /** The chapters of the standard reports, as `ModelViews.sysml` defines them. */
-export const STANDARD_CHAPTERS: Record<'specification' | 'icd', Chapter[]> = {
+export const STANDARD_CHAPTERS: Record<'model' | 'specification' | 'icd', Chapter[]> = {
+	model: [
+		chapter('modelChapter', 'GeneralView', 'The model, package by package.'),
+		chapter('gapsChapter', 'RequirementGaps', 'Requirements not yet satisfied or not yet verified.')
+	],
 	specification: [
 		chapter(
 			'requirementsChapter',
@@ -188,8 +196,36 @@ export function renderedTable(ctx: ReportContext, table: RenderedTable): Block {
 		),
 		rows: table.rows.map((cells, i): Text[] =>
 			cells.map((cell, c) => [c === 0 ? t(cell, keyOf(i)) : t(cell)])
-		)
+		),
+		...(table.editable?.some(Boolean) ? { edits: cellEdits(ctx, table) } : {})
 	};
+}
+
+/** The cells of a rendered table that can be changed, as the table itself changes them. */
+function cellEdits(ctx: ReportContext, table: RenderedTable): (EditTarget | null)[][] {
+	return table.rows.map((cells, i) => {
+		const source = table.sources[i];
+		return cells.map((value, c) => {
+			const edit = table.editable?.[c];
+			// The first names the row and shows its element.
+			if (c === 0 || !edit || !source || ctx.index.isLibrary(source.file)) return null;
+			const { element, file, line, annotation } = source;
+			return {
+				id: `${file}|${line}|${annotation ?? element}|${edit.field}`,
+				source: {
+					element,
+					file,
+					line,
+					read: ctx.texts[file],
+					...(annotation ? { annotation } : {})
+				},
+				edit,
+				value,
+				label: viewTitle(table.columns[c]!),
+				of: element.split('::').pop() ?? element
+			};
+		});
+	});
 }
 
 /** `requirementsChapter` → `Requirements`; `fmeaWorksheet` → `Fmea worksheet`. */
@@ -240,6 +276,8 @@ export function chapterSection(ctx: ReportContext, chapter: Chapter): Section {
 			return itemsChapter(ctx, chapter);
 		case 'portUsage':
 			return portUsageChapter(ctx, chapter);
+		case 'elements':
+			return elementsChapter(ctx, chapter, chapterTitle(chapter), filteredKinds(chapter.filters)!);
 		case 'table':
 			return tableChapter(ctx, chapter);
 		default:
@@ -248,6 +286,8 @@ export function chapterSection(ctx: ReportContext, chapter: Chapter): Section {
 }
 
 const HOW_TO_READ: Partial<Record<ReportKind, string>> = {
+	model:
+		'Each section is a package of the model, and each entry an element: what it is, what it is made of, and the requirements it answers.',
 	specification:
 		'Each requirement has an ID, a short title and a statement of what shall be true. "Satisfied by" names the part of the design that meets it; "Verified by" names the test, analysis or inspection that checks it. A requirement with neither is a gap.',
 	icd: 'Parts connect through ports. A port definition says what goes in and what comes out; an interface definition is a reusable kind of connection between two matching ports, and says what flows across it. Each connection joins two ports of the parts in scope.'
@@ -309,7 +349,13 @@ export function buildReport(ctx: ReportContext): ReportDocument {
 			? specificationSummary(ctx)
 			: ctx.kind === 'icd'
 				? icdSummary(ctx)
-				: [];
+				: ctx.kind === 'model' && ctx.requirements.length
+					? specificationSummary(ctx)
+					: [];
+	const saved = ctx.index.elements.find(
+		(e) => e.kind === 'view' && !e.isDefinition && e.label === ctx.view && e.doc === ctx.doc
+	);
+	const prose = saved && docEdit(ctx, saved, 'Description');
 	return {
 		kind: ctx.kind,
 		view: ctx.view,
@@ -317,6 +363,7 @@ export function buildReport(ctx: ReportContext): ReportDocument {
 		kindLabel: ctx.kindLabel,
 		project: ctx.project.name,
 		description: cleanDoc(ctx.doc).join(' ') || null,
+		...(prose ? { prose } : {}),
 		number: ctx.meta.number ?? null,
 		version: ctx.meta.version ?? ctx.project.version ?? null,
 		status: ctx.meta.status ?? null,

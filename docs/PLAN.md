@@ -91,7 +91,6 @@ is under **Next** and **Not doing, or later** below.
 - A public **conformance dashboard** generated from CI (§6).
 - **Per-element merge assist** for git: a pull's conflicts are chosen per
   file today; Save to server already merges per element.
-- **Document perspective** (§8.1): the model read as a living specification.
 - More starting points (product architecture, safety-critical).
 - Requirement quality checks and quality gates as SysML libraries; the
   `@Convention` views checked in CI, failing a pull request.
@@ -398,15 +397,19 @@ SysML libraries so they travel with the model to other tools.
 | Trade studies | an `analysis` typed by `TradeStudies::TradeStudy` | trade study table, summary in the inspector |
 | Design reviews | git branches, commits, pull requests | review changes: what changed, in plain language |
 
-### 8.1 Perspectives: one model, two ways to read it (next)
+### 8.1 Perspectives: one model, two ways to read it
 
 Some people think in models and diagrams; others think in documents — a
 requirements specification, an ICD, a test plan. Rather than two products,
-the workbench will offer **perspectives** over the same SysML: **Model** (as
-today) and **Document**, the model read as a living specification whose
-chapters are SysML views, whose paragraphs are element `doc`s and requirement
-texts, and where editing a sentence or a cell writes SysML through the same
-edits. Nothing in it is stored outside the model.
+the workbench reads the same SysML both ways. **Read as a document** on the
+home page opens the standard view `SystemDescription`: its chapters are SysML
+views, its paragraphs are element `doc`s and requirement texts, and with
+**Edit** on, changing a sentence, an attribute or a cell writes SysML through
+the same edits as the tables and forms (`src/lib/reports/editing.ts`). Saved to
+the model it is an ordinary view whose `expose` chooses the packages and their
+order. Nothing in it is stored outside the model.
+
+Next: diagrams other than the interconnection as chapters.
 
 ---
 

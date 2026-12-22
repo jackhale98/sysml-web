@@ -8,7 +8,9 @@ import type { Engine } from '#lib/engine/client.ts';
 import type { ModelElement } from '#lib/project/elements.ts';
 import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 import modelViews from '/src/demo/drone/libraries/ModelViews.sysml?raw';
+import { buildReport } from './build.ts';
 import type { ReportContext } from './context.ts';
+import { STANDARD_REPORTS } from './kinds.ts';
 import { diagramScope, icdModel } from './icd.ts';
 import type { ModelIndex } from './model.ts';
 import { requirementsInScope } from './specification.ts';
@@ -18,6 +20,12 @@ export function reportLibrary(source = modelViews): string {
 	const start = source.indexOf('    // --- Reports');
 	const end = source.lastIndexOf('}');
 	return start >= 0 && end > start ? source.slice(start, end).trimEnd() + '\n' : '';
+}
+
+/** One report def of the library, for a project that has the others already. */
+export function reportDefinition(name: string, source = modelViews): string {
+	const found = new RegExp(`^    view def ${name} \\{\\n[\\s\\S]*?^    \\}\\n`, 'm').exec(source);
+	return found?.[0] ?? '';
 }
 
 /** The qualified name of an element as written (`A::'b c'`). */
@@ -31,6 +39,12 @@ export function qualifiedName(index: ModelIndex, element: ModelElement): string 
 /** What a saved copy of a standard report should expose, from what it shows now. */
 export function defaultExposes(ctx: ReportContext): string[] {
 	const out = new Set<string>();
+	if (ctx.kind === 'model') {
+		for (const section of buildReport(ctx).sections.flatMap((s) => s.sections)) {
+			const pkg = section.addTo && ctx.index.byKey.get(section.addTo);
+			if (pkg) out.add(`${qualifiedName(ctx.index, pkg)}::**`);
+		}
+	}
 	if (ctx.kind === 'specification') {
 		for (const tr of requirementsInScope(ctx))
 			if (tr.package) out.add(`${qualifiedName(ctx.index, tr.package)}::*`);
@@ -101,7 +115,13 @@ export async function saveReport(
 					path: library,
 					source,
 					parent: 'ModelViews',
-					text: reportLibrary()
+					text: workspace.views.some(
+						(v) =>
+							!v.isUsage &&
+							STANDARD_REPORTS.some((r) => r.definition === v.name && v.file === library)
+					)
+						? reportDefinition(definition)
+						: reportLibrary()
 				});
 				if (failed) return failed;
 			}
@@ -109,7 +129,11 @@ export async function saveReport(
 			const saved = workspace.views.find((v) => v.isUsage && !v.builtin && !isLibraryFile(v.file));
 			const name = uniqueName(
 				workspace,
-				ctx.kind === 'icd' ? 'interfaceControlDocument' : 'systemSpecification'
+				ctx.kind === 'icd'
+					? 'interfaceControlDocument'
+					: ctx.kind === 'model'
+						? 'systemDescription'
+						: 'systemSpecification'
 			);
 			const text = reportViewText(name, definition, ctx.kindLabel, defaultExposes(ctx));
 			const file = saved?.file;

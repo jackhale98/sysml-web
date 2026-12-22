@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { startedReading } from '#lib/markdown/DocumentView.svelte';
-	import { Compass, Network } from '@lucide/svelte';
+	import { BookOpenText, Compass, Network } from '@lucide/svelte';
 	import type { ModelElement } from '#lib/project/elements.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
 	import type { WorkbenchUi } from '../ui.svelte.ts';
@@ -10,7 +10,8 @@
 		ui,
 		description,
 		tourPath,
-		architecture
+		architecture,
+		onread
 	}: {
 		workspace: Workspace;
 		ui: WorkbenchUi;
@@ -18,6 +19,8 @@
 		description?: string | null;
 		tourPath: string | null;
 		architecture: ModelElement | null;
+		/** Open the whole model as a document. */
+		onread: () => void;
 	} = $props();
 
 	function openArchitecture() {
@@ -55,6 +58,9 @@
 		{/if}
 		<button type="button" class="button" disabled={!architecture} onclick={openArchitecture}>
 			<Network size={16} aria-hidden="true" /> Architecture
+		</button>
+		<button type="button" class="button" onclick={onread}>
+			<BookOpenText size={16} aria-hidden="true" /> Read as a document
 		</button>
 	</div>
 </section>

@@ -138,7 +138,14 @@
 	<!-- Drawn once the project's files and description are known, so nothing moves when they arrive. -->
 	{#if workspace.info}
 		<div class="page" aria-busy={!ready}>
-			<Hero {workspace} {ui} {description} {tourPath} {architecture} />
+			<Hero
+				{workspace}
+				{ui}
+				{description}
+				{tourPath}
+				{architecture}
+				onread={() => guide('document')}
+			/>
 
 			{#if session}<NextSteps {workspace} {ui} {engine} {session} />{/if}
 

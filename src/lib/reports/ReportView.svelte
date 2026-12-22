@@ -1,14 +1,23 @@
 <script lang="ts">
 	import '@fontsource-variable/source-serif-4';
 	import '@fontsource-variable/source-serif-4/wght-italic.css';
-	import { untrack } from 'svelte';
-	import { BookmarkPlus, Code, FileDown, FileText, LoaderCircle, Printer } from '@lucide/svelte';
+	import { tick, untrack } from 'svelte';
+	import {
+		BookmarkPlus,
+		Code,
+		FileDown,
+		FileText,
+		LoaderCircle,
+		Pencil,
+		Plus,
+		Printer
+	} from '@lucide/svelte';
 	import type { Engine } from '#lib/engine/client.ts';
 	import { latestOnly } from '#lib/engine/latest.ts';
 	import { download } from '#lib/project/sources.ts';
 	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
-	import { undoAction } from '#lib/workbench/actions.ts';
+	import { setField, undoAction } from '#lib/workbench/actions.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
 	import { viewElementOf, viewTitle } from '#lib/workbench/views.ts';
 	import { buildReport } from './build.ts';
@@ -17,6 +26,7 @@
 	import {
 		baselineText,
 		type Block,
+		type EditTarget,
 		type ReportBaseline,
 		type ReportDocument,
 		type Section,
@@ -25,6 +35,8 @@
 	} from './document.ts';
 	import { prepareReport, renderParts } from './gather.ts';
 	import { standardReport } from './kinds.ts';
+	import EditableValue from './EditableValue.svelte';
+	import Prose from './Prose.svelte';
 	import { fileName, toMarkdown } from './markdown.ts';
 	import { APP_PRINT_CSS, pageCss, standaloneHtml } from './print.ts';
 	import reportCss from './report.css?raw';
@@ -46,6 +58,8 @@
 	let article = $state<HTMLElement>();
 	let scroller = $state<HTMLElement>();
 	let generation = 0;
+	/** Its texts and attributes can be changed where they are read. */
+	let editing = $state(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	const info = $derived(workspace.views.find((v) => v.name === name || v.qualifiedName === name));
@@ -57,13 +71,14 @@
 
 	/** While text is typed, only the newest is worked out. */
 	const newest = latestOnly();
-	async function refresh() {
+	async function refresh(forEditing = untrack(() => editing || opening)) {
 		const current = ++generation;
 		try {
 			const base = prepareReport(name, {
 				views: workspace.views,
 				analyses: Object.values(workspace.analyses),
-				texts: workspace.files,
+				// As they are now: a table's lines are of these texts.
+				texts: { ...workspace.files },
 				tree: workspace.tree,
 				requirements: workspace.requirements,
 				project: workspace.info,
@@ -76,7 +91,7 @@
 						}
 					: null
 			});
-			const ctx = await renderParts(base, engine, workspace.sourceFiles());
+			const ctx = await renderParts(base, engine, workspace.sourceFiles(), forEditing);
 			if (current !== generation) return;
 			context = ctx;
 			doc = buildReport(ctx);
@@ -101,6 +116,62 @@
 		return () => clearTimeout(timer);
 	});
 
+	/** What can be edited is worked out first, so the document is drawn again once. */
+	let opening = $state(false);
+	async function edit() {
+		if (editing) {
+			editing = false;
+			return;
+		}
+		opening = true;
+		await refresh(true);
+		opening = false;
+		editing = true;
+	}
+
+	/** The change being saved, if any: what is printed or downloaded waits for it. */
+	let lastChange: Promise<unknown> = Promise.resolve();
+	function change(target: EditTarget, value: string): Promise<string | null> {
+		const run = (async () => {
+			const error = await setField(
+				workspace,
+				target.source,
+				target.edit.field,
+				value,
+				value
+					? `Changed the ${target.label.toLowerCase()} of ${target.of}`
+					: `Removed the ${target.label.toLowerCase()} of ${target.of}`
+			);
+			// A paragraph says why beside it; a value has no room to.
+			if (error && target.edit.kind !== 'longText') toasts.show(error, { tone: 'error' });
+			return error;
+		})();
+		lastChange = run;
+		return run;
+	}
+
+	/** Make the document again from the model as it is now. */
+	async function remade() {
+		await workspace.whenSettled();
+		// A newer refresh takes over from this one: then it is that one's turn to finish.
+		for (let i = 0, made = false; i < 5 && !made; i++) {
+			const mine = generation + 1;
+			await refresh();
+			made = generation === mine;
+		}
+	}
+
+	/** Do something with the document as it reads: without what is there to edit it. */
+	async function asRead(run: () => void) {
+		if (!editing) return run();
+		await lastChange;
+		await remade();
+		editing = false;
+		await tick();
+		run();
+		editing = true;
+	}
+
 	/** Show an element named in the report, staying in the report. */
 	function select(key: string) {
 		ui.select(key, 'table');
@@ -114,29 +185,41 @@
 		const target = document.getElementById(link.getAttribute('href')!.slice(1));
 		if (!target) return;
 		event.preventDefault();
-		target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		goTo(target.id, 'smooth');
 		target.querySelector<HTMLElement>('.rd-heading')?.focus({ preventScroll: true });
 	}
 
-	// The chapter in view, for the mini contents.
+	// The chapter and section in view, for the mini contents.
 	let current = $state<string | null>(null);
 	$effect(() => {
 		const root = scroller;
 		void doc;
 		if (!root || !article) return;
-		const chapters = [...article.querySelectorAll<HTMLElement>('.rd-chapter')];
+		const places = [...article.querySelectorAll<HTMLElement>('.rd-chapter, .rd-chapter > section')];
+		const inView: Record<string, boolean> = {};
 		const observer = new IntersectionObserver(
 			(entries) => {
-				for (const entry of entries) if (entry.isIntersecting) current = entry.target.id;
+				for (const entry of entries) inView[entry.target.id] = entry.isIntersecting;
+				current = places.findLast((p) => inView[p.id])?.id ?? current;
 			},
 			{ root, rootMargin: '-15% 0px -70% 0px' }
 		);
-		for (const c of chapters) observer.observe(c);
+		for (const p of places) observer.observe(p);
 		return () => observer.disconnect();
 	});
 
-	function print() {
-		window.print();
+	const print = () => asRead(() => window.print());
+
+	/**
+	 * Bring a section to the top, scrolling the document alone:
+	 * `scrollIntoView` moves the app around it too on a phone.
+	 */
+	function goTo(id: string, behavior: ScrollBehavior = 'instant') {
+		const target = document.getElementById(id);
+		if (!target || !scroller) return;
+		const padding = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
+		const from = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+		scroller.scrollTo({ top: scroller.scrollTop + from - padding, behavior });
 	}
 
 	/** The document's markup without the app: names as plain text, headings from h1. */
@@ -168,19 +251,20 @@
 		return clone.outerHTML;
 	}
 
-	function downloadHtml() {
-		if (!doc) return;
-		download(
-			fileName(doc, 'html'),
-			standaloneHtml(doc, exportMarkup(), reportCss),
-			'text/html;charset=utf-8'
-		);
-	}
+	const downloadHtml = () =>
+		asRead(() => {
+			if (!doc) return;
+			download(
+				fileName(doc, 'html'),
+				standaloneHtml(doc, exportMarkup(), reportCss),
+				'text/html;charset=utf-8'
+			);
+		});
 
-	function downloadMarkdown() {
-		if (!doc) return;
-		download(fileName(doc, 'md'), toMarkdown(doc), 'text/markdown;charset=utf-8');
-	}
+	const downloadMarkdown = () =>
+		asRead(() => {
+			if (doc) download(fileName(doc, 'md'), toMarkdown(doc), 'text/markdown;charset=utf-8');
+		});
 
 	function showSource() {
 		if (!info || info.builtin) return;
@@ -258,6 +342,8 @@
 		depth >= 2 && !s.sections.length && !!(s.tag || s.ref);
 	const anchor = (id: string) => `rd-${id}`;
 	const chapters = $derived(doc?.sections ?? []);
+	/** The labels of a section's attributes: while editing they are set there, not listed again. */
+	const setHere = (s: Section) => (editing ? (s.fields ?? []).map((f) => f.label) : []);
 	const metaRows = $derived(
 		doc
 			? ([
@@ -291,14 +377,40 @@
 	{/each}
 {/snippet}
 
-{#snippet block(b: Block)}
+{#snippet blocks(s: Section)}
+	{#if editing && s.prose && !s.blocks.some((b) => 'edit' in b && b.edit === s.prose)}
+		<Prose target={s.prose} onsave={change} {remade} />
+	{/if}
+	{#each s.blocks as b, i (i)}
+		{#if editing && s.fields?.length && b.type === 'facts'}
+			<dl class="rd-facts">
+				{#each s.fields as f (f.label)}
+					<dt>{f.label}</dt>
+					<dd><EditableValue target={f} onsave={change} {remade} /></dd>
+				{/each}
+			</dl>
+		{/if}
+		{#if editing && 'edit' in b && b.edit}
+			{@const target = b.edit}
+			{@const same = s.blocks.filter((o) => 'edit' in o && o.edit === target)}
+			<!-- The paragraphs of one text are edited together. -->
+			{#if same[0] === b}
+				<Prose {target} onsave={change} {remade}>
+					{#each same as o, k (k)}{@render block(o)}{/each}
+				</Prose>
+			{/if}
+		{:else}{@render block(b, setHere(s))}{/if}
+	{/each}
+{/snippet}
+
+{#snippet block(b: Block, without: string[] = [])}
 	{#if b.type === 'paragraph'}
 		<p class:rd-muted={b.muted}>{@render runs(b.text)}</p>
 	{:else if b.type === 'statement'}
 		<p class="rd-statement">{@render runs(b.text)}</p>
 	{:else if b.type === 'facts'}
 		<dl class="rd-facts">
-			{#each b.facts as fact, i (i)}
+			{#each b.facts.filter((f) => !without.includes(f.label)) as fact, i (i)}
 				<dt>{fact.label}</dt>
 				<dd>{@render runs(fact.value)}</dd>
 			{/each}
@@ -319,7 +431,11 @@
 						<tr>
 							{#each row as cell, c (c)}
 								<td class:num={b.numeric?.[c]} data-label={b.columns[c]}
-									><span>{@render runs(cell)}</span></td
+									>{#if editing && b.edits?.[r]?.[c]}<EditableValue
+											target={b.edits[r]![c]!}
+											onsave={change}
+											{remade}
+										/>{:else}<span>{@render runs(cell)}</span>{/if}</td
 								>
 							{/each}
 						</tr>
@@ -387,8 +503,13 @@
 				{/if}
 			</p>
 		{/if}
-		{#each s.blocks as b, i (i)}{@render block(b)}{/each}
+		{@render blocks(s)}
 		{#each s.sections as child (child.id)}{@render section(child, depth + 1)}{/each}
+		{#if editing && s.addTo}
+			<button type="button" class="add" onclick={() => ui.add({ owner: s.addTo! })}>
+				<Plus size={14} aria-hidden="true" />Add to {s.title}
+			</button>
+		{/if}
 	</section>
 {/snippet}
 
@@ -407,6 +528,30 @@
 						>{:else}{info.definition ?? ''}{/if}{:else}view def {standard?.definition ??
 						name}{/if}</code
 			>
+		</div>
+		<div class="reading">
+			<select
+				class="goto"
+				aria-label="Go to section"
+				value={current ?? ''}
+				onchange={(e) => goTo(e.currentTarget.value)}
+			>
+				{#each chapters as c (c.id)}
+					<option value={anchor(c.id)}>{c.number} {c.title}</option>
+					{#each c.sections as s (s.id)}
+						<option value={anchor(s.id)}>{s.number} {s.tag ? `${s.tag} ` : ''}{s.title}</option>
+					{/each}
+				{/each}
+			</select>
+			<button
+				type="button"
+				aria-pressed={editing || opening}
+				disabled={!doc || opening}
+				onclick={() => void edit()}
+				title={editing ? 'Back to reading' : 'Change the text and attributes here'}
+			>
+				<Pencil size={16} aria-hidden="true" /><span>Edit</span>
+			</button>
 		</div>
 		<div class="actions">
 			<button type="button" onclick={print} disabled={!doc} title="Print, or save as PDF">
@@ -454,7 +599,11 @@
 					<p class="rd-kind">{doc.kindLabel}</p>
 					<h2 class="rd-title">{doc.title}</h2>
 					<p class="rd-project">{doc.project}</p>
-					{#if doc.description}<p class="rd-description">{doc.description}</p>{/if}
+					{#if editing && doc.prose}
+						<Prose target={doc.prose} onsave={change} {remade}>
+							<p class="rd-description">{doc.description}</p>
+						</Prose>
+					{:else if doc.description}<p class="rd-description">{doc.description}</p>{/if}
 					{#if info?.isUsage && definitionInfo}
 						{@const def = definitionInfo}
 						<!-- Where the chapters are defined: on screen only. -->
@@ -542,9 +691,26 @@
 								aria-current={current === anchor(c.id) ? 'location' : undefined}
 								onclick={(event) => {
 									event.preventDefault();
-									document.getElementById(anchor(c.id))?.scrollIntoView({ behavior: 'smooth' });
+									goTo(anchor(c.id), 'smooth');
 								}}><span class="n">{c.number}</span>{c.title}</a
 							>
+							{#if c.sections.length && (current === anchor(c.id) || c.sections.some((s) => current === anchor(s.id)))}
+								<ol class="within">
+									{#each c.sections as s (s.id)}
+										<li>
+											<a
+												href="#{anchor(s.id)}"
+												class:current={current === anchor(s.id)}
+												aria-current={current === anchor(s.id) ? 'location' : undefined}
+												onclick={(event) => {
+													event.preventDefault();
+													goTo(anchor(s.id));
+												}}>{s.tag ?? s.title}</a
+											>
+										</li>
+									{/each}
+								</ol>
+							{/if}
 						</li>
 					{/each}
 				</ol>
@@ -641,12 +807,50 @@
 			display: none;
 		}
 	}
+	.reading {
+		display: flex;
+		flex-shrink: 0;
+		gap: var(--space-2);
+		margin-left: auto;
+	}
+	.goto {
+		display: none;
+		min-width: 0;
+		height: 2rem;
+		padding: 0 var(--space-2);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		color: var(--text);
+		font: inherit;
+		font-size: var(--text-sm);
+		text-overflow: ellipsis;
+	}
+	.add {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 2.5rem;
+		margin-top: var(--space-4);
+		padding: 0 var(--space-3);
+		border: 1px dashed var(--border-strong);
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--accent);
+		font-family: var(--rd-sans);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.add:hover {
+		background: var(--accent-weak);
+	}
 	.actions {
 		display: flex;
 		flex-shrink: 0;
 		gap: var(--space-2);
 	}
-	.actions button {
+	:is(.actions, .reading) button {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
@@ -663,11 +867,16 @@
 			border-color var(--duration) var(--ease),
 			background var(--duration) var(--ease);
 	}
-	.actions button:hover:not(:disabled) {
+	:is(.actions, .reading) button:hover:not(:disabled) {
 		border-color: var(--border-strong);
 		background: var(--surface-hover);
 	}
-	.actions button:disabled {
+	.reading button[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--accent-weak);
+		color: var(--accent);
+	}
+	:is(.actions, .reading) button:disabled {
 		opacity: 0.55;
 		cursor: default;
 	}
@@ -761,6 +970,13 @@
 		text-decoration: none;
 		line-height: 1.35;
 	}
+	.mini-toc .within {
+		border-left: 0;
+	}
+	.mini-toc .within a {
+		padding-left: 2.25rem;
+		font-size: var(--text-xs);
+	}
 	.mini-toc a:hover {
 		color: var(--text);
 	}
@@ -781,6 +997,10 @@
 		.mini-toc {
 			display: none;
 		}
+		.goto {
+			display: block;
+			max-width: 14rem;
+		}
 	}
 	@container report (max-width: 900px) {
 		.what .keyword {
@@ -791,14 +1011,33 @@
 		.what {
 			display: none;
 		}
+		/* The way around and Edit stay on screen; the rest scrolls away with the title page. */
+		.toolbar {
+			top: calc(-1 * (3rem + var(--space-2)));
+			flex-wrap: wrap;
+			gap: var(--space-2);
+		}
 		.actions {
-			flex: 1;
+			order: -1;
+			flex: 1 0 100%;
 			justify-content: space-between;
+		}
+		.reading {
+			flex: 1 0 100%;
+		}
+		.goto {
+			flex: 1;
+			max-width: none;
+			height: 2.75rem;
+			font-size: 16px;
+		}
+		.reading button {
+			height: 2.75rem;
 		}
 		.actions button {
 			flex: 1;
 			justify-content: center;
-			height: 2.75rem;
+			height: 3rem;
 			padding: 0 var(--space-2);
 		}
 		.layout {

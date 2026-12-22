@@ -24,12 +24,14 @@ import {
 	slug,
 	t,
 	type Block,
+	type EditTarget,
 	type Run,
 	type Section,
 	type Text,
 	type Tone,
 	type TreeItem
 } from './document.ts';
+import { docEdit, editOf } from './editing.ts';
 import { inScope, packageOf, resolveReference } from './model.ts';
 
 export interface RequirementTrace {
@@ -159,7 +161,23 @@ function resultsText(ctx: ReportContext, row: RequirementRow): string {
 		.join('; ');
 }
 
-function entry(ctx: ReportContext, trace: RequirementTrace): Section {
+/** A requirement's attributes to set while editing, as the requirements table edits them. */
+function attributeEdits(ctx: ReportContext, { row, element }: RequirementTrace): EditTarget[] {
+	const values: [column: string, label: string, value: string][] = [
+		['kind', 'Kind', row.kind ?? ''],
+		['priority', 'Priority', row.priority ?? ''],
+		['verificationMethod', 'Verification', row.verificationMethods.join(', ')],
+		['status', 'Status', row.status ?? ''],
+		['owner', 'Owner', row.owner ?? '']
+	];
+	return values.flatMap(([column, label, value]) => {
+		const edit = ctx.fields[column];
+		return (edit && editOf(ctx, element, edit, value, label)) || [];
+	});
+}
+
+/** A requirement: its statement, attributes and trace. */
+export function requirementEntry(ctx: ReportContext, trace: RequirementTrace): Section {
 	const { row } = trace;
 	const statement = cleanDoc(row.text);
 	const facts: { label: string; value: Text }[] = [];
@@ -193,14 +211,36 @@ function entry(ctx: ReportContext, trace: RequirementTrace): Section {
 		});
 
 	const blocks: Block[] = [];
+	const prose = docEdit(ctx, trace.element, 'Statement');
+	const edit = prose ? { edit: prose } : {};
 	if (statement.length) {
-		for (const paragraph of statement) blocks.push({ type: 'statement', text: [t(paragraph)] });
+		for (const paragraph of statement)
+			blocks.push({ type: 'statement', text: [t(paragraph)], ...edit });
 	} else {
-		blocks.push({ type: 'paragraph', text: [t('No statement written yet.')], muted: true });
+		blocks.push({
+			type: 'paragraph',
+			text: [t('No statement written yet.')],
+			muted: true,
+			...edit
+		});
 	}
 	blocks.push({ type: 'facts', facts });
-	if (row.rationale)
-		blocks.push({ type: 'note', label: 'Rationale', text: [t(row.rationale)], tone: 'plain' });
+	if (row.rationale) {
+		const rationale = editOf(
+			ctx,
+			trace.element,
+			{ field: 'metadata:Rationale.text', kind: 'longText' },
+			row.rationale,
+			'Rationale'
+		);
+		blocks.push({
+			type: 'note',
+			label: 'Rationale',
+			text: [t(row.rationale)],
+			tone: 'plain',
+			...(rationale ? { edit: rationale } : {})
+		});
+	}
 	for (const issue of row.issues)
 		blocks.push({ type: 'note', label: 'Open issue', text: [t(issue)], tone: 'warn' });
 	return {
@@ -210,6 +250,8 @@ function entry(ctx: ReportContext, trace: RequirementTrace): Section {
 		tag: row.id ?? undefined,
 		ref: row.key,
 		badge: statusBadge(row.status),
+		...(prose ? { prose } : {}),
+		fields: attributeEdits(ctx, trace),
 		blocks,
 		sections: []
 	};
@@ -264,7 +306,7 @@ export function requirementsChapter(ctx: ReportContext, chapter?: Chapter): Sect
 	} else if (groups.length === 1) {
 		const pkgDoc = cleanDoc(groups[0]!.pkg?.doc);
 		if (pkgDoc[0]) blocks.push({ type: 'paragraph', text: [t(pkgDoc[0])] });
-		sections = traces.map((tr) => entry(ctx, tr));
+		sections = traces.map((tr) => requirementEntry(ctx, tr));
 	} else {
 		sections = groups.map(({ pkg, traces: list }) => ({
 			id: slug(pkg?.label ?? 'requirements'),
@@ -274,7 +316,8 @@ export function requirementsChapter(ctx: ReportContext, chapter?: Chapter): Sect
 			blocks: cleanDoc(pkg?.doc)
 				.slice(0, 1)
 				.map((p) => ({ type: 'paragraph' as const, text: [t(p)] })),
-			sections: list.map((tr) => entry(ctx, tr))
+			...(pkg && !ctx.index.isLibrary(pkg.file) ? { addTo: pkg.key } : {}),
+			sections: list.map((tr) => requirementEntry(ctx, tr))
 		}));
 	}
 	const tree = derivationTree(traces);

@@ -656,6 +656,11 @@
 		text-align: left;
 	}
 
+	/* A card has no use for a label with nothing beside it. */
+	.rd-table td:has(> span:empty) {
+		display: none;
+	}
+
 	.rd-table td::before {
 		content: attr(data-label);
 		font-size: 0.68rem;

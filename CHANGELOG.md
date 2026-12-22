@@ -32,6 +32,10 @@ copy you are running.
   steps that send, wait or set a value, each showing what it does. Add them
   and change them on the diagram. Steps inside an `else` or a loop are now in
   the explorer and in search too.
+- **The model as a document**: **Read as a document** on the home page shows the
+  whole model as text, package by package, on a phone too. **Edit** changes the
+  text, requirement attributes and values where they are read, in the SysML.
+  A report also shows a general view with any `filter` on kinds of element.
 - **Swimlanes**: an action flow can show a lane for each part, from the model's
   `allocate` and `perform`. Drag a step to another lane, or use **Who does it**
   in its menu, to give it to another part.

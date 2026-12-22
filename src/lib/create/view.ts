@@ -230,6 +230,18 @@ export const VIEW_KINDS: readonly ViewKind[] = [
 		title: 'Design checks'
 	},
 	{
+		id: 'description',
+		group: 'reports',
+		label: 'System description',
+		description: 'The model as a document to read and edit',
+		definition: 'SystemDescription',
+		library: 'ModelViews',
+		covers: 'packages',
+		optional: true,
+		tree: true,
+		title: 'System description'
+	},
+	{
 		id: 'specification',
 		group: 'reports',
 		label: 'Specification',
@@ -353,7 +365,7 @@ export function canCover(kind: ViewKind, target: Target): boolean {
 export function exposeFor(kind: ViewKind, target: Target): string {
 	const q = target.qualifiedName;
 	if (target.kind === 'package')
-		return kind.tree && kind.id === 'interfaces' ? `${q}::**` : `${q}::*`;
+		return kind.tree && ['interfaces', 'description'].includes(kind.id) ? `${q}::**` : `${q}::*`;
 	if (target.kind === 'part') {
 		if (target.isDefinition) return kind.covers === 'interaction' ? q : `${q}::*`;
 		return kind.tree ? `${q}::**` : `${q}::*`;

@@ -2,7 +2,7 @@
  * Everything a report is built from, gathered once from the workspace; the
  * builders are pure functions of it (and so are tested without an engine).
  */
-import type { Analysis, RenderedTable } from '#lib/engine/types.ts';
+import type { Analysis, ColumnEdit, RenderedTable } from '#lib/engine/types.ts';
 import type { RequirementRow } from '#lib/project/requirements.ts';
 import type { RevisionInfo } from '#lib/project/verification.ts';
 import type { ReportBaseline } from './document.ts';
@@ -61,6 +61,8 @@ export interface ReportContext {
 	/** Rendered tables of chapters shown as plain tables, by qualified name. */
 	tables: Record<string, RenderedTable | { error: string }>;
 	diagram: Diagram | null;
+	/** How a requirement's attributes are edited, by column (`priority`), as in the requirements table. */
+	fields: Record<string, ColumnEdit>;
 	date: Date;
 	/** The version of the model it is made from: `Commit 3f2a9c1 of owner/repo (main)`, or `Not committed`. */
 	revision: string;

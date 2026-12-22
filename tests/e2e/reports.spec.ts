@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { viewTitle } from '../../src/lib/workbench/views.ts';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { analyze } from './axe';
 
 async function expectAccessible(page: Page) {
@@ -57,6 +57,91 @@ test('the specification report shows each requirement with its trace', async ({ 
 	const inspector = page.getByRole('complementary', { name: 'Inspector' });
 	await expect(inspector.getByRole('heading', { level: 2 })).toContainText('enduranceFlightTest');
 	await expect(report).toBeVisible();
+});
+
+/** The whole model as a document, from the home page. */
+async function openDocument(page: Page) {
+	await openDemo(page);
+	await page.getByRole('button', { name: 'Read as a document' }).click();
+	const report = page.getByRole('article', { name: 'Drone UAV system description' });
+	await expect(report.getByRole('heading', { name: 'Drone architecture' })).toBeVisible({
+		timeout: 20_000
+	});
+	return report;
+}
+
+const requirement = (page: Page, report: Locator, name: RegExp) =>
+	report.locator('section.rd-entry', { has: page.getByRole('heading', { name }) }).first();
+
+test('the whole model reads as a document, and is changed where it is read', async ({ page }) => {
+	// The accessibility check reads every element of a long document.
+	test.setTimeout(90_000);
+	const report = await openDocument(page);
+	const entry = requirement(page, report, /SYS-001\s*Flight endurance/);
+	await expect(entry).toContainText('The drone shall fly for at least 25 minutes');
+	await expect(entry.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
+
+	const edit = page.getByRole('button', { name: 'Edit', exact: true });
+	await edit.click();
+	await expect(edit).toHaveAttribute('aria-pressed', 'true');
+	// The statement, in place; a requirement's attributes as in its table.
+	await entry.getByRole('button', { name: 'Edit Statement of Flight endurance' }).click();
+	const field = entry.getByRole('textbox', { name: 'Statement of Flight endurance' });
+	await expect(field).toBeFocused();
+	await field.fill('The drone shall fly for at least 27 minutes.');
+	await expectAccessible(page);
+	await entry.getByRole('button', { name: 'Save' }).click();
+	await expect(entry).toContainText('at least 27 minutes.');
+	const toast = page.locator('.toast').filter({ hasText: 'Changed the statement' });
+	await expect(toast).toBeVisible();
+	await entry.getByRole('button', { name: /^Edit Priority of Flight endurance/ }).click();
+	await entry.getByRole('combobox', { name: /Priority/ }).selectOption('low');
+	await expect(entry.getByRole('button', { name: /Priority of .*: low/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Problems: 0 errors/ })).toBeVisible();
+
+	// What is downloaded is what it says now, without anything to edit it.
+	const [html] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'HTML' }).click()
+	]);
+	const text = readFileSync((await html.path())!, 'utf8');
+	expect(text).toContain('at least 27 minutes.');
+	expect(text).not.toMatch(/<button|Write its text|Add to /);
+
+	// Reading again shows the change, which is in the SysML.
+	await edit.click();
+	await expect(entry.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
+	await expect(entry).toContainText(/Priority\s*Low/);
+	await toast.getByRole('button', { name: 'Undo' }).click();
+	await expect(entry).toContainText('at least 25 minutes');
+});
+
+test.describe('on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+	test('a section of the document is found and edited in place', async ({ page }) => {
+		test.setTimeout(90_000);
+		const report = await openDocument(page);
+		await expectNoSidewaysScroll(page);
+		const goTo = page.getByRole('combobox', { name: 'Go to section' });
+		await goTo.selectOption({ label: '2.5 System requirements' });
+		const heading = report.getByRole('heading', { name: '2.5 System requirements' });
+		await expect(heading).toBeInViewport();
+		await expect(goTo).toBeInViewport();
+		await page.getByRole('button', { name: 'Edit', exact: true }).tap();
+		const pencil = report.getByRole('button', { name: 'Edit Text of SystemRequirements' });
+		await pencil.tap();
+		const field = report.getByRole('textbox', { name: 'Text of SystemRequirements' });
+		await field.fill('What the drone shall do.');
+		await expectAccessible(page);
+		await expectNoSidewaysScroll(page);
+		await report.getByRole('button', { name: 'Save' }).tap();
+		await expect(pencil).toBeFocused();
+		await expect(report.getByText('What the drone shall do.')).toBeVisible();
+		// New elements go in the package being read.
+		await report.getByRole('button', { name: 'Add to System requirements' }).tap();
+		await expect(page.getByRole('dialog')).toContainText('SystemRequirements');
+	});
 });
 
 test('a report prints without the app around it', async ({ page }) => {

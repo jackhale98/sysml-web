@@ -19,7 +19,8 @@ library package ModelViews {
      * nested in P, and `filter @SysML::PartUsage` keeps one kind of
      * element. A view without `expose` shows the whole model.
      *
-     * Reports (SpecificationDocument, InterfaceControlDocument) are views
+     * Reports (SystemDescription, SpecificationDocument,
+     * InterfaceControlDocument) are views
      * too: rendered `asDocument`, each subview becomes a chapter, and the
      * report's `expose` decides what the chapters cover.
      */
@@ -196,6 +197,26 @@ library package ModelViews {
     }
 
     rendering asDocument : DocumentRendering[1] :> Views::renderings;
+
+    view def SystemDescription {
+        doc
+        /*
+         * The model as a document to read and edit: a section per package,
+         * with its documentation as the text, then each element and what it
+         * is made of. Expose the packages to include:
+         *
+         *   view systemDescription : SystemDescription {
+         *       expose SystemRequirements::**;
+         *   }
+         */
+        view modelChapter : StandardViewDefinitions::GeneralView {
+            doc /* The model, package by package. */
+        }
+        view gapsChapter : RequirementGaps {
+            doc /* Requirements not yet satisfied or not yet verified. */
+        }
+        render asDocument;
+    }
 
     view def SpecificationDocument {
         doc

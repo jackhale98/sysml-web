@@ -4,6 +4,8 @@
  * shown on screen, printed, or exported as HTML or Markdown from the same
  * structure, so all of them say the same thing.
  */
+import type { ColumnEdit } from '#lib/engine/types.ts';
+import type { RowSource } from '#lib/workbench/actions.ts';
 import type { ReportKind } from './kinds.ts';
 
 /** A run of text; `ref` names the model element it stands for (a `ModelElement.key`). */
@@ -22,10 +24,24 @@ export interface TreeItem {
 	children: TreeItem[];
 }
 
+/** A piece of the document that can be changed where it is read, and what it changes in the model. */
+export interface EditTarget {
+	/** The same after other edits: the element and the field. */
+	id: string;
+	source: RowSource;
+	edit: ColumnEdit;
+	/** As it is edited: a `doc` with its line breaks. */
+	value: string;
+	/** `Statement`, `Priority`, … */
+	label: string;
+	/** What it belongs to: `Flight endurance`. */
+	of: string;
+}
+
 export type Block =
-	| { type: 'paragraph'; text: Text; muted?: boolean }
+	| { type: 'paragraph'; text: Text; muted?: boolean; edit?: EditTarget }
 	/** A requirement's statement: the "shall" text. */
-	| { type: 'statement'; text: Text }
+	| { type: 'statement'; text: Text; edit?: EditTarget }
 	| { type: 'facts'; facts: { label: string; value: Text }[] }
 	| {
 			type: 'table';
@@ -34,10 +50,12 @@ export type Block =
 			rows: Text[][];
 			/** Columns holding numbers, right-aligned. */
 			numeric?: boolean[];
+			/** Parallel to `rows`: the cells that can be edited. */
+			edits?: (EditTarget | null)[][];
 	  }
 	| { type: 'metrics'; items: { label: string; value: string; detail?: string; tone?: Tone }[] }
 	| { type: 'tree'; items: TreeItem[] }
-	| { type: 'note'; label: string; text: Text; tone: Tone }
+	| { type: 'note'; label: string; text: Text; tone: Tone; edit?: EditTarget }
 	| { type: 'diagram'; svg: string; caption: string; alt: string };
 
 export interface Section {
@@ -54,6 +72,12 @@ export interface Section {
 	badge?: { text: string; tone: Tone };
 	/** A chapter: the view in the model it is drawn from (on screen only, not in exports). */
 	source?: { name: string; definition: string; file?: string };
+	/** Its main text; the blocks made from it have the same `edit`. */
+	prose?: EditTarget;
+	/** Attributes to set while editing, e.g. a requirement's priority. */
+	fields?: EditTarget[];
+	/** The element (its key) that new elements of this section go in. */
+	addTo?: string;
 	blocks: Block[];
 	sections: Section[];
 }
@@ -67,6 +91,8 @@ export interface ReportDocument {
 	kindLabel: string;
 	project: string;
 	description: string | null;
+	/** The description, when the view is the project's own. */
+	prose?: EditTarget;
 	number: string | null;
 	version: string | null;
 	status: string | null;

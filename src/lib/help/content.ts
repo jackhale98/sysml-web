@@ -572,6 +572,17 @@ export const HELP: HelpSection[] = [
 				action: { action: 'sequence', label: 'New sequence diagram' }
 			},
 			{
+				id: 'read-document',
+				title: 'Read and edit the model as a document',
+				keywords: 'document specification description text prose read review edit write phone doc',
+				blocks: [
+					'**Read as a document** on the home page opens the whole model as text: a section for each package, then each element with its documentation and what it is made of.',
+					'**Edit** lets you change it there: the pencil beside a text, or a value such as a priority. **Add to …** at the end of a section adds an element to that package. Every change is written into the SysML, and **Undo** takes it back.',
+					'**Save to model** keeps the document as a view, `view systemDescription : SystemDescription`. Its `expose` lines choose the packages and their order.'
+				],
+				action: { action: 'document', label: 'Read as a document' }
+			},
+			{
 				id: 'make-report',
 				title: 'Make a report',
 				keywords: 'document specification icd print export pdf word',

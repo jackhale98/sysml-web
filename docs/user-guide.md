@@ -490,6 +490,16 @@ It is all SysML: `then message arm of ArmCommand from groundStation to drone;`. 
 
 In the app: **New sequence diagram**.
 
+### Read and edit the model as a document
+
+**Read as a document** on the home page opens the whole model as text: a section for each package, then each element with its documentation and what it is made of.
+
+**Edit** lets you change it there: the pencil beside a text, or a value such as a priority. **Add to …** at the end of a section adds an element to that package. Every change is written into the SysML, and **Undo** takes it back.
+
+**Save to model** keeps the document as a view, `view systemDescription : SystemDescription`. Its `expose` lines choose the packages and their order.
+
+In the app: **Read as a document**.
+
 ### Make a report
 
 **New view** › **Specification** makes a document of the requirements with their trace, test results and gaps; **Interface control document** does the same for interfaces. **Print / PDF** prints it or saves it as a PDF; it also downloads as one HTML file or as Markdown. Tables export to Excel or CSV from their **Export** menu, and diagrams to SVG or PNG (or copy to the clipboard) from theirs.

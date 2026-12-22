@@ -144,7 +144,7 @@ see [docs/engine.md](docs/engine.md).
 | `src/lib/editor` | CodeMirror support driven by the engine |
 | `src/lib/sim` | State machine simulator |
 | `src/lib/review` | Comparing versions: what changed, in plain language |
-| `src/lib/reports` | Specification and interface control documents |
+| `src/lib/reports` | The model as a document, specifications and interface control documents |
 | `src/lib/dataio` | Excel and CSV import and export |
 | `src/lib/interchange`, `src/lib/exchange` | `.kpar` archives; SysML v2 JSON and the Systems Modeling API client |
 | `src/lib/git` | GitHub: connecting, sign-in, opening and saving repositories |
