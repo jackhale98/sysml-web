@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { hostEngine } from '#lib/create/testing.ts';
 import type { Engine } from '#lib/engine/client.ts';
 import { loadHost } from '#lib/engine/toolkit/testing.ts';
@@ -35,9 +35,13 @@ describe('when a part of the model can’t be worked out', () => {
     }
 }`;
 
+	let working: Engine;
+	beforeAll(async () => {
+		working = hostEngine(await loadHost());
+	}, 60_000);
+
 	/** A project opened on an engine whose calls named here fail. */
 	async function openedWith(broken: Set<string>) {
-		const working = hostEngine(await loadHost());
 		const engine = new Proxy(working, {
 			get: (target, method: string) =>
 				broken.has(method)

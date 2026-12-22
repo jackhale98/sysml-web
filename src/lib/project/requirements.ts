@@ -66,7 +66,7 @@ export function collectRequirements(
 		for (const usage of model.usages) {
 			if (usage.kind !== 'requirement' || !usage.name) continue;
 			const attributes = model.usages.filter(
-				(u) => u.kind === 'attribute' && u.parent_def === usage.name && u.value_expr
+				(u) => u.kind === 'attribute' && u.value_expr && isOwnedBy(u, usage)
 			);
 			const annotations = (model.annotations ?? []).filter((a) =>
 				a.target_id && usage.id ? a.target_id === usage.id : a.target === usage.name
@@ -155,6 +155,13 @@ export function requirementsSatisfiedBy(
 				(by) => (!element.id || !r.linkIds[by]) && by.split('.').pop() === element.label
 			)
 	);
+}
+
+/** Whether a usage is written in `owner`: by the model's ids, or by name for models without them. */
+export function isOwnedBy(usage: Usage, owner: { id?: string; name: string }): boolean {
+	return usage.parent_id && owner.id
+		? usage.parent_id === owner.id
+		: usage.parent_def === owner.name;
 }
 
 function typeName(annotation: MetadataAnnotation): string {

@@ -8,7 +8,7 @@ describe('marks on the text', () => {
 	let host: ToolkitHost;
 	beforeAll(async () => {
 		host = await loadHost();
-	});
+	}, 60_000);
 
 	it('are of the text the problems were found in, never of a newer one', async () => {
 		const text = 'package P {\n    part a : Missing;\n}\n';

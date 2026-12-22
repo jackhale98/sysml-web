@@ -1,9 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { Analysis, Span } from '#lib/engine/types.ts';
+import type { ToolkitHost } from '#lib/engine/toolkit/host.ts';
 import { loadHost } from '#lib/engine/toolkit/testing.ts';
+import { buildContext } from '#lib/dataio/import-plan.ts';
 import { collectElements } from './elements';
 import { collectRequirements, requirementsSatisfiedBy } from './requirements';
 import { displayReference, stringValue, unescapeName } from './names';
+
+let host: ToolkitHost;
+beforeAll(async () => {
+	host = await loadHost();
+}, 60_000);
 
 const span = (start_byte: number): Span => ({
 	start_row: 1,
@@ -111,6 +118,37 @@ describe('collectRequirements', () => {
 	});
 });
 
+describe('requirements that share a name', () => {
+	it('each keep their own attributes and metadata, in the rows and for an import', () => {
+		const text = `package A {
+    private import ModelingMetadata::*;
+    requirement def Req { attribute priority : ScalarValues::String; }
+    package Air {
+        requirement <'A-1'> mass : Req { :>> priority = "high"; @StatusInfo { owner = "Ann"; status = StatusKind::open; } }
+    }
+    package Ground {
+        requirement <'G-1'> mass : Req { :>> priority = "low"; @StatusInfo { owner = "Bob"; status = StatusKind::open; } }
+    }
+}
+`;
+		const analyses = host.analyzeProject([{ path: 'a.sysml', text }]);
+		const rows = collectRequirements(analyses);
+		expect(rows.map((r) => [r.id, r.priority, r.owner])).toEqual([
+			['A-1', '"high"', 'Ann'],
+			['G-1', '"low"', 'Bob']
+		]);
+		const { byId } = buildContext(analyses, { 'a.sysml': text }, rows);
+		for (const [id, priority, owner] of [
+			['A-1', 'high', 'Ann'],
+			['G-1', 'low', 'Bob']
+		] as const)
+			expect(byId.get(id)?.values).toMatchObject({
+				'feature:priority': priority,
+				'metadata:StatusInfo.owner': owner
+			});
+	});
+});
+
 describe('names', () => {
 	it('unescapes unrestricted names', () => {
 		expect(unescapeName("'it\\'s'")).toBe("it's");
@@ -127,7 +165,7 @@ describe('requirements an element satisfies', () => {
     package B { part drone; requirement range; satisfy range by drone; }
 }
 `;
-		const analyses = (await loadHost()).analyzeProject([{ path: 'm.sysml', text }]);
+		const analyses = host.analyzeProject([{ path: 'm.sysml', text }]);
 		const elements = collectElements(analyses);
 		const rows = collectRequirements(analyses);
 		const drones = elements.filter((e) => e.label === 'drone');

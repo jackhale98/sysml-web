@@ -23,6 +23,8 @@ export interface Definition {
 	super_type: string | null;
 	span: Span;
 	parent_def?: string;
+	/** The id of the element `parent_def` names (toolkit only). */
+	parent_id?: string;
 	short_name?: string;
 	doc?: string;
 	is_abstract?: boolean;
@@ -37,6 +39,8 @@ export interface Usage {
 	type_ref: string | null;
 	span: Span;
 	parent_def?: string;
+	/** The id of the element `parent_def` names (toolkit only). */
+	parent_id?: string;
 	short_name?: string;
 	doc?: string;
 	value_expr?: string;

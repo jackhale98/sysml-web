@@ -6,7 +6,7 @@
  */
 import type { Analysis } from '#lib/engine/types.ts';
 import { collectElements, type ModelElement } from '#lib/project/elements.ts';
-import type { RequirementRow } from '#lib/project/requirements.ts';
+import { isOwnedBy, type RequirementRow } from '#lib/project/requirements.ts';
 import { lastSegment, stringValue, unescapeName } from '#lib/project/names.ts';
 import { sysmlName, type RequirementSpec } from './sysml-text';
 
@@ -312,17 +312,13 @@ export function buildContext(
 		const model = models.get(row.file);
 		const values: Record<string, string> = {};
 		for (const u of model?.usages ?? []) {
-			if (
-				u.kind === 'attribute' &&
-				u.parent_def === element.name &&
-				u.redefinition &&
-				u.value_expr
-			) {
+			if (u.kind === 'attribute' && u.redefinition && u.value_expr && isOwnedBy(u, element)) {
 				values[`feature:${u.redefinition}`] = displayValue(u.value_expr);
 			}
 		}
 		for (const a of model?.annotations ?? []) {
-			if (a.target !== element.name) continue;
+			if (a.target_id && element.id ? a.target_id !== element.id : a.target !== element.name)
+				continue;
 			for (const [field, value] of a.values) {
 				values[`metadata:${lastSegment(a.metadata_type)}.${field}`] = displayValue(value);
 			}
