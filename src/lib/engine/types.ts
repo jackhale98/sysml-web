@@ -1262,6 +1262,15 @@ export interface DiagramNode {
 	 * by its row text, from how its connections run.
 	 */
 	port_sides?: Record<string, 'left' | 'right'>;
+	/**
+	 * Action flow views: the part that does this step, where it is declared,
+	 * and the `allocate` that says so (absent when the part performs the step).
+	 */
+	performer?: {
+		file: string;
+		start_byte: number;
+		allocation?: { file: string; start_byte: number; end_byte: number };
+	};
 }
 
 export interface DiagramEdge {
@@ -1341,6 +1350,7 @@ export interface DiagramGraph {
 	title: string;
 	nodes: DiagramNode[];
 	edges: DiagramEdge[];
+	/** The subjects of a use case view; the lanes of an action flow (`lane:file@byte` of the part). */
 	subgraphs: { id: string; label: string; node_ids: string[] }[];
 	direction: string;
 }

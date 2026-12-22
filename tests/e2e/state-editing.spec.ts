@@ -351,6 +351,83 @@ test('steps that choose, repeat, send and wait are added and changed on the flow
 	await expectAccessible(page);
 });
 
+/** The demo's delivery flight, whose steps are allocated to the drone's parts. */
+async function deliveryFlight(page: Page): Promise<Locator> {
+	const phone = (page.viewportSize()?.width ?? 0) < 500;
+	await page.goto('/p/demo');
+	await expect(page.getByRole('status').filter({ hasText: 'Model ready' })).toBeVisible({
+		timeout: 30_000
+	});
+	if (phone) {
+		await page.getByRole('button', { name: /Switch view$/ }).click();
+		await page
+			.getByRole('dialog', { name: 'Views' })
+			.getByRole('button', { name: /Delivery flight flow/ })
+			.click();
+	} else
+		await page.getByRole('button', { name: 'Delivery flight flow', exact: true }).first().click();
+	const diagram = page.getByRole('region', { name: /Delivery flight flow diagram/ });
+	await expect(nodeOf(diagram, 'land')).toBeVisible({ timeout: 15_000 });
+	return diagram;
+}
+
+/** The lane (its name) a step is drawn in. */
+async function laneAround(diagram: Locator, id: string): Promise<string | null> {
+	const step = (await nodeOf(diagram, id).boundingBox())!;
+	const middle = step.x + step.width / 2;
+	for (const lane of await diagram.locator('.boundary').all()) {
+		const box = (await lane.boundingBox())!;
+		if (middle >= box.x && middle < box.x + box.width) return lane.innerText();
+	}
+	return null;
+}
+
+test('a flow is shown in lanes, and dragging a step to another gives it to that part', async ({
+	page
+}) => {
+	const diagram = await deliveryFlight(page);
+	await expect(diagram.locator('.boundary')).toHaveCount(0);
+	const lanes = diagram.getByRole('button', { name: 'Lanes' });
+	await lanes.click();
+	await expect(lanes).toHaveAttribute('aria-pressed', 'true');
+	await expect(diagram.locator('.boundary')).toHaveText([
+		'flightController',
+		'camera',
+		'payloadRelease'
+	]);
+	expect(await laneAround(diagram, 'checkDropZone')).toBe('camera');
+	expect(await laneAround(diagram, 'keepParcel')).toBe('flightController');
+	await expectAccessible(page);
+
+	// Wait for the drawing to settle, then drag keepParcel to the part that releases it.
+	await expect
+		.poll(async () => {
+			const a = await nodeOf(diagram, 'keepParcel').boundingBox();
+			await page.waitForTimeout(200);
+			const b = await nodeOf(diagram, 'keepParcel').boundingBox();
+			return !!a && !!b && a.x === b.x && a.y === b.y;
+		})
+		.toBe(true);
+	const step = (await nodeOf(diagram, 'keepParcel').boundingBox())!;
+	const lane = (await diagram.locator('.boundary').nth(2).boundingBox())!;
+	await page.mouse.move(step.x + 8, step.y + step.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(lane.x + 12, step.y + step.height / 2, { steps: 8 });
+	await page.mouse.up();
+	const toast = page
+		.locator('.toast')
+		.filter({ hasText: 'keepParcel is now allocated to payloadRelease' });
+	await expect(toast).toBeVisible();
+	await expect.poll(() => laneAround(diagram, 'keepParcel')).toBe('payloadRelease');
+	await toast.getByRole('button', { name: 'Undo' }).click();
+	await expect.poll(() => laneAround(diagram, 'keepParcel')).toBe('flightController');
+	await expect(page.getByRole('button', { name: /^Problems: 0 errors/ })).toBeVisible();
+
+	// The plain drawing comes back, with the steps where they were.
+	await lanes.click();
+	await expect(diagram.locator('.boundary')).toHaveCount(0);
+});
+
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -419,17 +496,7 @@ test.describe('on a phone', () => {
 	});
 
 	test('a step that waits is added inside another, in the sheet', async ({ page }) => {
-		await page.goto('/p/demo');
-		await expect(page.getByRole('status').filter({ hasText: 'Model ready' })).toBeVisible({
-			timeout: 30_000
-		});
-		await page.getByRole('button', { name: /Switch view$/ }).click();
-		await page
-			.getByRole('dialog', { name: 'Views' })
-			.getByRole('button', { name: /Delivery flight flow/ })
-			.click();
-		const diagram = page.getByRole('region', { name: /Delivery flight flow diagram/ });
-		await expect(nodeOf(diagram, 'land')).toBeVisible({ timeout: 15_000 });
+		const diagram = await deliveryFlight(page);
 
 		await longPress(nodeOf(diagram, 'land').locator('.box'));
 		await page.getByRole('menuitem', { name: 'Add a step inside' }).tap();
@@ -451,5 +518,23 @@ test.describe('on a phone', () => {
 			client: document.documentElement.clientWidth
 		}));
 		expect(widths.scroll).toBe(widths.client);
+	});
+
+	test('who does a step is changed from its menu, and its lane follows', async ({ page }) => {
+		const diagram = await deliveryFlight(page);
+		await diagram.getByRole('button', { name: 'Lanes' }).tap();
+		await expect(diagram.locator('.boundary')).toHaveCount(3);
+		await longPress(nodeOf(diagram, 'takeOff').locator('.box'));
+		await page.getByRole('menuitem', { name: 'Who does it…' }).tap();
+		const sheet = page.getByRole('dialog', { name: 'Who does takeOff' });
+		await expect(sheet).toHaveClass(/sheet/);
+		await sheet.getByLabel('Who does takeOff').selectOption({ label: 'drone.camera' });
+		await expect(sheet.getByLabel('SysML that will be written')).toHaveText(
+			'allocate drone.deliveryFlight.takeOff to drone.camera;'
+		);
+		await expectAccessible(page);
+		await sheet.getByRole('button', { name: 'Save' }).tap();
+		await expect(sheet).toBeHidden();
+		await expect.poll(() => laneAround(diagram, 'takeOff')).toBe('camera');
 	});
 });

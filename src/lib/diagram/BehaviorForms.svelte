@@ -5,6 +5,8 @@
 	import BranchForm from './BranchForm.svelte';
 	import { planEditStep, stepHelp } from './flowSteps.ts';
 	import StateActionsForm from './StateActionsForm.svelte';
+	import { performerChoices } from './performerEdits.ts';
+	import PerformerForm from './PerformerForm.svelte';
 	import StepForm from './StepForm.svelte';
 	import TransitionForm from './TransitionForm.svelte';
 
@@ -53,6 +55,17 @@
 		current={stateActions(state, canvas.ctx)}
 		values={valuesAround(state, canvas.ctx)}
 		plan={(kind, action) => planStateAction(state, kind, action, canvas.ctx)}
+		{...shared}
+	/>
+{:else if form?.kind === 'performer'}
+	<PerformerForm
+		name={form.step.label}
+		initial={form.by}
+		choices={performerChoices(
+			canvas.nodes.map((n) => n.data.node),
+			canvas.ctx
+		)}
+		plan={(to) => behavior.planPerformer(form.id, form.step, to)}
 		{...shared}
 	/>
 {:else if form?.kind === 'step'}

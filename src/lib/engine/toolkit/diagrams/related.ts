@@ -26,12 +26,66 @@ export interface Relation {
 	via?: string;
 }
 
+/** Resolves names as connectors write them, from where they are written. */
+export class Ends {
+	private readonly ctx: DiagramContext;
+
+	constructor(ctx: DiagramContext) {
+		this.ctx = ctx;
+	}
+
+	/**
+	 * The element an end names, from where its connector is written: the
+	 * first name found in the owner or the namespaces around it (else a
+	 * package, or a package's member it imports), then each next one a member
+	 * of the last. An end on a port stands for the element the port is on.
+	 */
+	at(owner: ElementRecord | undefined, written: string): ElementRecord | undefined {
+		const names = segments(written);
+		if (!names.length) return undefined;
+		let first: ElementRecord | undefined;
+		for (let at = owner; at && !first; at = at.ownerId ? this.ctx.byId.get(at.ownerId) : undefined)
+			first = this.member(at, names[0]!);
+		// Not found around it: a top-level package, or what a package imports by name.
+		first ??= this.ctx.records.find((r) => r.name === names[0] && !r.ownerId);
+		first ??= this.ctx.records.find((r) => {
+			const at = r.ownerId ? this.ctx.byId.get(r.ownerId) : undefined;
+			return r.name === names[0] && (!at || at.kind === 'package');
+		});
+		if (!first) return undefined;
+		const chain = [first];
+		for (const name of names.slice(1)) {
+			const next = this.member(chain.at(-1)!, name);
+			if (!next) break;
+			chain.push(next);
+		}
+		const port = chain.findIndex((r) => r.kind === 'port');
+		if (port < 0) return chain.at(-1);
+		if (port > 0) return chain[port - 1];
+		return owner && !owner.isDefinition ? owner : chain[0];
+	}
+
+	/** A member named `name`: owned, or given by the element's types and supertypes. */
+	private member(r: ElementRecord, name: string, depth = 0): ElementRecord | undefined {
+		const own = this.ctx.members(r).find((m) => m.name === name);
+		if (own || depth > 8) return own;
+		for (const id of [...r.typeIds, ...r.generalIds]) {
+			const general = this.ctx.byId.get(id);
+			const found = general && this.member(general, name, depth + 1);
+			if (found) return found;
+		}
+		return undefined;
+	}
+}
+
 export class Relations {
 	private readonly ctx: DiagramContext;
+	private readonly ends: Ends;
 	private readonly byElement = new Map<string, Relation[]>();
 
 	constructor(ctx: DiagramContext, more: readonly Relation[] = []) {
 		this.ctx = ctx;
+		this.ends = new Ends(ctx);
 		for (const r of ctx.records) this.collect(r);
 		for (const d of ctx.input.derivations())
 			for (const id of d.derived_ids)
@@ -98,59 +152,16 @@ export class Relations {
 			if (/#\s*derivation\b/.test(r.header)) return;
 			// Ends declared as features: `end ::> drone.battery;`.
 			const [first, ...rest] = ends.map((e) =>
-				e.specializes[0] ? this.endAt(owner, e.specializes[0]) : undefined
+				e.specializes[0] ? this.ends.at(owner, e.specializes[0]) : undefined
 			);
 			for (const e of rest) if (first && e) this.add({ from: first.id, to: e.id, kind, via });
 			return;
 		}
 		const written = WRITTEN_ENDS[kind]?.exec(r.header.replace(/\s+/g, ' '));
 		if (!written) return;
-		const from = this.endAt(owner, written[1]!);
-		const to = this.endAt(owner, written[2]!);
+		const from = this.ends.at(owner, written[1]!);
+		const to = this.ends.at(owner, written[2]!);
 		if (from && to) this.add({ from: from.id, to: to.id, kind, via });
-	}
-
-	/**
-	 * The element an end names, from where its connector is written: the
-	 * first name found in the owner or the namespaces around it (else a
-	 * package, or a package's member it imports), then each next one a member
-	 * of the last. An end on a port stands for the element the port is on.
-	 */
-	private endAt(owner: ElementRecord | undefined, written: string): ElementRecord | undefined {
-		const names = segments(written);
-		if (!names.length) return undefined;
-		let first: ElementRecord | undefined;
-		for (let at = owner; at && !first; at = at.ownerId ? this.ctx.byId.get(at.ownerId) : undefined)
-			first = this.member(at, names[0]!);
-		// Not found around it: a top-level package, or what a package imports by name.
-		first ??= this.ctx.records.find((r) => r.name === names[0] && !r.ownerId);
-		first ??= this.ctx.records.find((r) => {
-			const at = r.ownerId ? this.ctx.byId.get(r.ownerId) : undefined;
-			return r.name === names[0] && (!at || at.kind === 'package');
-		});
-		if (!first) return undefined;
-		const chain = [first];
-		for (const name of names.slice(1)) {
-			const next = this.member(chain.at(-1)!, name);
-			if (!next) break;
-			chain.push(next);
-		}
-		const port = chain.findIndex((r) => r.kind === 'port');
-		if (port < 0) return chain.at(-1);
-		if (port > 0) return chain[port - 1];
-		return owner && !owner.isDefinition ? owner : chain[0];
-	}
-
-	/** A member named `name`: owned, or given by the element's types and supertypes. */
-	private member(r: ElementRecord, name: string, depth = 0): ElementRecord | undefined {
-		const own = this.ctx.members(r).find((m) => m.name === name);
-		if (own || depth > 8) return own;
-		for (const id of [...r.typeIds, ...r.generalIds]) {
-			const general = this.ctx.byId.get(id);
-			const found = general && this.member(general, name, depth + 1);
-			if (found) return found;
-		}
-		return undefined;
 	}
 }
 

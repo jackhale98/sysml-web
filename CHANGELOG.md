@@ -32,6 +32,9 @@ copy you are running.
   steps that send, wait or set a value, each showing what it does. Add them
   and change them on the diagram. Steps inside an `else` or a loop are now in
   the explorer and in search too.
+- **Swimlanes**: an action flow can show a lane for each part, from the model's
+  `allocate` and `perform`. Drag a step to another lane, or use **Who does it**
+  in its menu, to give it to another part.
 - **Move to** another package, part or file, and **Move up** or **down**;
   references follow.
 

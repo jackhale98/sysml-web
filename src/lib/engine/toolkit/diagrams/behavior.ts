@@ -14,6 +14,7 @@ import { parseAction, type ActionStep } from '#lib/sim/actions.ts';
 import { actionText, clean, transitionParts, triggerText } from '../machines';
 import type { ElementRecord } from '../model';
 import { type DiagramContext, GraphBuilder, includedUseCase, squash } from './context';
+import { performersOf } from './performers';
 import { labelName, toGraph, TkTree, type TkGraphNode } from './tkgraph';
 
 const STATE_SUBJECT = /^(State|ExhibitState)(Definition|Usage)$/;
@@ -38,7 +39,51 @@ export function actionView(ctx: DiagramContext, scope: string | null): DiagramGr
 	if (!subject?.qualifiedName) return g.graph();
 	const graph = toGraph(ctx.input.session, 'action', subject.qualifiedName);
 	if (graph) new Behavior(ctx, g, new TkTree(graph), subject, 'action').build();
+	addLanes(ctx, g);
 	return g.graph();
+}
+
+/** The steps of each part that does some of them, in the order the flow names them. */
+function addLanes(ctx: DiagramContext, g: GraphBuilder) {
+	const performers = performersOf(ctx);
+	if (!performers.size) return;
+	const lanes = new Map<string, { by: ElementRecord; steps: string[] }>();
+	for (const [step, id] of g.drawn) {
+		const performer = performers.get(step);
+		if (!performer) continue;
+		const { by, allocation } = performer;
+		const node = g.nodes.find((n) => n.id === id);
+		if (node)
+			node.performer = {
+				file: by.path,
+				start_byte: by.span.start_byte,
+				...(allocation
+					? {
+							allocation: {
+								file: allocation.path,
+								start_byte: allocation.span.start_byte,
+								end_byte: allocation.span.end_byte
+							}
+						}
+					: {})
+			};
+		const lane = lanes.get(by.id) ?? { by, steps: [] };
+		lane.steps.push(id);
+		lanes.set(by.id, lane);
+	}
+	const names = [...lanes.values()].map((l) => l.by.name);
+	for (const { by, steps } of lanes.values()) {
+		const name = by.written ?? by.name!;
+		const owner = by.parentId ? ctx.byId.get(by.parentId) : undefined;
+		// Two parts of the same name are told apart by what they are in.
+		const label =
+			names.filter((n) => n === by.name).length > 1 && owner?.name ? `${owner.name}.${name}` : name;
+		g.subgraphs.push({
+			id: `lane:${by.path}@${by.span.start_byte}`,
+			label,
+			node_ids: steps
+		});
+	}
 }
 
 const CONTROL: Record<string, { kind: NodeKind; word: string }> = {

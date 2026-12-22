@@ -40,6 +40,19 @@ describe('layout file', () => {
 		});
 	});
 
+	it('keeps that a flow is drawn in lanes, beside the places for the plain drawing', () => {
+		const key = diagramKey('actions', 'Flight');
+		const file = withPositions({}, key, { climb: { x: 1, y: 2 } });
+		const shown = withShown({}, key, { lanes: true });
+		const text = serializeLayout(file, shown);
+		expect(text).toContain('"#lanes": true,\n\t\t"climb": [1, 2]');
+		expect(parseLayout(text)).toEqual({ [key]: { climb: [1, 2] } });
+		expect(parseShown(text)).toEqual({ [key]: { hidden: [], added: [], lanes: true } });
+		expect(withShown(shown, key, { hidden: ['land'] })[key]?.lanes).toBe(true);
+		expect(withShown(shown, key, { lanes: false })).toEqual({});
+		expect(serializeLayout(file, {}, text)).not.toContain('#lanes');
+	});
+
 	it('keeps what a diagram hides and adds beside its positions', () => {
 		const key = diagramKey('general', 'DroneArchitecture');
 		const file = withPositions({}, key, { drone: { x: 1, y: 2 } });

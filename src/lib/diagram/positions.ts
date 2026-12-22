@@ -103,12 +103,18 @@ export interface DiagramShown {
 	hidden: string[];
 	/** Qualified names of elements drawn besides the scope's own. */
 	added: string[];
+	/** An action flow drawn in swimlanes. */
+	lanes?: boolean;
 }
 export type ShownFile = Record<string, DiagramShown>;
 
 const HIDDEN = '#hidden';
 const ADDED = '#added';
+const LANES = '#lanes';
 export const NOTHING_CHANGED: DiagramShown = { hidden: [], added: [] };
+
+const showsMore = (s: DiagramShown | undefined) =>
+	!!s && (s.hidden.length > 0 || s.added.length > 0 || !!s.lanes);
 
 /** The key of one diagram in the layout file. */
 export function diagramKey(view: string, scope: string | null): string {
@@ -135,8 +141,12 @@ export function parseShown(text: string | undefined): ShownFile {
 	const file: ShownFile = {};
 	for (const [key, entry] of Object.entries(rawLayout(text) ?? {})) {
 		if (!isRecord(entry)) continue;
-		const shown = { hidden: names(entry[HIDDEN]), added: names(entry[ADDED]) };
-		if (shown.hidden.length || shown.added.length) file[key] = shown;
+		const shown: DiagramShown = {
+			hidden: names(entry[HIDDEN]),
+			added: names(entry[ADDED]),
+			...(entry[LANES] === true ? { lanes: true } : {})
+		};
+		if (showsMore(shown)) file[key] = shown;
 	}
 	return file;
 }
@@ -154,16 +164,13 @@ export function serializeLayout(file: LayoutFile, shown: ShownFile = {}, was?: s
 		if (!isRecord(value)) others[key] = `\t${JSON.stringify(key)}: ${JSON.stringify(value)}`;
 		else
 			unknown[key] = Object.fromEntries(
-				Object.entries(value).filter(([id, v]) => id !== HIDDEN && id !== ADDED && !isPoint(v))
+				Object.entries(value).filter(
+					([id, v]) => id !== HIDDEN && id !== ADDED && id !== LANES && !isPoint(v)
+				)
 			);
 	}
 	const keys = [...new Set([...Object.keys(file), ...Object.keys(shown), ...Object.keys(unknown)])]
-		.filter(
-			(k) =>
-				Object.keys({ ...unknown[k], ...file[k] }).length ||
-				shown[k]?.hidden.length ||
-				shown[k]?.added.length
-		)
+		.filter((k) => Object.keys({ ...unknown[k], ...file[k] }).length || showsMore(shown[k]))
 		.sort();
 	if (!keys.length && !Object.keys(others).length) return '{}\n';
 	const list = (names: string[]) =>
@@ -176,6 +183,7 @@ export function serializeLayout(file: LayoutFile, shown: ShownFile = {}, was?: s
 		const lines: string[] = [];
 		if (shown[key]?.added.length) lines.push(`\t\t"${ADDED}": ${list(shown[key].added)}`);
 		if (shown[key]?.hidden.length) lines.push(`\t\t"${HIDDEN}": ${list(shown[key].hidden)}`);
+		if (shown[key]?.lanes) lines.push(`\t\t"${LANES}": true`);
 		for (const id of Object.keys(entries).sort()) {
 			const value = entries[id];
 			lines.push(
@@ -190,12 +198,13 @@ export function serializeLayout(file: LayoutFile, shown: ShownFile = {}, was?: s
 /** The file with one diagram's hidden and added elements changed (unknown ids kept as they are). */
 export function withShown(file: ShownFile, key: string, change: Partial<DiagramShown>): ShownFile {
 	const was = file[key] ?? NOTHING_CHANGED;
-	const next = {
+	const next: DiagramShown = {
 		hidden: [...new Set(change.hidden ?? was.hidden)].sort(),
-		added: [...new Set(change.added ?? was.added)].sort()
+		added: [...new Set(change.added ?? was.added)].sort(),
+		...((change.lanes ?? was.lanes) ? { lanes: true } : {})
 	};
 	const rest = { ...file };
-	if (next.hidden.length || next.added.length) rest[key] = next;
+	if (showsMore(next)) rest[key] = next;
 	else delete rest[key];
 	return rest;
 }

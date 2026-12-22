@@ -23,6 +23,7 @@ import {
 	type TransitionSpec
 } from './behaviorEdits.ts';
 import { readStep, type StepKind, type StepSpec } from './flowSteps.ts';
+import { performerOf, planPerformer } from './performerEdits.ts';
 import type { DrawnEdge, DrawnNode } from './drawing.ts';
 import type { ModelContext, Plan } from './relationships.ts';
 import type { XY } from './positions.ts';
@@ -70,6 +71,7 @@ export type BehaviorForm = XY & {
 		| (Form & { kind: 'branch'; initial: string; plan: (guard: string) => Plan | string })
 		| { kind: 'state'; state: ModelElement }
 		| { kind: 'step'; step: ModelElement; does: StepKind; initial: StepSpec }
+		| { kind: 'performer'; step: ModelElement; id: string; by: string | null }
 	);
 
 /** A drawn line by what it joins, which an edit elsewhere doesn't change. */
@@ -289,6 +291,40 @@ export class Behavior {
 		const state = canvas.elementOf(id);
 		if (state && isState(state)) this.form = { kind: 'state', state, ...at, focus: id };
 	}
+
+	/** Which part does a step of a flow. */
+	async openPerformer(id: string, point?: XY) {
+		const canvas = this.#canvas;
+		const at = canvas.formAt(point ?? canvas.underNode(id));
+		await canvas.settle();
+		const step = canvas.elementOf(id);
+		const node = this.nodeAt(id);
+		if (step && node)
+			this.form = {
+				kind: 'performer',
+				step,
+				id,
+				by: performerOf(node, canvas.ctx)?.key ?? null,
+				...at,
+				focus: id
+			};
+	}
+
+	/** Give a step to another part (or to nobody), as dragging it to another lane does. */
+	async reallocate(id: string, to: ModelElement | null) {
+		await this.#canvas.settle();
+		const step = this.#canvas.elementOf(id);
+		if (step) await this.apply(this.planPerformer(id, step, to && this.fresh(to)));
+	}
+
+	planPerformer(id: string, step: ModelElement, to: ModelElement | null): Plan | string {
+		const node = this.nodeAt(id);
+		return node
+			? planPerformer(this.fresh(step), node, to, this.#canvas.ctx)
+			: 'This step is no longer on the diagram.';
+	}
+
+	nodeAt = (id: string) => this.#canvas.nodes.find((n) => n.id === id)?.data.node;
 
 	/** What a step of a flow sends, waits for, sets or tests. */
 	async openStep(id: string, point?: XY) {

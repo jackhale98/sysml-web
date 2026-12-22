@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check SysML files with the OMG SysML v2 pilot implementation (the reference
-# implementation), headless. Independent of Fairtide's own engine.
+# implementation), headless. Independent of Tessera's own engine.
 #
 #   tools/interop/pilot-check.sh [options] <file-or-dir>...
 #

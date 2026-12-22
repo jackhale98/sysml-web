@@ -15,6 +15,8 @@
 		pressed?: boolean;
 		/** The one that runs the diagram. */
 		strong?: boolean;
+		/** Known by its icon: the first to lose its label when there are many. */
+		familiar?: boolean;
 	}
 </script>
 
@@ -33,6 +35,7 @@
 
 <div
 	class="toolbar"
+	class:many={tools.length > 8}
 	role="toolbar"
 	aria-label="Diagram tools"
 	bind:clientWidth={width}
@@ -45,6 +48,7 @@
 			<button
 				type="button"
 				class:strong={tool.strong}
+				class:familiar={tool.familiar}
 				title={tool.title}
 				disabled={tool.disabled}
 				aria-expanded={tool.expanded}
@@ -103,6 +107,19 @@
 			white-space: nowrap;
 		}
 		.toolbar button {
+			padding: 0 var(--space-2);
+		}
+	}
+	@container (max-width: 58rem) {
+		.many .familiar span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		.many .familiar {
 			padding: 0 var(--space-2);
 		}
 	}

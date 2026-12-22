@@ -19,6 +19,7 @@
 		Cable,
 		CircleDot,
 		CircleStop,
+		Columns3,
 		CopyPlus,
 		EyeOff,
 		FileCode,
@@ -34,6 +35,7 @@
 		Spline,
 		Trash2,
 		Unlink,
+		UserRound,
 		Waypoints
 	} from '@lucide/svelte';
 	import type { Engine } from '#lib/engine/client.ts';
@@ -95,6 +97,7 @@
 	import BehaviorAddForm, { type AddPlace, type BehaviorAddChoice } from './BehaviorAddForm.svelte';
 	import { Behavior, refOf, type Canvas } from './behavior.svelte.ts';
 	import BehaviorForms from './BehaviorForms.svelte';
+	import { hasLanes, laneLayout, NOBODY } from './laneLayout.ts';
 	import {
 		insidePlace,
 		isStepKind,
@@ -154,7 +157,7 @@
 	import type { SysmlEdgeData, SysmlNodeData } from './types.ts';
 	import UseCaseAddForm, { type UseCaseAddKind } from './UseCaseAddForm.svelte';
 	import { isUseCase, planAddActor, planAddUseCase, useCaseHost } from './useCaseEdits.ts';
-	import { boundaries } from './useCaseLayout.ts';
+	import { boundaries, type Boundary } from './useCaseLayout.ts';
 	import { reviewMarks } from '#lib/review/marks.svelte.ts';
 
 	let {
@@ -193,6 +196,10 @@
 	let frameTitle = $state('');
 	/** Use case diagrams: the subjects' boundaries, by the use cases inside each. */
 	let frames = $state.raw<DiagramGraph['subgraphs']>([]);
+	/** The swimlanes drawn, on an action flow shown in lanes. */
+	let lanes = $state.raw<Boundary[]>([]);
+	/** Whether the model says who does any of the steps drawn. */
+	let canLane = $state(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let generation = 0;
 	let flow: FlowApi | null = null;
@@ -358,7 +365,7 @@
 						height: n.height ?? 0
 					}))
 				)
-			: []
+			: lanes
 	);
 	/** The elements drawn on a use case diagram: its use cases, and the part defs of its actors. */
 	const drawnElements = (kind: 'use_case' | 'actor') =>
@@ -551,7 +558,8 @@
 
 	/** While text is typed, only the newest is worked out. */
 	const newest = latestOnly();
-	async function refresh(relayout = false) {
+	async function refresh(tidy = false) {
+		let relayout = tidy;
 		const current = ++generation;
 		try {
 			// A configuration shown is the model worked out with its choices: nothing on it is edited.
@@ -579,10 +587,15 @@
 				status = 'too-large';
 				return;
 			}
-			const direction = directionOf(graph, view);
+			canLane = view === 'actions' && hasLanes(graph);
+			const inLanes = canLane && untrack(() => !!shown.lanes);
+			// Turned on or off: another drawing, shown whole.
+			if (inLanes !== lanes.length > 0) relayout = true;
+			const direction = inLanes ? 'DOWN' : directionOf(graph, view);
 			const hadNodes = nodes.length > 0;
 			const previous = new Map(nodes.map((n) => [n.id, n]));
-			const stored = relayout ? {} : { ...arrangement.pinned() };
+			// Lanes lay every step out; the places set by hand are for the plain drawing.
+			const stored = tidy || inLanes ? {} : { ...arrangement.pinned() };
 			// A state machine or flow nobody has arranged by hand is laid out afresh as it
 			// grows, so each new state or line lands where the layout reads best.
 			// Only when what is drawn changed: a new label alone moves nothing.
@@ -602,7 +615,7 @@
 					);
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, not state
 			const before = new Map<string, XY>(
-				relayout || settle ? [] : [...previous].map(([id, n]) => [id, n.position])
+				relayout || settle || inLanes ? [] : [...previous].map(([id, n]) => [id, n.position])
 			);
 			if (renamed) {
 				const [from, to] = renamed;
@@ -615,6 +628,7 @@
 			}
 
 			if (pendingPlace && pendingPlace.until < Date.now()) pendingPlace = null;
+			if (inLanes) pendingPlace = null;
 			const { name: adding, at } = pendingPlace ?? {};
 			const { fixed, dropped } = keptPlaces(
 				graph,
@@ -625,8 +639,10 @@
 			);
 			// Laid out every time, also when every node has its place: edges between
 			// nodes that are still where ELK put them follow its routes.
-			const auto = await autoLayout(graph, direction, view);
+			const plain = await autoLayout(graph, direction, view);
 			if (current !== generation) return;
+			const laned = inLanes ? laneLayout(graph, plain) : null;
+			const auto = laned ?? plain;
 			const places = allPlaces(graph, auto, fixed);
 			const byKey = new Map(workspace.elements.map((e) => [e.key, e]));
 			nodes = drawnNodes({
@@ -655,6 +671,7 @@
 			edges = drawnEdges(graph, view, auto, !configured);
 			frameTitle = graph.title;
 			frames = useCaseView ? graph.subgraphs : [];
+			lanes = laned?.lanes ?? [];
 			status = 'ready';
 			drawnTexts = files.map((f) => f.text);
 
@@ -909,6 +926,24 @@
 		editing.connectingFrom ? connecting.targets(editing.connectingFrom) : []
 	);
 
+	/** A step dropped in another lane is given to that part; anything else goes back to its place. */
+	async function droppedInLane(moved: Node<SysmlNodeData>[]) {
+		const [node] = moved;
+		const middle = node && moved.length === 1 ? node.position.x + (node.width ?? 0) / 2 : null;
+		const lane = lanes.find((l) => middle !== null && middle >= l.x && middle < l.x + l.width);
+		const step = node && elementOf(node.id);
+		if (lane && step && !isLibrary(step) && isStepOf(step)) {
+			const by = node.data.node.performer;
+			const from = by ? `${NOBODY}${by.file}@${by.start_byte}` : NOBODY;
+			const to = workspace.elements.find((e) => `${NOBODY}${e.key}` === lane.id);
+			if (lane.id !== from && (to || lane.id === NOBODY))
+				await behaviors.reallocate(node.id, to ?? null);
+		}
+		await refresh();
+	}
+	/** A step a part can do: not a control node. */
+	const isStepOf = (e: ModelElement) => isFlowNode(e) && !(e.kind in CONTROL_WORDS);
+
 	function startConnect(id: string) {
 		menu = null;
 		connecting.start(id);
@@ -1026,6 +1061,12 @@
 					label: 'Ends here',
 					icon: CircleStop,
 					run: behaviors.onSettled(id, (e) => planSuccession(e, 'done', null, ctx))
+				});
+			if (isStepOf(element))
+				items.push({
+					label: 'Who does it…',
+					icon: UserRound,
+					run: () => void behaviors.openPerformer(id, point)
 				});
 			const inside = insidePlace(element, ctx);
 			if (inside)
@@ -1643,6 +1684,7 @@
 		{
 			label: 'Rename',
 			icon: Pencil,
+			familiar: true,
 			title: 'Rename (F2, or double-click the name)',
 			run: startRenameSelected,
 			disabled: !selected || isLibrary(selected) || !!configuration,
@@ -1651,6 +1693,7 @@
 		{
 			label: 'Delete',
 			icon: Trash2,
+			familiar: true,
 			title: 'Delete (Delete key)',
 			run: () => {
 				if (!selected) return;
@@ -1660,12 +1703,27 @@
 			disabled: !selected || isLibrary(selected) || !!configuration
 		},
 		...(offersConfiguration ? [configurationTool] : []),
+		...(canLane
+			? [
+					{
+						label: 'Lanes',
+						icon: Columns3,
+						title: 'A lane for each part, with the steps it does',
+						run: () => {
+							const refused = arrangement.show(workspace, { lanes: !shown.lanes });
+							if (refused) toasts.show(refused, { tone: 'error' });
+						},
+						pressed: !!shown.lanes
+					} satisfies Tool
+				]
+			: []),
 		{
 			label: 'Tidy up',
 			icon: LayoutGrid,
+			familiar: true,
 			title: 'Lay the diagram out again and forget the positions you set',
 			run: () => {
-				arrangement.pin(null);
+				if (!lanes.length) arrangement.pin(null);
 				void refresh(true);
 			}
 		},
@@ -1781,7 +1839,8 @@
 		// Nodes moved with the arrow keys keep their place too.
 		if (!event.key.startsWith('Arrow') || !nodeIdIn(event.target)) return;
 		const moved = nodes.filter((n) => n.selected);
-		if (moved.length) pinAll();
+		if (lanes.length) void refresh();
+		else if (moved.length) pinAll();
 	}
 
 	// Long-press on touch: the node's actions, as a right-click would show.
@@ -1942,7 +2001,8 @@
 			openEdgeMenu(edge as Edge<SysmlEdgeData>, { x: event.clientX, y: event.clientY });
 		}}
 		onnodedragstop={({ nodes: moved }) => {
-			if (moved.length) pinAll();
+			if (lanes.length) void droppedInLane(moved);
+			else if (moved.length) pinAll();
 		}}
 		onpaneclick={({ event }) => {
 			popover = null;
