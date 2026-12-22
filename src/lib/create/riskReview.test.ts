@@ -12,7 +12,7 @@ import type { RenderedTable } from '#lib/engine/types.ts';
 import { demoFiles, loadHost } from '#lib/engine/toolkit/testing.ts';
 import type { Workspace } from '#lib/project/workspace.svelte.ts';
 import { applySteps } from '#lib/workbench/actions.ts';
-import { whereOf } from '#lib/workbench/tableFilters.ts';
+import { packageExposes, whereOf } from '#lib/workbench/tableFilters.ts';
 import { write } from './apply';
 import { flatten } from './model';
 import { fmeaKind } from './fmea';
@@ -384,5 +384,31 @@ describe('on the demo', { timeout: 60_000 }, () => {
 		const saved = await render(workspace, plan.name);
 		expect(saved.warnings).toEqual([]);
 		expect(col(saved, 'status')).toEqual(['tbd', 'open', 'open']);
+	});
+
+	it('a table narrowed to a package is saved as a view that exposes it, and nothing of ours', async () => {
+		const workspace = await openWorkspace(host, demoFiles());
+		const table = await render(workspace, 'RequirementsTable');
+		const exposes = packageExposes(table, {
+			column: 'package',
+			kind: 'levels',
+			values: ['StakeholderNeeds']
+		})!;
+		expect(exposes).toEqual(['StakeholderNeeds::**']);
+		const plan = planSavedReview(workspace, {
+			title: 'Stakeholder needs only',
+			definition: 'ModelViews::RequirementsTable',
+			exposes,
+			where: '',
+			sortBy: '',
+			doc: 'What the stakeholders asked for.'
+		});
+		expect(plan.preview).toContain('expose StakeholderNeeds::**;');
+		expect(plan.preview).not.toContain('@');
+		await analysed(workspace, () => write(workspace, plan.label, plan.write));
+		expect(problemsOf(workspace)).toEqual([]);
+		const saved = await render(workspace, plan.name);
+		expect(saved.rows.length).toBeGreaterThan(3);
+		expect(new Set(col(saved, 'package'))).toEqual(new Set(['StakeholderNeeds']));
 	});
 });

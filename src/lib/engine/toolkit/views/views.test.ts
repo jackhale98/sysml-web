@@ -749,9 +749,7 @@ describe('the demo’s tables', () => {
 		// The columns end with how each requirement's verification went.
 		expect(shape(t)).toEqual([25, 14]);
 		expect(t.columns.slice(-3)).toEqual(['result', 'package', 'subject']);
-		expect(new Set(col(t, 'package'))).toEqual(
-			new Set(['StakeholderNeeds', 'SystemRequirements'])
-		);
+		expect(new Set(col(t, 'package'))).toEqual(new Set(['StakeholderNeeds', 'SystemRequirements']));
 		expect(col(t, 'result')[col(t, 'id').indexOf('SYS-001')]).toBe('not run');
 		expect(col(t, 'result')[col(t, 'id').indexOf('SYS-005')]).toBe('');
 		expect(col(t, 'id').slice(0, 8)).toEqual([

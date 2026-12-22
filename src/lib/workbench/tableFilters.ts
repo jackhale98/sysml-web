@@ -13,7 +13,7 @@
  * "contains".
  */
 import type { Levels, RenderedTable } from '#lib/engine/types.ts';
-import { sysmlName } from '#lib/project/names.ts';
+import { nameSegments, sysmlName, unescapeName } from '#lib/project/names.ts';
 import { viewTitle } from './views.ts';
 
 export type ColumnFilter =
@@ -164,6 +164,44 @@ export function whereOf(
 		left.push(f);
 	}
 	return { where: terms.join(' and '), left };
+}
+
+/**
+ * A filter on the package column as the `expose` lines that say the same in
+ * standard SysML (`expose Requirements::Battery::**`), which any tool reads.
+ * Null when they would show more than the filter does: a package inside one
+ * chosen that isn't chosen itself, or rows that don't say where they are.
+ */
+export function packageExposes(table: RenderedTable, filter: ColumnFilter): string[] | null {
+	const at = table.columns.indexOf('package');
+	if (filter.column !== 'package' || filter.kind !== 'levels' || at < 0) return null;
+	const chosen = new Set<string>();
+	const rows: { path: string[]; kept: boolean }[] = [];
+	for (const [i, cells] of table.rows.entries()) {
+		const path = nameSegments(table.sources?.[i]?.element ?? '').map(unescapeName);
+		const depth = path.lastIndexOf(cells[at] ?? '', path.length - 2);
+		if (depth < 0) return null;
+		const kept = passes(filter, cells[at]!);
+		rows.push({ path, kept });
+		if (kept)
+			chosen.add(
+				path
+					.slice(0, depth + 1)
+					.map(sysmlName)
+					.join('::')
+			);
+	}
+	const within = (path: string[]) =>
+		path.some((_, i) =>
+			chosen.has(
+				path
+					.slice(0, i + 1)
+					.map(sysmlName)
+					.join('::')
+			)
+		);
+	if (!chosen.size || rows.some((r) => within(r.path) !== r.kept)) return null;
+	return [...chosen].map((p) => `${p}::**`);
 }
 
 /** A quick review of a risk worksheet: a name and the filters it sets. */

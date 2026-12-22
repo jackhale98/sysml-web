@@ -75,6 +75,7 @@
 		isActive,
 		isPreset,
 		levelWord,
+		packageExposes,
 		riskPresets,
 		rowPasses,
 		whereOf,
@@ -179,7 +180,13 @@
 	function saveReview() {
 		if (!table || !info) return;
 		const t = table;
-		const { where, left } = whereOf(t, active);
+		const from = info.isUsage ? (info.exposes ?? []) : [];
+		// Packages chosen are what the view exposes; the rest is the table's `where`.
+		const packages = from.length ? undefined : active.find((f) => packageExposes(t, f));
+		const { where, left } = whereOf(
+			t,
+			active.filter((f) => f !== packages)
+		);
 		const definition = info.isUsage
 			? workspace.views.find(
 					(v) =>
@@ -203,7 +210,7 @@
 					? `${title} by ${heading(sort).toLowerCase()}`
 					: `${preset ? preset.label : 'Filtered'} ${/^[A-Z][a-z]/.test(title) ? title[0]!.toLowerCase() + title.slice(1) : title}`,
 			definition,
-			exposes: info.isUsage ? (info.exposes ?? []) : [],
+			exposes: packages ? packageExposes(t, packages)! : from,
 			where: own && where ? `(${own}) and (${where})` : (own ?? where),
 			sortBy: sort && `${descending ? '-' : ''}${sort}`,
 			kept: [

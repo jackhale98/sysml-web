@@ -29,7 +29,7 @@
 	// The form starts from what the table asked for; a new request makes a new form.
 	let title = $state(untrack(() => request.title));
 	let doc = $state(untrack(() => `${request.about}: ${request.kept.join(', ')}.`));
-	const keeps = $derived(!!request.where || !!request.sortBy);
+	const keeps = $derived(!!request.where || !!request.sortBy || request.kept.length > 0);
 	const taken = $derived(viewNames(workspace).has(viewNameOf(title)));
 	const plan = $derived(
 		title.trim() && keeps
