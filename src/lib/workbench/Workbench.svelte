@@ -324,6 +324,19 @@
 	});
 	const explorerMounted = $derived(!phone || explorerVisited);
 	const showCatalog = $derived(phone && section === 'views' && (!tab || tab.kind === 'home'));
+	/** Diagrams and text keep the inspector's place, so the canvas holds still when something is selected. */
+	const inspectable = $derived(!!ui.selection || tab?.kind === 'file' || tab?.kind === 'diagram');
+	const inspectorShown = $derived(ui.inspectorOpen && inspectable);
+
+	/** Keep the active tab in sight when there are more than fit. */
+	let tabList = $state<HTMLUListElement>();
+	$effect(() => {
+		const active = ui.active;
+		void ui.tabs.length;
+		void tick().then(() =>
+			tabList?.children[active]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+		);
+	});
 	const detailsOpen = $derived(ui.details === 'half' || ui.details === 'full');
 	let moreOpen = $state(false);
 
@@ -456,7 +469,7 @@
 
 <div
 	class="workbench"
-	class:no-inspector={!ui.inspectorOpen}
+	class:no-inspector={!inspectorShown}
 	class:problems-open={ui.problemsOpen}
 	class:phone
 	class:editing={phone && ui.editingText}
@@ -530,9 +543,10 @@
 			<button
 				type="button"
 				class="icon"
-				aria-pressed={ui.inspectorOpen}
+				aria-pressed={inspectorShown}
+				disabled={!inspectable}
 				aria-label="Inspector"
-				title="Inspector"
+				title={inspectable ? 'Inspector' : 'Select an element to inspect it'}
 				onclick={() => (ui.inspectorOpen = !ui.inspectorOpen)}
 			>
 				<PanelRight size={17} />
@@ -605,7 +619,7 @@
 				</div>
 			{:else}
 				<div class="tabbar">
-					<ul class="tabs" aria-label="Open editors">
+					<ul class="tabs" aria-label="Open editors" bind:this={tabList}>
 						{#each ui.tabs as t, i (tabId(t))}
 							<li class="tab" class:active={i === ui.active}>
 								<button
@@ -852,7 +866,11 @@
 		<section class="pane problems-pane" aria-label="Problems">
 			<header>
 				<h2>Problems</h2>
-				<span>{errors} errors · {warnings} warnings</span>
+				<span
+					>{errors}
+					{errors === 1 ? 'error' : 'errors'} · {warnings}
+					{warnings === 1 ? 'warning' : 'warnings'}</span
+				>
 			</header>
 			<ul>
 				{#each listedProblems.slice(0, PROBLEMS_LISTED) as p, i (i)}
@@ -868,10 +886,7 @@
 						</button>
 					</li>
 				{:else}
-					<li class="none">
-						No problems. The model is consistent. Mistakes in the text, such as a name that refers
-						to nothing, show here as you type.
-					</li>
+					<li class="none">No problems</li>
 				{/each}
 				{#if listedProblems.length > PROBLEMS_LISTED}
 					<li class="none">{listedProblems.length - PROBLEMS_LISTED} more not listed.</li>
@@ -1272,10 +1287,10 @@
 		background: var(--surface);
 		color: var(--text);
 		font-weight: 600;
-		box-shadow: var(--shadow-lg);
 		transform: translateY(calc(-100% - 2 * var(--space-2)));
 	}
 	.skip-link:focus {
+		box-shadow: var(--shadow-lg);
 		transform: none;
 	}
 	.explorer-pane {
@@ -1483,18 +1498,17 @@
 		display: none;
 	}
 
+	.icon:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+
 	@media (max-width: 1100px) {
-		.workbench,
-		.workbench.no-inspector {
-			grid-template-columns: 14rem minmax(0, 1fr);
-			grid-template-areas:
-				'top top'
-				'explorer editor'
-				'explorer problems'
-				'status status';
+		.workbench {
+			grid-template-columns: 13rem minmax(0, 1fr) 18rem;
 		}
-		.inspector-pane {
-			display: none;
+		.workbench.no-inspector {
+			grid-template-columns: 14rem minmax(0, 1fr) 0;
 		}
 		.split {
 			grid-template-columns: minmax(0, 1fr);
@@ -1524,6 +1538,28 @@
 		}
 		.split.single .text {
 			border-bottom: 0;
+		}
+	}
+
+	/* No room for three columns: the inspector goes under the view. */
+	@media (max-width: 920px) {
+		.workbench {
+			grid-template-columns: 14rem minmax(0, 1fr);
+			grid-template-rows: var(--topbar-height) minmax(0, 1.5fr) auto minmax(0, 1fr) auto;
+			grid-template-areas:
+				'top top'
+				'explorer editor'
+				'explorer problems'
+				'explorer inspector'
+				'status status';
+		}
+		.workbench.no-inspector {
+			grid-template-columns: 14rem minmax(0, 1fr);
+			grid-template-rows: var(--topbar-height) minmax(0, 1fr) auto 0 auto;
+		}
+		.inspector-pane {
+			border-top: 1px solid var(--border-strong);
+			border-left: 0;
 		}
 	}
 

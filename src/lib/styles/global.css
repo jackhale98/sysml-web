@@ -217,7 +217,8 @@ html {
  */
 html.app-shell,
 html.app-shell body {
-	overflow: hidden;
+	/* Not "hidden", which scrollIntoView and focus can still scroll. */
+	overflow: clip;
 	overscroll-behavior: none;
 }
 html.app-shell body {

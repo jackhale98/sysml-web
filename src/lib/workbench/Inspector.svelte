@@ -12,6 +12,7 @@
 	import {
 		BookOpen,
 		CircleAlert,
+		CircleQuestionMark,
 		Code,
 		CopyPlus,
 		FileCode,
@@ -220,24 +221,34 @@
 	{#if !element}
 		<div class="empty">
 			<BookOpen size={22} />
-			<p>
-				Select an element in the text, a diagram or the explorer to see what it is and change it.
-			</p>
+			<p>Nothing selected</p>
 			<button type="button" class="help-link" onclick={() => ui.showHelp('definition-usage')}>
-				New here? The ideas in plain words
+				SysML basics
 			</button>
 		</div>
 	{:else}
 		<header style:--fam={familyColor(element.kind)} data-sheet-drag data-sheet-peek>
 			<span class="kind">
 				<KindGlyph kind={element.kind} isDefinition={element.isDefinition} size={20} />
-				{concept?.title ??
-					humanize(element.isDefinition ? `${element.kind} definition` : element.kind)}
 				<code class="keyword"
 					>{element.isDefinition && element.kind !== 'package'
 						? `${element.kind.replace(/_/g, ' ')} def`
 						: element.kind.replace(/_/g, ' ')}</code
 				>
+				{#if concept}
+					{@const about = `What is ${article(concept.title)} ${concept.title.toLowerCase()}?`}
+					<button
+						type="button"
+						class="about"
+						aria-expanded={learnMore}
+						aria-controls="inspector-concept"
+						aria-label={about}
+						title={about}
+						onclick={() => (learnMore = !learnMore)}
+					>
+						<CircleQuestionMark size={16} />
+					</button>
+				{/if}
 			</span>
 			<h2>
 				{#if element.shortName}<span class="id">{element.shortName}</span>{/if}
@@ -245,22 +256,12 @@
 			</h2>
 		</header>
 
-		{#if concept}
-			<section class="concept">
+		{#if concept && learnMore}
+			<section class="concept" id="inspector-concept">
 				<p>{concept.summary}</p>
-				<button
-					type="button"
-					class="link"
-					aria-expanded={learnMore}
-					onclick={() => (learnMore = !learnMore)}
-				>
-					{learnMore ? 'Less' : `What is ${article(concept.title)} ${concept.title.toLowerCase()}?`}
-				</button>
-				{#if learnMore}
-					<p class="explanation">{concept.explanation}</p>
-					{#if concept.analogy}<p class="analogy">{concept.analogy}</p>{/if}
-					<pre aria-label="Example">{concept.example}</pre>
-				{/if}
+				<p class="explanation">{concept.explanation}</p>
+				{#if concept.analogy}<p class="analogy">{concept.analogy}</p>{/if}
+				<pre aria-label="Example">{concept.example}</pre>
 			</section>
 		{/if}
 
@@ -566,33 +567,38 @@
 		margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
 		padding: var(--space-4) var(--space-4) var(--space-3);
 		border-top: 3px solid var(--fam);
-		background: linear-gradient(
-			to bottom,
-			color-mix(in oklab, var(--fam) 9%, var(--surface)),
-			var(--surface)
-		);
 	}
 	.kind {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		color: var(--text-2);
-		font-size: var(--text-xs);
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
 	}
 	.keyword {
-		margin-left: auto;
-		padding: 1px 6px;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
 		color: var(--syntax-keyword);
 		font-family: var(--font-mono);
-		font-size: var(--text-xs);
-		font-weight: 500;
-		letter-spacing: 0;
-		text-transform: none;
+		font-size: var(--text-sm);
+	}
+	.about {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) auto;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--text-3);
+		cursor: pointer;
+	}
+	.about:hover,
+	.about[aria-expanded='true'] {
+		background: var(--surface-hover);
+		color: var(--text);
+	}
+	.phone .about {
+		width: 2.75rem;
+		height: 2.75rem;
 	}
 	h2 {
 		margin-top: 2px;
@@ -608,10 +614,8 @@
 	}
 	h3 {
 		margin-bottom: var(--space-2);
-		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--text-3);
+		font-size: var(--text-sm);
+		font-weight: 650;
 	}
 	h4 {
 		margin: var(--space-3) 0 var(--space-1);
@@ -856,8 +860,5 @@
 	.phone .button {
 		height: 3rem;
 		border-radius: var(--radius-md);
-	}
-	.phone .concept button.link {
-		min-height: 2.75rem;
 	}
 </style>
