@@ -325,8 +325,14 @@
 	});
 	const explorerMounted = $derived(!phone || explorerVisited);
 	const showCatalog = $derived(phone && section === 'views' && (!tab || tab.kind === 'home'));
-	/** Diagrams and text keep the inspector's place, so the canvas holds still when something is selected. */
-	const inspectable = $derived(!!ui.selection || tab?.kind === 'file' || tab?.kind === 'diagram');
+	const drawsView = $derived.by(() => {
+		const info = tab?.kind === 'view' && workspace.views.find((v) => v.name === tab.name);
+		return !!info && ['diagram', 'faultTree', 'matrix'].includes(presentationOf(info).kind);
+	});
+	/** Diagrams, matrices and text keep the inspector's place, so they hold still when something is selected. */
+	const inspectable = $derived(
+		!!ui.selection || tab?.kind === 'file' || tab?.kind === 'diagram' || drawsView
+	);
 	const inspectorShown = $derived(ui.inspectorOpen && inspectable);
 
 	/** Keep the active tab in sight when there are more than fit. */

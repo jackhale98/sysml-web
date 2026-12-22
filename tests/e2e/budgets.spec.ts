@@ -52,6 +52,8 @@ test('the mass budget fits beside the inspector without scrolling sideways', asy
 	await openDemo(page);
 	const table = await openView(page, 'Drone mass budget');
 	await expect(table.getByText('28 rows')).toBeVisible({ timeout: 15_000 });
+	// It opens with something to show: the drone's row.
+	await table.getByRole('button', { name: 'drone', exact: true }).click();
 	await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeVisible();
 	const overflow = await table.locator('.scroll').evaluate((el) => el.scrollWidth - el.clientWidth);
 	expect(overflow).toBeLessThanOrEqual(1);

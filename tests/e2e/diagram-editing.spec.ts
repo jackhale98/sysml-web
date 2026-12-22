@@ -217,7 +217,7 @@ test('in a saved view, add connected elements writes expose lines, and says what
 		.click();
 	const text = page.locator('.cm-content');
 	await expect(async () => {
-		await page.locator('.cm-scroller').evaluate((el) => el.scrollTo(0, 900));
+		await page.locator('.cm-scroller').evaluate((el) => el.scrollTo(0, 1300));
 		await expect(text).toContainText('expose DroneArchitecture::drone::battery;', {
 			timeout: 1000
 		});
