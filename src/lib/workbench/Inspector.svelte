@@ -15,6 +15,7 @@
 		Code,
 		CopyPlus,
 		FileCode,
+		FolderInput,
 		Gauge,
 		Link2,
 		Plus,
@@ -480,6 +481,13 @@
 					}}
 				>
 					<CopyPlus size={15} /> Duplicate
+				</button>
+				<button
+					type="button"
+					class="button"
+					onclick={() => (ui.elementRequest = { kind: 'move', key: element.key })}
+				>
+					<FolderInput size={15} /> Move to…
 				</button>
 			{/if}
 			{#if confirmDelete}

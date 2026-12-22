@@ -10,7 +10,7 @@
  * phone: 2.6 s to ready instead of 8.2 s, and 105 MB of memory instead of 160).
  */
 import type { Method, SourceFile } from '../protocol';
-import type { DiagramView, EditRequest } from '../types';
+import type { DiagramView, EditRequest, MoveRequest } from '../types';
 import type { ElementJson } from '#lib/exchange/elements.ts';
 import type { InterchangeExportOptions } from '#lib/exchange/types.ts';
 import type { Toolkit } from './api';
@@ -175,6 +175,7 @@ const handlers: { [M in Method]: Handler } = {
 	codeActions: (host, files: SourceFile[], path: string, from: number, to: number) =>
 		host.codeActions(files, path, from, to),
 	edit: (host, request: EditRequest) => host.edit(request),
+	move: (host, files: SourceFile[], request: MoveRequest) => host.move(files, request),
 	diagram: (
 		host,
 		view: DiagramView,

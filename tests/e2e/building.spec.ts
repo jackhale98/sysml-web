@@ -1,7 +1,7 @@
 /**
  * Building a model up without writing text: adding elements from the
- * explorer, an element's menu, its details and the search box, on a desktop
- * and on a phone.
+ * explorer, an element's menu, its details and the search box, and moving
+ * them, on a desktop and on a phone.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { analyze } from './axe';
@@ -40,6 +40,17 @@ const noProblems = (page: Page) =>
 	expect(page.getByRole('button', { name: 'Problems: 0 errors, 0 warnings' })).toBeVisible();
 const sections = (page: Page) => page.getByRole('navigation', { name: 'Sections' });
 const add = (page: Page) => adding(page).getByRole('button', { name: 'Add', exact: true });
+const moving = (page: Page, name: string) => page.getByRole('dialog', { name: `Move ${name} to` });
+/** What the package lists, in order. */
+const members = (page: Page) =>
+	tree(page).getByRole('group').first().locator('> li > .row .label').allTextContents();
+async function addPackage(page: Page, name: string) {
+	await page.getByRole('button', { name: 'New', exact: true }).click();
+	await page.getByRole('list', { name: 'New', exact: true }).getByText('Package…').click();
+	await adding(page).getByLabel('Name', { exact: true }).fill(name);
+	await add(page).click();
+	await expect(row(page, name)).toBeVisible({ timeout: 10_000 });
+}
 /** The place the form adds to, as it reads. */
 const place = (page: Page) => adding(page).getByLabel('Add inside').locator('option:checked');
 
@@ -222,6 +233,50 @@ test.describe('on a desktop', () => {
 		await expect(inspector(page).getByRole('button', { name: 'Go to Wheel' })).toBeVisible();
 		await noProblems(page);
 	});
+
+	test('an element is moved to another package, and up and down', async ({ page }) => {
+		await newProject(page, 'Build bench');
+		await addPackage(page, 'Structure');
+
+		await more(page, 'System').click();
+		await page.getByRole('menuitem', { name: 'Move to…' }).click();
+		const form = moving(page, 'System');
+		await expectAccessible(page, 'the places to move to');
+		await form.getByRole('button', { name: 'Move', exact: true }).click();
+		await expect(form.getByRole('alert')).toHaveText('Choose where it goes.');
+		await form.getByRole('radio', { name: /^Structure/ }).check();
+		await form.getByRole('button', { name: 'Move', exact: true }).click();
+		await expect(form).toBeHidden({ timeout: 15_000 });
+		const moved = tree(page)
+			.locator('li', { has: page.getByRole('button', { name: 'Structure', exact: true }) })
+			.last();
+		await expect(moved.getByRole('button', { name: 'System', exact: true })).toBeVisible({
+			timeout: 10_000
+		});
+		await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('System');
+		// What is typed by it still finds it.
+		await noProblems(page);
+		await page
+			.locator('.toast', { hasText: 'Moved System to Structure' })
+			.getByRole('button', { name: 'Undo' })
+			.click();
+		await expect(moved.getByRole('button', { name: 'System', exact: true })).toHaveCount(0, {
+			timeout: 10_000
+		});
+
+		// With the keyboard, past what is above it and back.
+		const before = await members(page);
+		const at = before.indexOf('System');
+		expect(at).toBeGreaterThan(0);
+		await row(page, 'System').focus();
+		await page.keyboard.press('Alt+ArrowUp');
+		const up = [...before];
+		up.splice(at - 1, 2, before[at]!, before[at - 1]!);
+		await expect.poll(() => members(page), { timeout: 10_000 }).toEqual(up);
+		await expect(row(page, 'System')).toBeFocused();
+		await page.keyboard.press('Alt+ArrowDown');
+		await expect.poll(() => members(page), { timeout: 10_000 }).toEqual(before);
+	});
 });
 
 test.describe('on a phone', () => {
@@ -296,5 +351,30 @@ test.describe('on a phone', () => {
 		expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
 		await button.tap();
 		await expect(form.getByLabel('Kind')).toHaveValue('requirement');
+	});
+
+	test('a package is moved to a file of its own', async ({ page }) => {
+		await newProject(page, 'Build bench');
+		await sections(page).getByRole('button', { name: 'Model' }).tap();
+		await addPackage(page, 'Structure');
+		await page.getByRole('button', { name: 'Close details' }).tap();
+		await more(page, 'Structure').tap();
+		const item = page.getByRole('menuitem', { name: 'Move to…' });
+		expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		await item.tap();
+		const form = moving(page, 'Structure');
+		const file = form.locator('label').filter({ hasText: 'New file' });
+		expect((await file.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		await file.tap();
+		const name = form.getByLabel('New file name');
+		await expect(name).toHaveValue('Structure.sysml');
+		expect(await name.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThan(
+			15.9
+		);
+		await expectAccessible(page, 'the places to move to');
+		await form.getByRole('button', { name: 'Move', exact: true }).tap();
+		await expect(form).toBeHidden({ timeout: 15_000 });
+		await expect(page.getByText('Moved Structure to model/Structure.sysml')).toBeVisible();
+		await expect(row(page, 'Structure')).toBeInViewport({ timeout: 10_000 });
 	});
 });

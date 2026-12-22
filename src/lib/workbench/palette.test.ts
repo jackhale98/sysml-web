@@ -324,11 +324,12 @@ describe('selectionItems', () => {
 	} as unknown as ModelElement;
 	const isLibrary = (file: string) => file.startsWith('libraries/');
 
-	it('offers to add inside and duplicate the selected element, found by "copy" too', () => {
+	it('offers to add inside, duplicate and move the selected element, found by "copy" too', () => {
 		const items = selectionItems(part, isLibrary);
 		expect(items.map((i) => [i.label, i.action])).toEqual([
 			['Add inside battery…', { type: 'add', owner: 'model.sysml@10' }],
-			['Duplicate battery', { type: 'duplicate', key: 'model.sysml@10' }]
+			['Duplicate battery', { type: 'duplicate', key: 'model.sysml@10' }],
+			['Move battery to…', { type: 'move', key: 'model.sysml@10' }]
 		]);
 		const sources_ = { ...sources([]), commands: [...items, ...commandItems('system')] };
 		expect(labels(sources_, 'copy')[0]).toBe('Duplicate battery');

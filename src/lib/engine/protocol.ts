@@ -18,6 +18,8 @@ import type {
 	FileRange,
 	Hover,
 	RelatedElement,
+	MoveRequest,
+	MoveResult,
 	OutlineItem,
 	RenderedTable,
 	RiskPolicy,
@@ -61,6 +63,8 @@ export interface EngineApi {
 	/** What an element is related to, both ways: types, specializations, links, connections. */
 	related(files: SourceFile[], id: string): RelatedElement[];
 	edit(request: EditRequest): EditResult;
+	/** The changes that move an element, every reference to and from it kept; nothing is applied. */
+	move(files: SourceFile[], request: MoveRequest): MoveResult;
 	listViews(files: SourceFile[]): ViewInfo[];
 	renderView(files: SourceFile[], name: string): RenderedTable;
 	/** A view with `@MatrixRendering` as a dependency matrix: its elements and the links between them. */

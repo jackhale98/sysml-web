@@ -22,6 +22,7 @@
 		CopyPlus,
 		EyeOff,
 		FileCode,
+		FolderInput,
 		LayoutGrid,
 		ListTodo,
 		Network,
@@ -1607,6 +1608,11 @@
 				icon: CopyPlus,
 				shortcut: isMac ? '⌘D' : 'Ctrl+D',
 				run: () => void duplicateNode(id)
+			});
+			items.push({
+				label: 'Move to…',
+				icon: FolderInput,
+				run: () => (ui.elementRequest = { kind: 'move', key: element.key })
 			});
 		}
 		items.push({

@@ -188,6 +188,9 @@
 					void duplicateAndSelect(workspace, ui, element, ui.selection?.source ?? 'explorer');
 				break;
 			}
+			case 'move':
+				ui.elementRequest = { kind: 'move', key: action.key };
+				break;
 			case 'help':
 				ui.showHelp(action.topic);
 				break;

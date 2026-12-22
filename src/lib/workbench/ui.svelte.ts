@@ -63,7 +63,7 @@ export type CreateRequest =
  * folder), or renaming, moving or deleting one of the project's files.
  */
 export type FileRequest =
-	{ kind: 'new'; folder?: string } | { kind: 'rename' | 'delete'; path: string };
+	{ kind: 'new'; folder?: string } | { kind: 'rename' | 'move' | 'delete'; path: string };
 
 /** An element form to open (`ElementHost.svelte`): renaming it, or deleting it from the model. */
 export interface ElementRequest {
@@ -364,7 +364,7 @@ export class WorkbenchUi {
 	revealRequest = $state.raw<string | null>(null);
 
 	/**
-	 * Select an element just made, and show where it is: the explorer opens what
+	 * Select an element just made or moved, and show where it is: the explorer opens what
 	 * holds it. On a phone its details only peek, so the model stays in view.
 	 */
 	reveal(key: string, source: SelectionSource = 'explorer') {

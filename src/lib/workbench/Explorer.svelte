@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import {
+		ArrowDown,
+		ArrowUp,
 		BookLock,
 		ChevronRight,
 		CopyPlus,
@@ -8,6 +10,7 @@
 		FileCode,
 		FilePlus,
 		FileText,
+		FolderInput,
 		Grid3x3,
 		LayoutDashboard,
 		ListChecks,
@@ -36,6 +39,7 @@
 	import { reportEntries, reportKindOf } from '#lib/reports/kinds.ts';
 	import FilesPanel from './files/FilesPanel.svelte';
 	import { pathTo } from '#lib/create/model.ts';
+	import { moveBy, sibling } from './arrange.ts';
 	import { duplicateAndSelect } from './actions.ts';
 	import { addableIn, optionsFor, type AddKind } from './templates.ts';
 
@@ -178,7 +182,7 @@
 	/** How many entries each list shows, by its owner's place ('' for the top level). */
 	let shownCount = $state<Record<string, number>>({});
 
-	// An element just added: open what holds it, and scroll to its row.
+	// An element just added or moved: open what holds it, and scroll to its row.
 	$effect(() => {
 		const key = ui.revealRequest;
 		if (!key || !ready) return;
@@ -245,7 +249,7 @@
 		else if (!justClosed) openMenu(element, button);
 	}
 
-	/** Duplicate, rename, show in text and delete: the actions the inspector and diagrams have. */
+	/** Duplicate, rename, move, show in text and delete: the actions the inspector and diagrams have. */
 	function menuItems(element: ModelElement): MenuItem[] {
 		const editable = !isLibraryFile(element.file);
 		// Back to the ⋯ button first, so focus returns there after a dialog.
@@ -272,7 +276,22 @@
 					icon: PenLine,
 					shortcut: 'F2',
 					run: then(() => (ui.elementRequest = { kind: 'rename', key: element.key }))
-				}
+				},
+				{
+					label: 'Move to…',
+					icon: FolderInput,
+					run: then(() => (ui.elementRequest = { kind: 'move', key: element.key }))
+				},
+				...([-1, 1] as const).flatMap((by) =>
+					sibling(workspace.tree, element, by)
+						? {
+								label: by < 0 ? 'Move up' : 'Move down',
+								icon: by < 0 ? ArrowUp : ArrowDown,
+								shortcut: by < 0 ? 'Alt+↑' : 'Alt+↓',
+								run: then(() => void moveAndFocus(element, by))
+							}
+						: []
+				)
 			);
 		items.push({
 			label: 'Show in text',
@@ -290,7 +309,21 @@
 		return items;
 	}
 
+	/** Move an element among its siblings; the keyboard stays on it. */
+	async function moveAndFocus(element: ModelElement, by: -1 | 1) {
+		const moved = await moveBy(workspace, ui, element, by);
+		if (!moved || ui.phone) return;
+		await tick();
+		document.getElementById(labelId(moved.key))?.closest('button')?.focus({ preventScroll: true });
+	}
+
 	function itemKeys(event: KeyboardEvent, element: ModelElement) {
+		if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+			event.preventDefault();
+			if (!isLibraryFile(element.file))
+				void moveAndFocus(element, event.key === 'ArrowUp' ? -1 : 1);
+			return;
+		}
 		if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
 			event.preventDefault();
 			openMenu(element, event.currentTarget as HTMLElement);

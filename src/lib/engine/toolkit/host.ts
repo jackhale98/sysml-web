@@ -34,6 +34,8 @@ import type {
 	DiagramView,
 	EditRequest,
 	EditResult,
+	MoveRequest,
+	MoveResult,
 	ElementDetails,
 	Evaluated,
 	FileChange,
@@ -70,6 +72,7 @@ import { buildDiagram } from './diagrams';
 import { DiagramContext } from './diagrams/context';
 import { Relations } from './diagrams/related';
 import { ModelEditing } from './edits';
+import { planMove } from './move';
 import { Evaluation } from './evaluation';
 import { LanguageServices, SyntaxServices } from './language';
 import { extractFlows, withPerformed } from './flows';
@@ -315,6 +318,42 @@ export class ToolkitHost {
 		);
 		if (rebound) result.warning = [result.warning, rebound].filter(Boolean).join(' ');
 		return result;
+	}
+
+	/**
+	 * The changes that move an element, worked out on the texts as the session
+	 * reads them (`move.ts`). Nothing is applied.
+	 */
+	move(files: SourceFile[], request: MoveRequest): MoveResult {
+		const { session, units } = this.build(files);
+		if (!session) return { refused: 'Fix the syntax errors first, then move it.' };
+		const read = files.flatMap((f) => {
+			const unit = units.get(f.path);
+			return unit && !unit.repair ? [{ path: f.path, text: withoutBom(f.text) }] : [];
+		});
+		const others = [...units.values()].filter((u) => !read.some((f) => f.path === u.path));
+		const result = planMove(
+			{
+				files: read,
+				session,
+				open: (texts) =>
+					this.openSession(
+						JSON.stringify([
+							...texts.map((f) => ({ name: f.path, text: f.text })),
+							...others.map((u) => ({ name: u.path, text: u.repaired.text }))
+						])
+					),
+				definition: (texts, path, offset) => this.language.definition(texts, path, offset),
+				redefinitions: (texts) => this.redefinitions(texts)
+			},
+			request
+		);
+		if ('refused' in result) return result;
+		const changes = result.files.flatMap(({ path, text }) => {
+			const before = files.find((f) => f.path === path)!.text;
+			return diffTexts(before, withBomOf(before, text)).map((c) => ({ path, ...c }));
+		});
+		return { changes, file: result.file, path: result.path };
 	}
 
 	/** What each redefining feature of the project redefines, by qualified name. */

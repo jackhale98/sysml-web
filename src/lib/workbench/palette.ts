@@ -67,6 +67,8 @@ export type PaletteAction =
 	| { type: 'add'; kind?: AddKind; owner?: string }
 	/** Copy an element under a new name, right after it. */
 	| { type: 'duplicate'; key: string }
+	/** Choose another place for an element. */
+	| { type: 'move'; key: string }
 	/** Open the help, at a topic or at the start. */
 	| { type: 'help'; topic: string | null };
 
@@ -630,6 +632,13 @@ export function selectionItems(
 			detail: 'Ctrl+D or ⌘D',
 			aliases: 'copy clone',
 			action: { type: 'duplicate', key: element.key }
+		},
+		{
+			id: 'command:move',
+			group: 'commands',
+			label: `Move ${element.label} to…`,
+			aliases: 'reorganize organise package file',
+			action: { type: 'move', key: element.key }
 		}
 	];
 }
