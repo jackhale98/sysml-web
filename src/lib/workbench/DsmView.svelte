@@ -1104,7 +1104,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		width: 100%;
-		min-height: 2.75rem;
+		min-height: 2.875rem;
 		padding: 0 var(--space-3);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
