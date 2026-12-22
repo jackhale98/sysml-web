@@ -65,6 +65,7 @@ import type {
 } from './api';
 import { filesWithoutBom, withBomOf, withoutBom } from './bom';
 import { toProblems } from './diagnostics';
+import { bareNots, looseConnections, namedRenderings, wrongRenderings } from './structure';
 import { diffTexts, type TextChange } from './diff';
 import { buildDiagram } from './diagrams';
 import { DiagramContext } from './diagrams/context';
@@ -808,7 +809,49 @@ export class ToolkitHost {
 		};
 		this.built = { files, session, units, analyses, extracted };
 		if (extracted && hasVariants(extracted.elements)) this.addVariabilityProblems(this.built);
+		if (extracted) this.addStructureProblems(this.built);
 		return this.built;
+	}
+
+	/** Rules the toolkit leaves out (`structure.ts`), at the declaration that breaks them. */
+	private addStructureProblems(built: Built) {
+		const elements = built.extracted!.elements;
+		const renderings = namedRenderings(elements);
+		const problems = [
+			...looseConnections(elements, (e) =>
+				(built.files.find((f) => f.path === e.path)?.text ?? '').slice(e.span.from, e.span.to)
+			),
+			...(renderings.length
+				? wrongRenderings(this.viewContextOf(built, built.files), renderings)
+				: [])
+		];
+		for (const { model, diagnostics } of built.analyses) {
+			const unit = built.units.get(model.file);
+			if (!unit) continue;
+			for (const { from, to, message } of bareNots(unit.original.text))
+				diagnostics.push({
+					file: model.file,
+					span: unit.original.spanOf(from, to),
+					severity: 'error',
+					code: 'not-parentheses',
+					message
+				});
+		}
+		for (const { record, code, message, explanation } of problems) {
+			const unit = built.units.get(record.path);
+			const analysis = built.analyses.find((a) => a.model.file === record.path);
+			// While a file doesn't parse, its declarations are half read.
+			if (!unit || !analysis || analysis.model.syntax_errors?.length) continue;
+			const end = record.span.start_byte + new TextEncoder().encode(record.header.trimEnd()).length;
+			analysis.diagnostics.push({
+				file: record.path,
+				span: unit.original.spanOfBytes(record.span.start_byte, end),
+				severity: 'error',
+				code,
+				message,
+				explanation
+			});
+		}
 	}
 
 	/**

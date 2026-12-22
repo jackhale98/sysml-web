@@ -17,16 +17,26 @@ export type Presentation =
 
 /** `DroneArchitecture::drone::*` → `drone`; quotes removed. */
 export function exposedName(expose: string): string {
-	const path = expose.replace(/::\*\*?$/, '');
+	const path = expose.replace(/\s*\[.*$/, '').replace(/(::\*\*?)+$/, '');
 	const last = path.split('::').pop() ?? path;
 	return last.replace(/^'|'$/g, '');
 }
 
-/** A view with no view def, drawn by how it says to render: `render asTreeDiagram;`. */
+/** A view of no standard kind, drawn by how it, or its view def, says to render: `render asTreeDiagram;`. */
 const RENDERED_AS: Record<string, string> = {
 	asTreeDiagram: 'GeneralView',
 	asInterconnectionDiagram: 'InterconnectionView'
 };
+
+const STANDARD = new Set([
+	'GeneralView',
+	'InterconnectionView',
+	'StateTransitionView',
+	'ActionFlowView',
+	'SequenceView',
+	'UseCaseView',
+	'FaultTreeDiagram'
+]);
 
 export function presentationOf(view: ViewInfo): Presentation {
 	if (view.matrix) return { kind: 'matrix' };
@@ -34,7 +44,11 @@ export function presentationOf(view: ViewInfo): Presentation {
 	if (!view.isUsage) return { kind: 'none' };
 	const exposes = view.exposes ?? [];
 	const scope = exposes.length === 1 ? exposedName(exposes[0]!) : null;
-	switch (view.standard ?? view.definition ?? RENDERED_AS[view.renderAs ?? '']) {
+	const rendered = RENDERED_AS[view.renderAs ?? ''];
+	// `view v { expose X::*; }` says no more than what it shows: a general view of it.
+	const plain = !view.definition && !view.renderAs && exposes.length ? 'GeneralView' : undefined;
+	const own = view.definition && STANDARD.has(view.definition) ? view.definition : undefined;
+	switch (view.standard ?? own ?? rendered ?? plain) {
 		case 'GeneralView':
 			// The view itself is the scope: the engine draws what it exposes, filtered.
 			if (exposes.length && !view.builtin)

@@ -50,9 +50,14 @@ Row providers (the `rows` value):
   "relation:satisfy"      satisfy relationships (requirement, by)
   "relation:verify"       verify relationships (requirement, by)
   "relation:connection"   connections (source, target)
+  "elements"              one row per named element (id, name, kind,
+                          type, value, text, owner, package)
   "requirements"          one row per requirement (id, title, text,
                           type, status, owner, rationale, issues,
                           kind, priority, verificationMethod,
+                          package; subject: what it is about;
+                          kind also from SysML's own definitions,
+                          FunctionalRequirementCheck and the like;
                           satisfiedBy, verifiedBy, check); satisfied
                           and verified as 1/0 by the coverage rule
                           (directly, or through every requirement

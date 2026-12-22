@@ -52,7 +52,7 @@ export function listViews(ctx: ViewContext): ViewInfo[] {
 			...(view.qualifiedName ? { qualifiedName: view.qualifiedName } : {}),
 			file: view.path,
 			isUsage: !view.isDefinition,
-			hasTable: tableSpec(ctx, view) !== null,
+			hasTable: tableSpec(ctx, view) !== null || isElementTable(ctx, view),
 			builtin: !ctx.isContent(view)
 		};
 		if (!view.isDefinition && view.type) info.definition = unquoteName(simpleName(view.type));
@@ -163,6 +163,15 @@ export function renderingSpec(
 	return spec;
 }
 
+/** `render asElementTable;`, the standard's way to ask for a table: on the view, else on its view defs. */
+export function isElementTable(ctx: ViewContext, view: ElementRecord): boolean {
+	for (const v of viewChain(ctx, view)) {
+		const render = viewClauses(ctx.textOf(v)).render[0];
+		if (render) return render === 'asElementTable';
+	}
+	return false;
+}
+
 export interface ViewClauses {
 	expose: string[];
 	filter: string[];
@@ -200,19 +209,22 @@ export function viewClauses(text: string): ViewClauses {
 	return out;
 }
 
-/** `render asTreeDiagram` → `asTreeDiagram`; `render r : R` → `r`. */
+/** `render Views::asTreeDiagram` → `asTreeDiagram`; `render r : R` → `r`. */
 function renderName(body: string): string {
-	const named = /^(?:rendering\s+)?([^\s:;]+)/.exec(body);
-	return named?.[1] ?? body;
+	const named = /^(?:rendering\s+)?((?:'[^']*'|[^\s:;'{]+)(?:::(?:'[^']*'|[^\s:;'{]+))*)/.exec(
+		body
+	);
+	return named ? unquoteName(simpleName(named[1]!)) : body;
 }
 
-/** The `;` that ends a statement, past strings. */
+/** The `;` (or the `{` of a body) that ends a statement, past strings. */
 function statementEnd(text: string, from: number): number {
 	for (let i = from; i < text.length; i++) {
 		const c = text[i]!;
 		if (c === "'" || c === '"') i = closing(text, i);
 		else if (c === ';') return i;
-		else if (c === '{' || c === '}') return -1;
+		else if (c === '{') return i;
+		else if (c === '}') return -1;
 	}
 	return -1;
 }

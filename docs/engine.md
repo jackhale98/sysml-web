@@ -124,7 +124,7 @@ as a table when a `@TableRendering` applies to it — its own, over what it
 inherits from the view def it is typed by or specializes, field by field.
 That says which rows to collect (`rows`: `requirements`, `trace`,
 `relation:…`, `kind:port`, `type:T`, `@Metadata`, `composition`,
-`kindcounts`), which columns to show (`name = expression` computes one with
+`elements`, `kindcounts`), which columns to show (`name = expression` computes one with
 the emulator's evaluator, `src/lib/sim/expr.ts`), `where`, `sortBy` and
 `pivot`. Rows come from the project's files only; everything else in the
 session is resolution context.
@@ -162,11 +162,17 @@ session is resolution context.
   (innermost first), then from the root, then by qualified-name suffix. A bill of materials row is exposed by
   its path through the tree, so `drone::**` doesn't take in the same motor in
   another assembly. A view without `expose` shows the whole model.
-- **`filter`.** On a view usage that exposes something, the toolkit's
-  `viewInfo` applies the filters with the language's semantics; otherwise
-  `@SysML::<Metaclass>` (by metaclass conformance: a part is an item),
-  `@<Metadata>` and `kind = x` terms are read, and anything else is reported
-  and ignored.
+- **`filter`, and `expose X::**[…]`.** `views/filterExpr.ts` reads the
+  conditions as KerML writes them: `@SysML::<Metaclass>` (by conformance: a
+  part is an item), `@<Metadata>` (and its specializations), values of the
+  annotation (`(as Safety).isMandatory`) and of the element
+  (`(as SysML::Element).name`), `and`, `or`, `xor`, `implies`, `not` and
+  comparisons. One it can't read is reported and ignored. The toolkit's own
+  `viewInfo` ignores some without saying so (upstream, below).
+- **Standard tables.** A view that only says `render asElementTable;` is a
+  table with a row for each element it shows, and the columns that have
+  something in them (a requirement table's when all are requirements), so a
+  view written in plain SysML needs nothing of ours.
 - **Calcs, scales and checks of the model.** A column can invoke a calc
   def of the model (`rpn = Rpn(severity, likelihood, detection)`,
   `views/calcs.ts`): its result expression is evaluated with the
@@ -1017,6 +1023,18 @@ implementation as the reference (`docs/interop-tools.md`):
   the toolkit resolves it to an imported `x` and reports nothing. Pinned by
   `semantics.assessment.test.ts`. The app warns at such a satisfy
   (`project/requirementChecks.ts`) and its writers qualify the part.
+- **`viewInfo` drops filters it can't evaluate.** With `requirement <'A'> a;
+  requirement <'B'> b;` in `Reqs`, `view v { expose Reqs::*; filter
+  (as SysML::Element).declaredShortName == "A"; }` exposes both, with no
+  finding (0.10.10 and 0.14.0). The app reads the filters itself
+  (`views/filterExpr.ts`), for tables; a drawn view still shows both.
+- **`not @Safety` is accepted, and then ignored.** KerML's `not` takes a
+  primary expression, so it is a syntax error in the pilot
+  (`UnaryExpression`); the toolkit parses it and the filter lets everything
+  through. The app reports it (`structure.ts`).
+- **A connection with no ends, and `render` of a part, pass.** `connection c
+  : C;` (KerML `validateConnectorRelatedFeatures`) and `view v { render
+  somePart; }`. The app reports both (`structure.ts`).
 - **A requirement's subject need not come first.** The toolkit accepts a
   requirement (or definition) that declares a stakeholder or actor before
   its subject, or without one (SysML 8.3.21,

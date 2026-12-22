@@ -747,8 +747,11 @@ describe('the demo’s tables', () => {
 	it('requirements: the same rows, cells, sources and editing', () => {
 		const t = table('ModelViews::RequirementsTable');
 		// The columns end with how each requirement's verification went.
-		expect(shape(t)).toEqual([25, 12]);
-		expect(t.columns.at(-1)).toBe('result');
+		expect(shape(t)).toEqual([25, 14]);
+		expect(t.columns.slice(-3)).toEqual(['result', 'package', 'subject']);
+		expect(new Set(col(t, 'package'))).toEqual(
+			new Set(['StakeholderNeeds', 'SystemRequirements'])
+		);
 		expect(col(t, 'result')[col(t, 'id').indexOf('SYS-001')]).toBe('not run');
 		expect(col(t, 'result')[col(t, 'id').indexOf('SYS-005')]).toBe('');
 		expect(col(t, 'id').slice(0, 8)).toEqual([
@@ -1142,12 +1145,12 @@ describe('the demo’s tables', () => {
 
 	it('report chapters render from the library’s subviews', () => {
 		expect(shape(table('ModelViews::SpecificationDocument::requirementsChapter'))).toEqual([
-			25, 12
+			25, 14
 		]);
 		expect(shape(table('ModelViews::InterfaceControlDocument::connectionsChapter'))).toEqual([
 			33, 2
 		]);
-		expect(() => table('ModelViews::SpecificationDocument')).toThrow(/no @TableRendering/);
+		expect(() => table('ModelViews::SpecificationDocument')).toThrow(/is not a table/);
 	});
 
 	it('render in a few milliseconds once the model is read', () => {

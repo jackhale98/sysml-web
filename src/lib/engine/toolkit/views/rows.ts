@@ -94,6 +94,8 @@ export function provideRows(ctx: ViewContext, spec: string, warnings: string[]):
 			return compositionRows(ctx, null);
 		case 'requirements':
 			return requirementRows(ctx);
+		case 'elements':
+			return elementRows(ctx);
 		case 'trace':
 			return traceRows(ctx);
 		case 'kindcounts':
@@ -119,7 +121,7 @@ export function provideRows(ctx: ViewContext, spec: string, warnings: string[]):
 			return [];
 		default:
 			throw new Error(
-				`unknown row provider \`${spec}\` (expected @Metadata, type:, kind:, relation:, composition, budget:, reliability:, requirements, trace, checks, trade, hazards, faultTrees, cutSets, basicEvents, variability, kindcounts, or uncertainty)`
+				`unknown row provider \`${spec}\` (expected @Metadata, type:, kind:, relation:, composition, budget:, reliability:, elements, requirements, trace, checks, trade, hazards, faultTrees, cutSets, basicEvents, variability, kindcounts, or uncertainty)`
 			);
 	}
 }
@@ -127,6 +129,43 @@ export function provideRows(ctx: ViewContext, spec: string, warnings: string[]):
 /** The project's elements, in file and declaration order. */
 function contentRecords(ctx: ViewContext): ElementRecord[] {
 	return ctx.records.filter((r) => ctx.isContent(r));
+}
+
+// --- elements --------------------------------------------------------------------
+
+/** One row per named definition and usage: what `render asElementTable` lists. */
+function elementRows(ctx: ViewContext): Row[] {
+	return contentRecords(ctx)
+		.filter(
+			(r) =>
+				r.name &&
+				r.metaclass !== 'MetadataUsage' &&
+				// The values set in an annotation aren't features of the model.
+				ctx.byId.get(r.ownerId ?? '')?.metaclass !== 'MetadataUsage'
+		)
+		.map((r) => {
+			const typeId = r.isDefinition ? null : ctx.effectiveType(r);
+			const type = typeId ? ctx.nameOf(typeId) : null;
+			const owner = r.parentId ? ctx.nameOf(r.parentId) : null;
+			return row(
+				[
+					['element', r.name!],
+					['qualifiedName', r.qualifiedName ?? ''],
+					['id', r.shortName ?? ''],
+					['name', r.name!],
+					['kind', /Definition$/.test(r.metaclass) ? `${r.kind} def` : r.kind],
+					['type', type ?? unquoteName(simpleName(r.type ?? r.specializes[0] ?? ''))],
+					['value', r.value ? displayValue(r.value) : ''],
+					['text', docOf(r)],
+					['owner', owner ?? ''],
+					['package', packageOf(ctx, r)],
+					['file', r.path],
+					['line', line(r)]
+				],
+				[r.id],
+				r.qualifiedName ?? ''
+			);
+		});
 }
 
 // --- @Metadata -------------------------------------------------------------------
@@ -617,6 +656,8 @@ export function requirementRows(ctx: ViewContext): Row[] {
 				['title', r.name!],
 				['text', docOf(r)],
 				['type', type],
+				['package', packageOf(ctx, r)],
+				['subject', subjectOf(ctx, r)],
 				['status', meta('StatusInfo', 'status')],
 				['owner', meta('StatusInfo', 'owner')],
 				['rationale', meta('Rationale', 'text')],
@@ -647,6 +688,7 @@ export function requirementRows(ctx: ViewContext): Row[] {
 			const current = out.fields.get(c.name);
 			if (usage ? !current : current === undefined) out.fields.set(c.name, displayValue(c.value));
 		}
+		if (!out.fields.get('kind')) out.fields.set('kind', libraryKind(ctx, r));
 		rows.push(out);
 	}
 	// Columns the standard views ask for exist on every row.
@@ -654,6 +696,47 @@ export function requirementRows(ctx: ViewContext): Row[] {
 		for (const key of ['kind', 'priority', 'verificationMethod'])
 			if (!r.fields.has(key)) r.fields.set(key, '');
 	return rows;
+}
+
+/** The package an element is in, however deep: how a project splits its requirements by subsystem. */
+function packageOf(ctx: ViewContext, r: ElementRecord): string {
+	for (let at = r.ownerId ? ctx.byId.get(r.ownerId) : undefined; at;) {
+		if (/Package$/.test(at.metaclass)) return at.name ?? '';
+		at = at.ownerId ? ctx.byId.get(at.ownerId) : undefined;
+	}
+	return '';
+}
+
+/** What a requirement is about: the type of its subject (else its name), its own or its definition's. */
+function subjectOf(ctx: ViewContext, r: ElementRecord): string {
+	for (const id of [r.id, ...ctx.supers(r.id)]) {
+		const subject = ctx.ownedBy(id).find((f) => f.kind === 'subject');
+		if (!subject) continue;
+		const type = ctx.effectiveType(subject);
+		return (type && ctx.nameOf(type)) || subject.name || '';
+	}
+	return '';
+}
+
+/** The kinds of requirement SysML's own library defines (`Requirements::FunctionalRequirementCheck`, …). */
+const LIBRARY_KINDS: Record<string, string> = {
+	FunctionalRequirementCheck: 'functional',
+	InterfaceRequirementCheck: 'interface',
+	PerformanceRequirementCheck: 'performance',
+	PhysicalRequirementCheck: 'physical',
+	DesignConstraintCheck: 'designConstraint'
+};
+
+/** A requirement's kind by the library definition it specializes, for one without a `kind` of its own. */
+function libraryKind(ctx: ViewContext, r: ElementRecord): string {
+	for (const id of [r.id, ...ctx.supers(r.id)]) {
+		const record = ctx.byId.get(id);
+		// The library's own definitions; for the project's, what they say they specialize.
+		const names = record ? record.specializes.map(simpleName) : [ctx.nameOf(id) ?? ''];
+		const kind = names.map((n) => LIBRARY_KINDS[n]).find((k) => k);
+		if (kind) return kind;
+	}
+	return '';
 }
 
 /**

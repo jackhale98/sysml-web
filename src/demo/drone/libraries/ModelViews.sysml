@@ -30,7 +30,7 @@ library package ModelViews {
         doc /* Every requirement with its ID, statement, classification, status, trace links, whether the design meets it and how its verification went. */
         @TableRendering {
             rows = "requirements";
-            columns = "id; title; text; kind; priority; verificationMethod; status; owner; satisfiedBy; check; verifiedBy; result";
+            columns = "id; title; text; kind; priority; verificationMethod; status; owner; satisfiedBy; check; verifiedBy; result; package; subject";
             sortBy = "id";
         }
     }

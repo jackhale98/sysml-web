@@ -28,11 +28,19 @@ import { fieldKinds } from './budget';
 import { withSpreadColumns } from './budgetSpread';
 import { faultTreeFieldKinds } from './faultTrees';
 import { reliabilityFieldKinds } from './reliability';
-import { fieldDomain, fieldType, metadataDefinition, typeDomain, type Domain } from './domains';
+import {
+	declaredFeature,
+	fieldDomain,
+	fieldType,
+	metadataDefinition,
+	typeDomain,
+	type Domain
+} from './domains';
 import type { ElementRecord } from '../model';
-import { findView, listViews, tableSpec, viewChain, viewClauses } from './catalog';
+import { findView, isElementTable, listViews, tableSpec, viewChain, viewClauses } from './catalog';
 import type { ViewContext } from './context';
 import { ColumnEdits, type Probe } from './edits';
+import { filterTest } from './filterExpr';
 import { provideRows, requirementRows, type Row } from './rows';
 import { riskFieldLevels } from './riskLines';
 import {
@@ -53,6 +61,8 @@ const REQUIREMENT_FIELDS = [
 	'title',
 	'text',
 	'type',
+	'package',
+	'subject',
 	'status',
 	'owner',
 	'rationale',
@@ -79,19 +89,20 @@ export function renderView(ctx: ViewContext, name: string): RenderedTable {
 		);
 	}
 	const shown = view.name ?? name;
-	const spec = tableSpec(ctx, view);
+	const warnings: string[] = [];
+	const written = tableSpec(ctx, view);
+	const spec = written ?? standardTable(ctx, view, warnings);
 	if (!spec) {
 		const typed =
 			!view.isDefinition && view.type
 				? ` (typed by \`${unquoteName(simpleName(view.type))}\`)`
 				: '';
 		throw new Error(
-			`view \`${shown}\`${typed} has no @TableRendering annotation — nothing specifies its rows and columns (see the domain libraries for examples)`
+			`view \`${shown}\`${typed} is not a table: \`render asElementTable;\` shows what it exposes as one, and @TableRendering chooses its rows and columns`
 		);
 	}
 	const rowsSpec = spec.get('rows');
 	if (rowsSpec === undefined) throw new Error('missing `rows` in @TableRendering');
-	const warnings: string[] = [];
 	let rows = provideRows(ctx, rowsSpec, warnings);
 	const probe = probeOf(ctx, rowsSpec, rows);
 
@@ -178,6 +189,9 @@ export function renderView(ctx: ViewContext, name: string): RenderedTable {
 		});
 	// A column that stands for a group of fields (`alternatives`) becomes one column per field.
 	const groups = rows.find((r) => r.groups)?.groups ?? {};
+	// Nobody chose a standard table's columns: the ones with nothing in them are left out.
+	if (!written && rows.length)
+		columns = columns.filter(([c]) => rows.some((r) => r.fields.get(c)?.trim()));
 	columns = columns.flatMap(([column, expr]): [string, string | null][] =>
 		expr === null && groups[column]
 			? groups[column].map((f): [string, null] => [f, null])
@@ -206,7 +220,7 @@ export function renderView(ctx: ViewContext, name: string): RenderedTable {
 	}));
 
 	const columnLevels = columns.map(([column, expr]) =>
-		levelsOf(ctx, rowsSpec.trim(), column, expr)
+		levelsOf(ctx, rowsSpec.trim(), column, expr, probe.typeIds)
 	);
 
 	// By a column, else by a field of the rows the table doesn't show; `;` separates further keys
@@ -227,7 +241,9 @@ export function renderView(ctx: ViewContext, name: string): RenderedTable {
 					return [];
 				}
 				const levels =
-					(index >= 0 ? columnLevels[index] : levelsOf(ctx, rowsSpec.trim(), key, null)) ?? null;
+					(index >= 0
+						? columnLevels[index]
+						: levelsOf(ctx, rowsSpec.trim(), key, null, probe.typeIds)) ?? null;
 				const at = (t: (typeof table)[number]) =>
 					index >= 0 ? t.cells[index]! : (t.row.fields.get(key) ?? '');
 				return [{ at, descending, levels }];
@@ -235,6 +251,8 @@ export function renderView(ctx: ViewContext, name: string): RenderedTable {
 		if (keys.length)
 			table = table.toSorted((a, b) => {
 				for (const { at, descending, levels } of keys) {
+					// Empty cells last, whichever way it is sorted.
+					if (levels && !at(a) !== !at(b)) return at(a) ? -1 : 1;
 					const order = levels
 						? levels.values.indexOf(at(a)) - levels.values.indexOf(at(b))
 						: compareCells(at(a), at(b));
@@ -275,6 +293,31 @@ export function renderView(ctx: ViewContext, name: string): RenderedTable {
 		...(study ? { trade: study } : {}),
 		...(annotations ? { annotations } : {})
 	};
+}
+
+/**
+ * A view that only says `render asElementTable;`, as standard SysML writes a
+ * table: a row for each element it exposes, with a requirement table's
+ * columns when all of them are requirements.
+ */
+function standardTable(
+	ctx: ViewContext,
+	view: ElementRecord,
+	warnings: string[]
+): Map<string, string> | null {
+	if (!isElementTable(ctx, view)) return null;
+	const rows = applyScope(ctx, view, provideRows(ctx, 'elements', warnings), 'elements', []);
+	const requirements =
+		rows.length > 0 && rows.every((r) => /^requirement/.test(r.fields.get('kind') ?? ''));
+	return requirements
+		? new Map([
+				['rows', 'requirements'],
+				['columns', 'id; title; text; kind; subject; status; satisfiedBy; verifiedBy']
+			])
+		: new Map([
+				['rows', 'elements'],
+				['columns', 'id; name; kind; type; value; text; owner']
+			]);
 }
 
 /** What the provider said about a row, with its notes and problems by column. */
@@ -368,21 +411,27 @@ export type ExposeKind = 'element' | 'members' | 'recursive' | 'nested';
 interface Exposure {
 	kind: ExposeKind;
 	target: string;
+	/** What its own `[…]` conditions let through; null for everything. */
+	accepts: ((id: string) => boolean) | null;
 }
 
 /**
- * `X` / `X::*` / `X::**` / `X::*::**`, with a trailing `[filter]` left out and
+ * `X` / `X::*` / `X::**` / `X::*::**`, with its trailing `[filter]`s apart and
  * a leading `$::` (the global scope, as the toolkit prints lifted JSON) dropped.
  */
-export function parseExpose(text: string): { kind: ExposeKind; base: string } {
+export function parseExpose(text: string): { kind: ExposeKind; base: string; filters: string[] } {
+	const filters: string[] = [];
 	const t = text
-		.replace(/\[[^\]]*\]\s*$/, '')
+		.replace(/\[([^\]]*)\]/g, (_, condition: string) => {
+			filters.push(condition.trim());
+			return '';
+		})
 		.trim()
 		.replace(/^\$::/, '');
-	if (t.endsWith('::*::**')) return { kind: 'nested', base: t.slice(0, -7) };
-	if (t.endsWith('::**')) return { kind: 'recursive', base: t.slice(0, -4) };
-	if (t.endsWith('::*')) return { kind: 'members', base: t.slice(0, -3) };
-	return { kind: 'element', base: t };
+	if (t.endsWith('::*::**')) return { kind: 'nested', base: t.slice(0, -7), filters };
+	if (t.endsWith('::**')) return { kind: 'recursive', base: t.slice(0, -4), filters };
+	if (t.endsWith('::*')) return { kind: 'members', base: t.slice(0, -3), filters };
+	return { kind: 'element', base: t, filters };
 }
 
 /**
@@ -397,13 +446,23 @@ export function viewExposure(ctx: ViewContext, name: string): Set<string> | null
 		.map((v) => ({ view: v, ...viewClauses(ctx.textOf(v)) }))
 		.find((c) => c.expose.length);
 	if (!exposing) return null;
-	const exposures: Exposure[] = [];
-	for (const text of exposing.expose) {
-		const { kind, base } = parseExpose(text);
-		const target = resolveTarget(ctx, base, exposing.view);
-		if (target) exposures.push({ kind, target });
-	}
-	return exposedElements(ctx, exposures);
+	return exposedElements(ctx, exposuresOf(ctx, exposing.view, exposing.expose, []));
+}
+
+/** What a view's `expose` lines name, from where they are written. */
+function exposuresOf(
+	ctx: ViewContext,
+	view: ElementRecord,
+	exposes: string[],
+	warnings: string[]
+): Exposure[] {
+	return exposes.flatMap((text) => {
+		const { kind, base, filters } = parseExpose(text);
+		const target = ctx.resolveIn(view.id, base);
+		if (target) return [{ kind, target, accepts: filterOf(ctx, filters, warnings) }];
+		warnings.push(`expose \`${text}\` does not name an element of the model; ignored`);
+		return [];
+	});
 }
 
 /** Keep the rows the view exposes and its filters accept. */
@@ -426,15 +485,9 @@ function applyScope(
 			`rows from \`${rowsSpec}\` have no owning element; expose/filter not applied to them`
 		);
 
-	const exposures: Exposure[] = [];
-	for (const text of exposing?.expose ?? []) {
-		const { kind, base } = parseExpose(text);
-		const target = resolveTarget(ctx, base, exposing!.view);
-		if (target) exposures.push({ kind, target });
-		else warnings.push(`expose \`${text}\` does not name an element of the model; ignored`);
-	}
+	const exposures = exposing ? exposuresOf(ctx, exposing.view, exposing.expose, warnings) : [];
 	const exposed = exposing ? exposedElements(ctx, exposures) : null;
-	const accepts = filters.length ? filterOf(ctx, view, !!exposing, filters, warnings) : null;
+	const accepts = filterOf(ctx, filters, warnings);
 
 	return rows.filter((r) => {
 		if (!r.anchors.length && !r.chain) return true;
@@ -451,7 +504,8 @@ function isExposed(r: Row, exposures: Exposure[], exposed: Set<string>): boolean
 	// but not the same motor in another assembly.
 	const chain = r.chain;
 	const last = chain.length - 1;
-	return exposures.some(({ kind, target }) => {
+	return exposures.some(({ kind, target, accepts }) => {
+		if (accepts && !accepts(chain[last]!)) return false;
 		switch (kind) {
 			case 'element':
 				return chain[last] === target;
@@ -465,33 +519,33 @@ function isExposed(r: Row, exposures: Exposure[], exposed: Set<string>): boolean
 	});
 }
 
-/** What an expose target names, from where the view is written. */
-function resolveTarget(ctx: ViewContext, base: string, view: ElementRecord): string | null {
-	return ctx.resolveIn(view.id, base);
-}
-
 /** The elements the exposures cover. */
 function exposedElements(ctx: ViewContext, exposures: Exposure[]): Set<string> {
-	const out = new Set<string>();
-	const visited = new Set<string>();
+	const all = new Set<string>();
+	let out = new Set<string>();
+	let visited = new Set<string>();
 	const nest = (id: string) => {
 		for (const member of membersOf(ctx, id)) {
 			out.add(member);
-			if (!visited.has(member)) {
+			// An annotation's values aren't members of what it annotates.
+			if (!visited.has(member) && ctx.metaclassOf(member) !== 'MetadataUsage') {
 				visited.add(member);
 				nest(member);
 			}
 		}
 	};
-	for (const { kind, target } of exposures) {
+	for (const { kind, target, accepts } of exposures) {
+		out = new Set();
+		visited = new Set();
 		if (kind === 'element' || kind === 'recursive') out.add(target);
 		if (kind === 'members') for (const m of membersOf(ctx, target)) out.add(m);
 		if (kind === 'recursive' || kind === 'nested') {
 			visited.add(target);
 			nest(target);
 		}
+		for (const id of out) if (!accepts || accepts(id)) all.add(id);
 	}
-	return out;
+	return all;
 }
 
 /** A namespace's members: what it owns, and what it inherits and doesn't redefine. */
@@ -515,77 +569,20 @@ function membersOf(ctx: ViewContext, id: string): string[] {
 }
 
 /**
- * Which elements the view's filters accept. A view usage that exposes
- * something has its filters evaluated by the toolkit (its `viewInfo`
- * exposure, which applies them with the language's semantics); otherwise a
- * filter is read as a disjunction (`or`) of `@SysML::<Metaclass>` (an element
- * of that metaclass or a specialization of it: a part is an item),
- * `@<MetadataDef>` and `kind = <kind>` terms, and anything else is reported
- * and ignored.
+ * Which elements the view's filters accept (`filterExpr.ts`). One that can't
+ * be read is reported and ignored: the view then shows too much, never too little.
  */
 function filterOf(
 	ctx: ViewContext,
-	view: ElementRecord,
-	exposes: boolean,
 	filters: string[],
 	warnings: string[]
-): (id: string) => boolean {
-	if (!view.isDefinition && exposes && view.qualifiedName && ctx.session) {
-		try {
-			const info = JSON.parse(ctx.session.viewInfo(view.qualifiedName)) as {
-				exposed: { id: string }[];
-			};
-			const accepted = new Set(info.exposed.map((e) => e.id));
-			return (id) => accepted.has(id);
-		} catch {
-			// Fall through to reading the filters ourselves.
-		}
-	}
-	const unsupported = new Set<string>();
-	const tests = filters.map((filter) => {
-		const terms = filter.split(/\s+or\s+/).map((t) =>
-			t
-				.trim()
-				.replace(/^\(+|\)+$/g, '')
-				.trim()
-		);
-		const understood: ((id: string) => boolean)[] = [];
-		let unknown = false;
-		for (const term of terms) {
-			const kind = /^kind\s*==?\s*([\w]+)/.exec(term);
-			if (kind) {
-				const k = kind[1]!.toLowerCase();
-				understood.push((id) => (ctx.metaclassOf(id) ?? '').toLowerCase().startsWith(k));
-				continue;
-			}
-			if (!/^@[\w:']+$/.test(term)) {
-				unknown = true;
-				continue;
-			}
-			const meta = unquoteName(simpleName(term.slice(1)));
-			if (meta === 'Element') understood.push(() => true);
-			else if (ctx.isMetaclass(meta))
-				understood.push((id) => ctx.metaclassConforms(ctx.metaclassOf(id) ?? '', meta));
-			else
-				understood.push((id) =>
-					ctx.metadataOf(id).some((a) => unquoteName(simpleName(a.metadata_type)) === meta)
-				);
-		}
-		return (id: string) => {
-			if (understood.some((test) => test(id))) return true;
-			if (unknown) unsupported.add(filter);
-			return unknown;
-		};
+): ((id: string) => boolean) | null {
+	const tests = filters.flatMap((filter) => {
+		const test = filterTest(ctx, filter);
+		if (!test) warnings.push(`filter \`${filter}\` is not supported for tables; ignored`);
+		return test ? [test] : [];
 	});
-	const accepts = (id: string) => tests.every((test) => test(id));
-	return (id) => {
-		const ok = accepts(id);
-		for (const u of unsupported) {
-			const message = `filter \`${u}\` is not supported for tables; ignored`;
-			if (!warnings.includes(message)) warnings.push(message);
-		}
-		return ok;
-	};
+	return tests.length ? (id) => tests.every((test) => test(id)) : null;
 }
 
 // --- expressions ---------------------------------------------------------------
@@ -648,7 +645,8 @@ function levelsOf(
 	ctx: ViewContext,
 	rowsSpec: string,
 	column: string,
-	expr: string | null
+	expr: string | null,
+	rowTypes: string[] = []
 ): Levels | null {
 	const field = expr === null ? column : isPlainIdentifier(expr) ? expr : null;
 	if (field !== null) {
@@ -656,10 +654,23 @@ function levelsOf(
 		const domain = type ? typeDomain(ctx, type) : null;
 		if (domain && !domain.numeric)
 			return { enum: ctx.byId.get(type!)?.name ?? '', values: domain.values };
-		return rowsSpec.startsWith('@') ? riskFieldLevels(ctx, field) : null;
+		if (rowsSpec.startsWith('@')) return riskFieldLevels(ctx, field);
+		return rowsSpec === 'requirements' ? requirementLevels(ctx, field, rowTypes) : null;
 	}
 	const call = /^([\p{L}_][\p{L}\p{N}_:']*)\s*\(/u.exec(expr ?? '')?.[1];
 	return call && expr!.trim().endsWith(')') ? ctx.calcs.returnLevels(call) : null;
+}
+
+/** `ModelingMetadata::StatusKind`'s literals, in the order the library declares them. */
+const STATUS_LEVELS = ['open', 'tbd', 'tbr', 'tbc', 'done', 'closed'];
+
+/** A requirement's status, and the enums its definitions declare for their attributes (a priority). */
+function requirementLevels(ctx: ViewContext, field: string, types: string[]): Levels | null {
+	if (field === 'status') return { enum: '', values: STATUS_LEVELS };
+	const enums = new Set(types.flatMap((t) => declaredFeature(ctx, t, field)?.typeIds[0] ?? []));
+	if (enums.size !== 1) return null; // two definitions that disagree have no one order
+	const domain = typeDomain(ctx, [...enums][0]!);
+	return domain && !domain.numeric ? { enum: '', values: domain.values } : null;
 }
 
 /**
