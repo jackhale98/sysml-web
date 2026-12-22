@@ -181,10 +181,16 @@ export class Workspace {
 	/** Why the latest analysis failed (the engine stopped, or refused the model). */
 	engineError = $state<string | null>(null);
 
+	/** What of the latest analysis couldn't be worked out, and why: the rest is shown without it. */
+	private failedParts = $state.raw<Partial<Record<Part, string>>>({});
+
 	/** Syntax errors and checks, errors first. */
 	problems: Diagnostic[] = $derived(
 		[
 			...(this.engineError ? [engineProblem(this.engineError)] : []),
+			...Object.entries(this.failedParts).map(([part, why]) =>
+				engineProblem(`${PARTS[part as Part]}: ${why}`)
+			),
 			...Object.values(this.analyses).flatMap((a) => [
 				...a.model.syntax_errors.map((e): Diagnostic => ({
 					file: a.model.file,
@@ -238,6 +244,8 @@ export class Workspace {
 		this.files = Object.fromEntries(source.files.map((f) => [f.path, f.text]));
 		this.analyses = {};
 		this.checks = null;
+		this.conventions = [];
+		this.failedParts = {};
 		this.dirty.clear();
 		this.state = { phase: 'loading', done: 0, total: this.modelPaths.length };
 		const started = performance.now();
@@ -314,17 +322,27 @@ export class Workspace {
 			}
 			// Newer text is waiting: its analysis brings views, machines and checks.
 			if (!unchanged()) return;
-			const views = await engine.listViews(files);
-			const machines = await engine.stateMachines(files);
-			const variability = await engine.variability(files);
-			const flows = await engine.actionFlows(files);
-			const systems = await engine.machineSystems(files);
+			// Each on its own: one that can't be read leaves the others, and says so.
+			const failed: Partial<Record<Part, string>> = {};
+			const views = await attempt(failed, 'views', () => engine.listViews(files));
+			const machines = await attempt(failed, 'machines', () => engine.stateMachines(files));
+			const variability = await attempt(failed, 'variability', () => engine.variability(files));
+			const flows = await attempt(failed, 'flows', () => engine.actionFlows(files));
+			const systems = await attempt(failed, 'systems', () => engine.machineSystems(files));
+			// None of them: the engine is gone, not one part.
+			if (Object.keys(failed).length === 5) throw new Error(failed.views);
 			if (files.every((f) => this.files[f.path] === f.text)) {
-				this.views = views;
-				this.machines = machines;
-				this.variability = variability;
-				this.flows = flows;
-				this.systems = systems;
+				if (views) this.views = views;
+				if (machines) this.machines = machines;
+				if (variability) this.variability = variability;
+				if (flows) this.flows = flows;
+				if (systems) this.systems = systems;
+				const { checks, conventions } = this.failedParts;
+				this.failedParts = {
+					...failed,
+					...(checks ? { checks } : {}),
+					...(conventions ? { conventions } : {})
+				};
 			}
 			void this.check(files, performance.now() - started);
 		} catch (error) {
@@ -347,14 +365,19 @@ export class Workspace {
 			await new Promise((resolve) => setTimeout(resolve, SLOW_DELAY_MS));
 			if (!unchanged() || this.inFlight) return;
 		}
-		const checks = await engine.checks(files).catch(() => null);
-		const marked = conventionsOf(Object.values(this.analyses), this.views);
-		const conventions = marked.length
-			? await conventionProblems(engine, files, marked).catch(() => [])
-			: [];
+		const failed: Partial<Record<Part, string>> = {};
+		const checks = await attempt(failed, 'checks', () => engine.checks(files));
+		const conventions = await attempt(failed, 'conventions', async () => {
+			const marked = conventionsOf(Object.values(this.analyses), this.views);
+			return marked.length ? conventionProblems(engine, files, marked) : [];
+		});
 		if (files.every((f) => this.files[f.path] === f.text)) {
-			this.conventions = conventions;
-			this.checks = checks;
+			this.conventions = conventions ?? [];
+			this.checks = checks ?? null;
+			const others = { ...this.failedParts };
+			delete others.checks;
+			delete others.conventions;
+			this.failedParts = { ...others, ...failed };
 			performance.mark('sysml:checked');
 		}
 	}
@@ -912,6 +935,32 @@ export function applyChanges(text: string, changes: Change[]): string {
 		result = result.slice(0, change.from) + change.insert + result.slice(change.to);
 	}
 	return result;
+}
+
+/** What is worked out after the analysis, and what is said when it couldn't be. */
+const PARTS = {
+	views: 'The views could not be read',
+	machines: 'The state machines could not be read',
+	variability: 'The variants could not be read',
+	flows: 'The action flows could not be read',
+	systems: 'The state machines that run together could not be read',
+	checks: 'The checks could not run, so what they would find is not listed',
+	conventions: 'The conventions could not be checked'
+};
+type Part = keyof typeof PARTS;
+
+/** What `run` gives; when it fails, undefined, with why in `failed`. */
+async function attempt<T>(
+	failed: Partial<Record<Part, string>>,
+	part: Part,
+	run: () => Promise<T>
+): Promise<T | undefined> {
+	try {
+		return await run();
+	} catch (error) {
+		failed[part] = error instanceof Error ? error.message : String(error);
+		return undefined;
+	}
 }
 
 /** The engine's failure as a problem, so it shows where problems are listed. */
