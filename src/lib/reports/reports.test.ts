@@ -148,7 +148,7 @@ describe('specification', () => {
 		expect(facts(sys1)).toMatchObject({
 			Kind: 'Performance',
 			Priority: 'High',
-			Verification: 'Analysis, test',
+			Verification: 'Analyze, test',
 			Owner: 'J. Hale',
 			'Derived from': 'STK-001 Parcel delivery',
 			'Satisfied by': 'drone',

@@ -18,6 +18,7 @@ import {
 	type ImportWorkspace
 } from './import-apply';
 import {
+	STANDARD_ENUMS,
 	buildContext,
 	defaultDef,
 	detectHeaderRow,
@@ -102,7 +103,7 @@ describe('reading the model', () => {
 		expect(drone.attributes.map((a) => [a.name, a.valueKind, a.many, a.enumPackage])).toEqual([
 			['kind', 'enum', false, 'EngineeringBasics'],
 			['priority', 'enum', false, 'EngineeringBasics'],
-			['verificationMethod', 'enum', true, 'EngineeringBasics']
+			['verificationMethod', 'enum', true, 'VerificationCases']
 		]);
 		expect(drone.attributes[1]!.literals).toEqual(['high', 'medium', 'low']);
 		expect(defaultDef(context)?.label).toBe('DroneRequirement');
@@ -225,7 +226,7 @@ describe('planning an import', () => {
 			owner: 'Zoë Åberg',
 			attributes: [
 				{ name: 'priority', value: { literals: ['high'] } },
-				{ name: 'verificationMethod', value: { literals: ['test', 'inspection'] } }
+				{ name: 'verificationMethod', value: { literals: ['test', 'inspect'] } }
 			]
 		});
 		expect(plan.notes).toEqual([
@@ -241,6 +242,7 @@ describe('planning an import', () => {
 			'ModelingMetadata::*',
 			'RequirementDerivation::*',
 			'EngineeringBasics::*',
+			'VerificationCases::VerificationMethodKind',
 			'SystemRequirements::DroneRequirement'
 		]);
 	});
@@ -283,12 +285,13 @@ describe('applying an import', () => {
 			    private import ModelingMetadata::*;
 			    private import RequirementDerivation::*;
 			    private import EngineeringBasics::*;
+			    private import VerificationCases::VerificationMethodKind;
 			    private import SystemRequirements::DroneRequirement;
 
 			    requirement <'SYS-101'> 'Landing light' : DroneRequirement {
 			        doc /* The drone shall show a light visible from 50 m when it lands. */
 			        :>> priority = Priority::high;
-			        :>> verificationMethod = (VerificationMethod::test, VerificationMethod::inspection);
+			        :>> verificationMethod = (VerificationMethodKind::test, VerificationMethodKind::inspect);
 			        @StatusInfo { status = StatusKind::open; owner = "Zoë Åberg"; }
 			    }
 
@@ -296,7 +299,7 @@ describe('applying an import', () => {
 			        doc /* The pilot shall be able to abort a delivery * / and return home.
 			             * At any time. */
 			        :>> priority = Priority::high;
-			        :>> verificationMethod = VerificationMethod::demonstration;
+			        :>> verificationMethod = VerificationMethodKind::demo;
 			    }
 
 			    requirement <'SYS-103'> 'SYS-103' : DroneRequirement {
@@ -327,8 +330,8 @@ describe('applying an import', () => {
 		expect(
 			read.map((r) => [r.id, r.title, r.priority, r.verificationMethods, r.status, r.owner])
 		).toEqual([
-			['SYS-101', 'Landing light', 'high', ['test', 'inspection'], 'open', 'Zoë Åberg'],
-			['SYS-102', 'Pilot’s "abort" switch', 'high', ['demonstration'], null, null],
+			['SYS-101', 'Landing light', 'high', ['test', 'inspect'], 'open', 'Zoë Åberg'],
+			['SYS-102', 'Pilot’s "abort" switch', 'high', ['demo'], null, null],
 			['SYS-103', 'SYS-103', null, [], 'tbc', null]
 		]);
 	});
@@ -345,6 +348,7 @@ describe('applying an import', () => {
 			'ModelingMetadata::*',
 			'RequirementDerivation::*',
 			'EngineeringBasics::*',
+			'VerificationCases::VerificationMethodKind',
 			'SystemRequirements::DroneRequirement'
 		]);
 		// Inside the package, a parent in the same package is named without qualification.
@@ -424,6 +428,20 @@ describe('applying an import', () => {
 	});
 });
 
+describe('the standard library’s lists', () => {
+	it.each([...STANDARD_ENUMS])(
+		'%s has the literals the import offers',
+		(name, { literals, package: pkg }) => {
+			const problems = (literal: string) =>
+				analyse({
+					'a.sysml': `package A { private import ${pkg}::*; attribute a : ${name} = ${name}::${literal}; }`
+				}).flatMap((a) => [...a.model.syntax_errors, ...a.diagnostics].map((d) => d.message));
+			for (const literal of literals) expect(problems(literal)).toEqual([]);
+			expect(problems('nothingOfTheKind')).not.toEqual([]);
+		}
+	);
+});
+
 describe('emitted text', () => {
 	it('matches what the engine writes when the same fields are set one by one in a table', async () => {
 		const spec = {
@@ -449,8 +467,8 @@ describe('emitted text', () => {
 					name: 'verificationMethod',
 					value: {
 						kind: 'enum' as const,
-						enumName: 'VerificationMethod',
-						literals: ['test', 'analysis'],
+						enumName: 'VerificationMethodKind',
+						literals: ['test', 'analyze'],
 						many: true
 					}
 				}
@@ -478,7 +496,7 @@ describe('emitted text', () => {
 		for (const [field, value] of [
 			['feature:kind', 'functional'],
 			['feature:priority', 'low'],
-			['feature:verificationMethod', 'test, analysis'],
+			['feature:verificationMethod', 'test, analyze'],
 			['metadata:StatusInfo.status', 'open'],
 			['metadata:StatusInfo.owner', 'R. Tanaka'],
 			['metadata:Rationale.text', 'Winter "evenings".']

@@ -8,6 +8,7 @@ package StakeholderNeeds {
      */
 
     private import EngineeringBasics::*;
+    private import VerificationCases::VerificationMethodKind;
     private import ModelingMetadata::*;
     private import DeliveryContext::*;
     private import DroneArchitecture::DeliveryDrone;
@@ -19,7 +20,7 @@ package StakeholderNeeds {
         stakeholder operator : Operator;
         :>> kind = RequirementKind::functional;
         :>> priority = Priority::high;
-        :>> verificationMethod = VerificationMethod::demonstration;
+        :>> verificationMethod = VerificationMethodKind::demo;
         @StatusInfo { status = StatusKind::closed; owner = "M. Okafor"; originator = "Operations"; }
     }
 
@@ -30,7 +31,7 @@ package StakeholderNeeds {
         stakeholder authority : AviationAuthority;
         :>> kind = RequirementKind::safety;
         :>> priority = Priority::high;
-        :>> verificationMethod = (VerificationMethod::'analysis', VerificationMethod::test);
+        :>> verificationMethod = (VerificationMethodKind::analyze, VerificationMethodKind::test);
         @StatusInfo { status = StatusKind::open; owner = "S. Lindqvist"; originator = "Safety Office"; }
         @Rationale { text = "Flights over populated areas are only approved when the remaining risk is acceptable to the authority."; }
     }
@@ -42,7 +43,7 @@ package StakeholderNeeds {
         stakeholder operator : Operator;
         :>> kind = RequirementKind::environmental;
         :>> priority = Priority::medium;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @StatusInfo { status = StatusKind::tbr; owner = "M. Okafor"; originator = "Operations"; }
         @Issue { text = "The target share of flyable days has not yet been agreed with Operations."; }
     }
@@ -55,7 +56,7 @@ package StakeholderNeeds {
         stakeholder authority : AviationAuthority;
         :>> kind = RequirementKind::regulatory;
         :>> priority = Priority::high;
-        :>> verificationMethod = (VerificationMethod::inspection, VerificationMethod::'analysis');
+        :>> verificationMethod = (VerificationMethodKind::inspect, VerificationMethodKind::analyze);
         @StatusInfo { status = StatusKind::done; owner = "A. Brandt"; originator = "Compliance"; }
     }
 
@@ -65,7 +66,7 @@ package StakeholderNeeds {
         stakeholder residents : Resident;
         :>> kind = RequirementKind::environmental;
         :>> priority = Priority::low;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @StatusInfo { status = StatusKind::open; owner = "A. Brandt"; originator = "Community Relations"; }
         @Rationale { text = "Community acceptance is a condition of the pilot-site agreement."; }
     }
@@ -77,7 +78,7 @@ package StakeholderNeeds {
         stakeholder recipient : Recipient;
         :>> kind = RequirementKind::functional;
         :>> priority = Priority::high;
-        :>> verificationMethod = VerificationMethod::demonstration;
+        :>> verificationMethod = VerificationMethodKind::demo;
         @StatusInfo { status = StatusKind::open; owner = "K. Novak"; originator = "Customer Service"; }
     }
 }

@@ -384,6 +384,7 @@ describe('importing ReqIF', () => {
 
     private import ModelingMetadata::*;
     private import EngineeringBasics::*;
+    private import VerificationCases::VerificationMethodKind;
     private import SystemRequirements::DroneRequirement;
     private import ReqIFInterchange::*;
     private import RequirementDerivation::*;
@@ -401,7 +402,7 @@ describe('importing ReqIF', () => {
                  * - still air,
                  * - 15 °C at sea level. */
             :>> priority = Priority::high;
-            :>> verificationMethod = (VerificationMethod::test, VerificationMethod::'analysis');
+            :>> verificationMethod = (VerificationMethodKind::test, VerificationMethodKind::analyze);
             @ReqIF { identifier = "_so_1002"; }
         }`);
 		expect(files[path]).toContain(`    #derivation connection {

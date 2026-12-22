@@ -10,6 +10,7 @@ package SystemRequirements {
 
     private import SI::*;
     private import EngineeringBasics::*;
+    private import VerificationCases::VerificationMethodKind;
     private import ModelingMetadata::*;
     private import RequirementDerivation::*;
     private import DroneArchitecture::DeliveryDrone;
@@ -34,7 +35,7 @@ package SystemRequirements {
              * before it reaches its landing reserve. */
         :>> kind = RequirementKind::performance;
         :>> priority = Priority::high;
-        :>> verificationMethod = (VerificationMethod::'analysis', VerificationMethod::test);
+        :>> verificationMethod = (VerificationMethodKind::analyze, VerificationMethodKind::test);
         @StatusInfo { status = StatusKind::done; owner = "J. Hale"; }
         @Rationale { text = "A 3 km delivery and return takes about 10 minutes; the rest covers hover at the drop point, headwind and battery ageing."; }
         require constraint { system.endurance >= 25 [min] }
@@ -44,7 +45,7 @@ package SystemRequirements {
         doc /* The drone shall carry a parcel of up to 1 kg in a box of 250 mm x 200 mm x 150 mm. */
         :>> kind = RequirementKind::performance;
         :>> priority = Priority::high;
-        :>> verificationMethod = (VerificationMethod::test, VerificationMethod::inspection);
+        :>> verificationMethod = (VerificationMethodKind::test, VerificationMethodKind::inspect);
         @StatusInfo { status = StatusKind::closed; owner = "J. Hale"; }
         require constraint { system.payloadCapacity >= 1 [kg] }
     }
@@ -53,7 +54,7 @@ package SystemRequirements {
         doc /* The take-off mass, including battery and payload, shall not exceed 4 kg. */
         :>> kind = RequirementKind::regulatory;
         :>> priority = Priority::high;
-        :>> verificationMethod = (VerificationMethod::'analysis', VerificationMethod::test);
+        :>> verificationMethod = (VerificationMethodKind::analyze, VerificationMethodKind::test);
         @StatusInfo { status = StatusKind::done; owner = "J. Hale"; }
         @Rationale { text = "4 kg is the upper mass limit of the drone class the operator is approved for."; }
         require constraint { system.takeOffMass <= 4 [kg] }
@@ -66,7 +67,7 @@ package SystemRequirements {
              * with gusts of up to 14 m/s. */
         :>> kind = RequirementKind::environmental;
         :>> priority = Priority::medium;
-        :>> verificationMethod = (VerificationMethod::'analysis', VerificationMethod::test);
+        :>> verificationMethod = (VerificationMethodKind::analyze, VerificationMethodKind::test);
         @StatusInfo { status = StatusKind::open; owner = "R. Tanaka"; }
     }
 
@@ -74,7 +75,7 @@ package SystemRequirements {
         doc /* The drone shall be protected against dust and splashing water to at least IP54 (IEC 60529). */
         :>> kind = RequirementKind::environmental;
         :>> priority = Priority::medium;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @StatusInfo { status = StatusKind::tbc; owner = "L. Moreau"; }
         @Issue { text = "The motor cooling openings may not allow IP54. No part of the design answers this yet."; }
     }
@@ -83,7 +84,7 @@ package SystemRequirements {
         doc /* The sound pressure level in hover shall not exceed 70 dB(A) at a distance of 10 m. */
         :>> kind = RequirementKind::environmental;
         :>> priority = Priority::low;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @StatusInfo { status = StatusKind::tbd; owner = "A. Brandt"; }
         @Issue { text = "First estimate; the pilot-site agreement may ask for a lower limit."; }
     }
@@ -95,7 +96,7 @@ package SystemRequirements {
              * boundary when its route would cross it. */
         :>> kind = RequirementKind::safety;
         :>> priority = Priority::high;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @Safety;
         @StatusInfo { status = StatusKind::done; owner = "R. Tanaka"; }
     }
@@ -106,7 +107,7 @@ package SystemRequirements {
              * to fly home plus a 20 % reserve. */
         :>> kind = RequirementKind::safety;
         :>> priority = Priority::high;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @Safety;
         @StatusInfo { status = StatusKind::tbr; owner = "R. Tanaka"; }
         @Rationale { text = "A lost link must never leave the drone flying without a defined outcome."; }
@@ -118,7 +119,7 @@ package SystemRequirements {
         subject :>> component : Battery;
         :>> kind = RequirementKind::safety;
         :>> priority = Priority::high;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @Safety;
         @StatusInfo { status = StatusKind::open; owner = "L. Moreau"; }
         @Rationale { text = "A battery fire can injure people critically; see the hazard analysis (DroneFmea)."; }
@@ -132,7 +133,7 @@ package SystemRequirements {
         subject :>> component : TelemetryRadio;
         :>> kind = RequirementKind::'interface';
         :>> priority = Priority::high;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @StatusInfo { status = StatusKind::done; owner = "K. Novak"; }
     }
 
@@ -142,7 +143,7 @@ package SystemRequirements {
         subject :>> component : PayloadRelease;
         :>> kind = RequirementKind::functional;
         :>> priority = Priority::high;
-        :>> verificationMethod = VerificationMethod::demonstration;
+        :>> verificationMethod = VerificationMethodKind::demo;
         @Safety;
         @StatusInfo { status = StatusKind::open; owner = "K. Novak"; }
     }

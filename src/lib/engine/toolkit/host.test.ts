@@ -149,7 +149,7 @@ describe('the demo, analysed by the toolkit', () => {
 			title: 'Flight endurance',
 			kind: 'performance',
 			priority: 'high',
-			verificationMethods: ['analysis', 'test'],
+			verificationMethods: ['analyze', 'test'],
 			status: 'done',
 			owner: 'J. Hale',
 			satisfiedBy: ['drone'],

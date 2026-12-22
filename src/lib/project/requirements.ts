@@ -12,6 +12,7 @@ import { coverageRule, type Covered } from './coverage';
 import { derivationEnds, projectDerivations, type Derivation } from './derivations';
 import type { ModelElement } from './elements';
 import { displayReference, lastSegment, stringValue, unescapeName } from './names';
+import { STANDARD_KINDS } from './requirementKinds';
 import { collectResults, type RecordedResult } from './verification';
 
 export interface RequirementRow {
@@ -63,6 +64,11 @@ export function collectRequirements(
 	const satisfactions = new LinkIndex(all.flatMap((a) => a.model.satisfactions));
 	const verifications = new LinkIndex(all.flatMap((a) => a.model.verifications));
 	const results = collectResults(all);
+	const supers = new Map(
+		all.flatMap(({ model }) =>
+			model.definitions.map((d) => [unescapeName(d.name), d.super_type ?? null] as const)
+		)
+	);
 	const rows: RequirementRow[] = [];
 
 	for (const { model } of all) {
@@ -84,7 +90,7 @@ export function collectRequirements(
 				id: usage.short_name ? unescapeName(usage.short_name) : null,
 				title: unescapeName(usage.name),
 				text: usage.doc ?? '',
-				kind: enumValue(attributes, 'kind'),
+				kind: enumValue(attributes, 'kind') ?? standardKind(usage.type_ref, supers),
 				priority: enumValue(attributes, 'priority'),
 				verificationMethods: attributes
 					.filter((a) => a.redefinition === 'verificationMethod')
@@ -188,6 +194,23 @@ function field(
 function enumValue(attributes: Usage[], name: string): string | null {
 	const value = attributes.find((a) => a.redefinition === name)?.value_expr;
 	return value ? lastSegment(value) : null;
+}
+
+/** The kind a type says by the standard definition it is or specializes, however far up. */
+function standardKind(
+	type: string | null | undefined,
+	supers: ReadonlyMap<string, string | null>
+): string | null {
+	const seen = new Set<string>();
+	for (let at = type; at;) {
+		const names = at.split(',').map((t) => lastSegment(t.trim()));
+		for (const n of names) if (STANDARD_KINDS[n]) return STANDARD_KINDS[n];
+		const next = names.find((n) => supers.get(n) && !seen.has(n));
+		if (!next) return null;
+		seen.add(next);
+		at = supers.get(next);
+	}
+	return null;
 }
 
 /** `(VerificationMethod::test, VerificationMethod::analysis)` → `[test, analysis]`. */

@@ -7,6 +7,7 @@
  * everything else in the session are resolution context.
  */
 import { coverageRule } from '#lib/project/coverage.ts';
+import { STANDARD_KINDS } from '#lib/project/requirementKinds.ts';
 import { outcomeOf, readResult, type RecordedResult } from '#lib/project/verification.ts';
 import type { Quantity } from '../../quantity';
 import type { ElementRecord } from '../model';
@@ -741,22 +742,13 @@ function subjectOf(ctx: ViewContext, r: ElementRecord): string {
 	return named;
 }
 
-/** The kinds of requirement SysML's own library defines (`Requirements::FunctionalRequirementCheck`, …). */
-const LIBRARY_KINDS: Record<string, string> = {
-	FunctionalRequirementCheck: 'functional',
-	InterfaceRequirementCheck: 'interface',
-	PerformanceRequirementCheck: 'performance',
-	PhysicalRequirementCheck: 'physical',
-	DesignConstraintCheck: 'designConstraint'
-};
-
 /** A requirement's kind by the library definition it specializes, for one without a `kind` of its own. */
 function libraryKind(ctx: ViewContext, r: ElementRecord): string {
 	for (const id of [r.id, ...ctx.supers(r.id)]) {
 		const record = ctx.byId.get(id);
 		// The library's own definitions; for the project's, what they say they specialize.
 		const names = record ? record.specializes.map(simpleName) : [ctx.nameOf(id) ?? ''];
-		const kind = names.map((n) => LIBRARY_KINDS[n]).find((k) => k);
+		const kind = names.map((n) => STANDARD_KINDS[n]).find((k) => k);
 		if (kind) return kind;
 	}
 	return '';

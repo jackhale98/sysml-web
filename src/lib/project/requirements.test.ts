@@ -207,3 +207,25 @@ describe('requirements an element satisfies', () => {
 		).toEqual([['mass'], ['range']]);
 	}, 60_000);
 });
+
+describe('kinds of requirement from the standard library', () => {
+	it('are read from the definition a requirement has, directly or further up', () => {
+		const text = `package P {
+			private import Requirements::*;
+			requirement def Function :> FunctionalRequirementCheck;
+			requirement def Lift :> Function;
+			requirement def Own { attribute kind; }
+			requirement a : PerformanceRequirementCheck;
+			requirement b : Lift;
+			requirement c : Own { :>> kind = 1; }
+			requirement d : Own;
+		}`;
+		const rows = collectRequirements(host.analyzeProject([{ path: 'p.sysml', text }]));
+		expect(Object.fromEntries(rows.map((r) => [r.title, r.kind]))).toEqual({
+			a: 'performance',
+			b: 'functional',
+			c: '1',
+			d: null
+		});
+	});
+});

@@ -189,6 +189,27 @@ function spanText(source: string, element: ModelElement, encoded: Map<string, Ui
 	return new TextDecoder().decode(bytes.subarray(element.span.start_byte, element.span.end_byte));
 }
 
+/** The standard library's lists a requirement's attributes are typed by: the model's files don't hold them. */
+export const STANDARD_ENUMS: ReadonlyMap<string, { literals: string[]; package: string }> = new Map(
+	[
+		[
+			'VerificationMethodKind',
+			{ literals: ['inspect', 'analyze', 'demo', 'test'], package: 'VerificationCases' }
+		],
+		[
+			'VerdictKind',
+			{ literals: ['pass', 'fail', 'inconclusive', 'error'], package: 'VerificationCases' }
+		],
+		[
+			'StatusKind',
+			{
+				literals: ['open', 'tbd', 'tbr', 'tbc', 'done', 'closed'],
+				package: 'ModelingMetadata'
+			}
+		]
+	]
+);
+
 export function buildContext(
 	analyses: Analysis[],
 	files: Record<string, string>,
@@ -200,7 +221,7 @@ export function buildContext(
 	const inFile = (e: ModelElement) => byFile.get(e.file) ?? [];
 	const encoded = new Map<string, Uint8Array>();
 
-	const enums = new Map<string, { literals: string[]; package: string | null }>();
+	const enums = new Map<string, { literals: string[]; package: string | null }>(STANDARD_ENUMS);
 	for (const e of elements) {
 		if (e.kind === 'enum' && e.isDefinition) {
 			const text = spanText(files[e.file] ?? '', e, encoded);
@@ -498,7 +519,12 @@ const SYNONYMS: Record<string, string> = {
 	toberesolved: 'tbr',
 	tobeconfirmed: 'tbc',
 	complete: 'done',
-	completed: 'done'
+	completed: 'done',
+	// SysML's own names for the verification methods.
+	analysis: 'analyze',
+	inspection: 'inspect',
+	demonstration: 'demo',
+	testing: 'test'
 };
 
 /** The literal a cell means: exact, ignoring case and punctuation, a known synonym, or a unique prefix. */
@@ -794,10 +820,14 @@ export function planImport(
 	const used = new Set(plan.create.flatMap((p) => p.spec.attributes.map((a) => a.name)));
 	const enumPackages = new Set(
 		(def?.attributes ?? [])
-			.filter((a) => used.has(a.name) && a.enumPackage)
+			.filter((a) => used.has(a.name) && a.enumPackage && !STANDARD_ENUMS.has(a.enumName ?? ''))
 			.map((a) => a.enumPackage!)
 	);
 	for (const pkg of enumPackages) needs.add(`${pkg}::*`);
+	// Of the standard library's packages, only the list itself.
+	for (const a of def?.attributes ?? [])
+		if (used.has(a.name) && a.enumPackage && STANDARD_ENUMS.has(a.enumName ?? ''))
+			needs.add(`${a.enumPackage}::${a.enumName}`);
 	if (def?.package && plan.create.length && !enumPackages.has(def.package)) {
 		needs.add(`${def.package}::${def.name}`);
 	}

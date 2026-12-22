@@ -96,7 +96,7 @@ function movedToNewFile(updateReferences: boolean): File[] {
 		...edit(demo, R, block, ''),
 		{
 			path: 'requirements/Payload.sysml',
-			text: `package PayloadRequirements {\n    private import SI::*;\n    private import EngineeringBasics::*;\n    private import ModelingMetadata::*;\n    private import SystemRequirements::DroneRequirement;\n${block}}\n`
+			text: `package PayloadRequirements {\n    private import SI::*;\n    private import EngineeringBasics::*;\n    private import VerificationCases::VerificationMethodKind;\n    private import ModelingMetadata::*;\n    private import SystemRequirements::DroneRequirement;\n${block}}\n`
 		}
 	]);
 	if (updateReferences) {

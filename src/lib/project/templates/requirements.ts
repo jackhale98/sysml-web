@@ -22,6 +22,7 @@ export function requirementsProject(
     doc /* ${docText(about)} */
 
     private import ModelingMetadata::*;
+    private import VerificationCases::VerificationMethodKind;
 
     // --- The columns of a requirements spreadsheet ----------------------
     // ID, title and statement are part of every requirement. Priority and
@@ -35,19 +36,11 @@ export function requirementsProject(
         enum low;
     }
 
-    enum def VerificationMethod {
-        doc /* How we will show that the requirement is met. */
-        enum test;
-        enum 'analysis';
-        enum inspection;
-        enum demonstration;
-    }
-
     requirement def ProductRequirement {
         doc /* A requirement with the usual spreadsheet columns. Status (open, tbd,
              * tbr, tbc, done or closed) and owner are written as @StatusInfo. */
         attribute priority : Priority[0..1];
-        attribute verificationMethod : VerificationMethod[0..*];
+        attribute verificationMethod : VerificationMethodKind[0..*];
     }
 
     // --- The requirements: replace these with yours ---------------------
@@ -56,28 +49,28 @@ export function requirementsProject(
     requirement <'REQ-001'> 'Operating temperature' : ProductRequirement {
         doc /* The product shall work at ambient temperatures from -10 °C to +45 °C. */
         :>> priority = Priority::high;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @StatusInfo { status = StatusKind::open; owner = "Systems"; }
     }
 
     requirement <'REQ-002'> 'Battery life' : ProductRequirement {
         doc /* The product shall run for at least 8 hours on a full charge. */
         :>> priority = Priority::high;
-        :>> verificationMethod = (VerificationMethod::'analysis', VerificationMethod::test);
+        :>> verificationMethod = (VerificationMethodKind::analyze, VerificationMethodKind::test);
         @StatusInfo { status = StatusKind::tbd; owner = "Electronics"; }
     }
 
     requirement <'REQ-003'> 'Drop resistance' : ProductRequirement {
         doc /* The product shall still work after a drop of 1 m onto concrete. */
         :>> priority = Priority::medium;
-        :>> verificationMethod = VerificationMethod::test;
+        :>> verificationMethod = VerificationMethodKind::test;
         @StatusInfo { status = StatusKind::open; owner = "Mechanical"; }
     }
 
     requirement <'REQ-004'> 'Labelling' : ProductRequirement {
         doc /* The product shall carry its model name and serial number where they can be read. */
         :>> priority = Priority::low;
-        :>> verificationMethod = VerificationMethod::inspection;
+        :>> verificationMethod = VerificationMethodKind::inspect;
         @StatusInfo { status = StatusKind::done; owner = "Quality"; }
     }
 }

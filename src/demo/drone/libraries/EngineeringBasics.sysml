@@ -1,8 +1,12 @@
 library package EngineeringBasics {
-    doc /* General-purpose vocabulary for engineering requirements: kind, priority, verification method, and a mark for safety. */
+    doc /* General-purpose vocabulary for engineering requirements: kind, priority, and a mark for safety. */
+
+    private import VerificationCases::VerificationMethodKind;
 
     enum def RequirementKind {
-        doc /* The nature of a requirement. */
+        doc /* The nature of a requirement. SysML's own kinds (Requirements::PerformanceRequirementCheck
+             * and the like) each fix what the requirement is about: a value, an action, an interface.
+             * These classify a requirement on a whole product or component. */
         enum functional;
         enum performance;
         enum 'interface';
@@ -18,19 +22,11 @@ library package EngineeringBasics {
         enum low;
     }
 
-    enum def VerificationMethod {
-        doc /* The way a requirement is shown to be met. */
-        enum test;
-        enum 'analysis';
-        enum inspection;
-        enum demonstration;
-    }
-
     requirement def EngineeringRequirement {
-        doc /* A requirement classified by kind, priority and planned verification method. */
+        doc /* A requirement classified by kind, priority and planned verification method (SysML's own list: inspect, analyze, demo, test). */
         attribute kind : RequirementKind[0..1];
         attribute priority : Priority[0..1];
-        attribute verificationMethod : VerificationMethod[0..*];
+        attribute verificationMethod : VerificationMethodKind[0..*];
     }
 
     metadata def Safety {

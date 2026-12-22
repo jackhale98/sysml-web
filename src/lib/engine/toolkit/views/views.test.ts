@@ -771,7 +771,7 @@ describe('the demo’s tables', () => {
 			text: 'The drone shall fly for at least 25 minutes with a 1 kg payload in still air before it reaches its landing reserve.',
 			kind: 'performance',
 			priority: 'high',
-			verificationMethod: 'analysis, test',
+			verificationMethod: 'analyze, test',
 			status: 'done',
 			owner: 'J. Hale',
 			satisfiedBy: 'drone',
@@ -790,7 +790,7 @@ describe('the demo’s tables', () => {
 		expect(t.sources[col(t, 'id').indexOf('SYS-007')]).toEqual({
 			element: 'SystemRequirements::Geofencing',
 			file: 'requirements/SystemRequirements.sysml',
-			line: 93
+			line: 94
 		});
 		expect(t.editable?.map((e) => e?.field ?? null)).toEqual([
 			'shortName',
@@ -812,7 +812,7 @@ describe('the demo’s tables', () => {
 		expect(t.editable?.[5]).toEqual({
 			field: 'feature:verificationMethod',
 			kind: 'enumList',
-			options: ['test', 'analysis', 'inspection', 'demonstration']
+			options: ['inspect', 'analyze', 'demo', 'test']
 		});
 		expect(t.availableFields?.slice(-4)).toEqual([
 			'verificationMethod',
@@ -1146,7 +1146,7 @@ describe('the demo’s tables', () => {
 		expect(row('attribute')).toEqual(['attribute', '0', '302']);
 		// Enum literals count as usages (the convention severities, three; the tolerance readings,
 		// three; the fault tree's gates, four), metadata annotations are anonymous.
-		expect(row('enum')).toEqual(['enum', '0', '53']);
+		expect(row('enum')).toEqual(['enum', '0', '49']);
 		expect(row('metadata')).toBeUndefined();
 	});
 

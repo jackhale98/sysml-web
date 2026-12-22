@@ -111,6 +111,11 @@ exports[`edits > makes a value a default 1`] = `
 +         attribute maxPower :> power default = 450 [W];"
 `;
 
+exports[`edits > quotes an enum literal that is a keyword 1`] = `
+"-         :>> kind = RequirementKind::performance;
++         :>> kind = RequirementKind::'interface';"
+`;
+
 exports[`edits > removes a direction 1`] = `
 "-         out item power : ElectricPower;
 +         item power : ElectricPower;"
@@ -221,9 +226,9 @@ exports[`edits > sets a doc cell 1`] = `
 +         doc /* Shorter. */"
 `;
 
-exports[`edits > sets a list of enum literals, quoting a keyword 1`] = `
-"-         :>> verificationMethod = (VerificationMethod::'analysis', VerificationMethod::test);
-+         :>> verificationMethod = (VerificationMethod::test, VerificationMethod::'analysis');"
+exports[`edits > sets a list of enum literals from the standard library 1`] = `
+"-         :>> verificationMethod = (VerificationMethodKind::analyze, VerificationMethodKind::test);
++         :>> verificationMethod = (VerificationMethodKind::test, VerificationMethodKind::analyze);"
 `;
 
 exports[`edits > sets a metadata field 1`] = `

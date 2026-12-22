@@ -59,7 +59,7 @@ test('a table exports as CSV that Excel reads', async ({ page }) => {
 	const csv = readFileSync(await file.path(), 'utf8');
 	expect(csv.startsWith('﻿ID,Title,Text,Kind,Priority,Verification method,Status')).toBe(true);
 	expect(csv).toContain('\r\nSYS-001,Flight endurance,');
-	expect(csv).toContain(',performance,high,"analysis, test",done,J. Hale,');
+	expect(csv).toContain(',performance,high,"analyze, test",done,J. Hale,');
 });
 
 test('a searched table exports only its rows, as an Excel workbook', async ({ page }) => {

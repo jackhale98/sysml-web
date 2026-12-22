@@ -194,14 +194,25 @@ const pinned: [string, Request][] = [
 		{ op: 'setField', path: R, element: FLIGHT, line: 22, field: 'feature:priority', value: '' }
 	],
 	[
-		'sets a list of enum literals, quoting a keyword',
+		'sets a list of enum literals from the standard library',
 		{
 			op: 'setField',
 			path: R,
 			element: FLIGHT,
 			line: 22,
 			field: 'feature:verificationMethod',
-			value: 'test, analysis'
+			value: 'test, analyze'
+		}
+	],
+	[
+		'quotes an enum literal that is a keyword',
+		{
+			op: 'setField',
+			path: R,
+			element: FLIGHT,
+			line: 22,
+			field: 'feature:kind',
+			value: 'interface'
 		}
 	],
 	[

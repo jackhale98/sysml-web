@@ -58,7 +58,7 @@ describe('the demo’s checks', () => {
 			constraint: 'system.endurance >= 25 [min]',
 			file: 'system/Satisfaction.sysml',
 			span: { start_row: 13 },
-			constraintAt: { file: 'requirements/SystemRequirements.sysml', span: { start_row: 40 } },
+			constraintAt: { file: 'requirements/SystemRequirements.sysml', span: { start_row: 41 } },
 			requirement: {
 				name: 'Flight endurance',
 				qualifiedName: "SystemRequirements::'Flight endurance'",
