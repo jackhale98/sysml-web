@@ -1,7 +1,6 @@
 /**
  * Pure summaries of a workspace for the project overview: element counts by
- * family, the package that best shows the architecture, and the element the
- * hero pictures as text and as a diagram.
+ * family, and the package that best shows the architecture.
  */
 import type { Diagnostic } from '#lib/engine/types.ts';
 import type { ModelElement, TreeNode } from '#lib/project/elements.ts';
@@ -15,52 +14,43 @@ export interface FamilyInfo {
 	label: string;
 	/** A kind whose glyph stands for the family. */
 	glyph: string;
-	/** One sentence for people new to SysML. */
-	blurb: string;
 }
 
 export const FAMILIES: FamilyInfo[] = [
 	{
 		family: 'structure',
 		label: 'Structure',
-		glyph: 'part',
-		blurb: 'Parts, items and attributes: what the system is made of.'
+		glyph: 'part'
 	},
 	{
 		family: 'interface',
 		label: 'Interfaces',
-		glyph: 'port',
-		blurb: 'Ports, interfaces and connections: how parts exchange power, data and things.'
+		glyph: 'port'
 	},
 	{
 		family: 'behavior',
 		label: 'Behaviour',
-		glyph: 'action',
-		blurb: 'Actions, states and use cases: what the system does, and when.'
+		glyph: 'action'
 	},
 	{
 		family: 'requirement',
-		label: 'Requirements',
-		glyph: 'requirement',
-		blurb: 'Requirements, concerns and verifications: what it must do, and how that is proven.'
+		label: 'Requirements, tests',
+		glyph: 'requirement'
 	},
 	{
 		family: 'analysis',
 		label: 'Analysis',
-		glyph: 'calc',
-		blurb: 'Calculations, constraints and analyses: the numbers behind the design.'
+		glyph: 'calc'
 	},
 	{
 		family: 'package',
 		label: 'Packages',
-		glyph: 'package',
-		blurb: 'Packages are folders that organise the model and keep names apart.'
+		glyph: 'package'
 	},
 	{
 		family: 'view',
 		label: 'Views',
-		glyph: 'view',
-		blurb: 'Views and viewpoints: saved diagrams and tables drawn from the model.'
+		glyph: 'view'
 	}
 ];
 
@@ -147,13 +137,6 @@ export function showcaseElement(tree: TreeNode[]): TreeNode | null {
 	return best;
 }
 
-/** `4` or `[4]` → `[4]`. */
-export function multiplicityText(value: string | null): string {
-	if (!value) return '';
-	const inner = value.replace(/^\[|\]$/g, '').trim();
-	return inner ? `[${inner}]` : '';
-}
-
 export interface ProblemGroup {
 	code: string;
 	label: string;
@@ -193,9 +176,4 @@ export function problemLabel(message: string): string {
 		.replace(/\s+/g, ' ')
 		.trim();
 	return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** "1.2 s" or "840 ms". */
-export function duration(millis: number): string {
-	return millis >= 1000 ? `${(millis / 1000).toFixed(1)} s` : `${Math.round(millis)} ms`;
 }

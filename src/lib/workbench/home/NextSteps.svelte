@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Circle, CircleCheck, Footprints, X } from '@lucide/svelte';
+	import { Circle, CircleCheck, X } from '@lucide/svelte';
 	import type { Engine } from '#lib/engine/client.ts';
 	import type { ProjectSession } from '#lib/project/session.svelte.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
@@ -65,7 +65,7 @@
 	);
 	const doneCount = $derived(done ? STEP_ORDER.filter((s) => done[s]).length : 0);
 	const shown = $derived(!!projectId && !!done && !remembered.dismissed);
-	/** The first step not done yet: its button stands out, and on a phone only it is explained. */
+	/** The first step not done yet: its button stands out. */
 	const current = $derived(done ? STEP_ORDER.find((s) => !done[s]) : undefined);
 
 	const requirementsFirst = $derived(record?.template === 'requirements');
@@ -73,7 +73,6 @@
 	interface Step {
 		id: StepId;
 		title: string;
-		hint: string;
 		actions: { label: string; action: GuideAction; primary?: boolean }[];
 	}
 	const steps = $derived.by((): Step[] => [
@@ -81,7 +80,6 @@
 			? {
 					id: 'requirement',
 					title: 'Bring in your requirements',
-					hint: 'From an Excel or CSV file, or one at a time.',
 					actions: [
 						{ label: 'Import from a spreadsheet', action: 'import-requirements', primary: true },
 						{ label: 'Add one', action: 'add-requirement' }
@@ -90,7 +88,6 @@
 			: {
 					id: 'requirement',
 					title: 'Write a requirement',
-					hint: 'What must it do? A “shall” sentence with an ID.',
 					actions: [
 						{ label: 'Add', action: 'add-requirement', primary: true },
 						{ label: 'Import', action: 'import-requirements' }
@@ -99,25 +96,21 @@
 		{
 			id: 'part',
 			title: 'Add a part',
-			hint: 'What is it made of? A battery, a frame, a circuit board.',
 			actions: [{ label: 'Add', action: 'add-part', primary: true }]
 		},
 		{
 			id: 'link',
 			title: 'Link a part to a requirement',
-			hint: 'In a requirement’s details, say which part meets it (a “satisfy” link).',
 			actions: [{ label: 'Show me', action: 'link', primary: true }]
 		},
 		{
 			id: 'view',
 			title: 'Make a view',
-			hint: 'A table, diagram, budget or report, saved in the model.',
 			actions: [{ label: 'New view', action: 'new-view', primary: true }]
 		},
 		{
 			id: 'numbers',
 			title: 'Add up a value or set a limit',
-			hint: 'Sum a mass over the parts, or check it against a maximum.',
 			actions: [
 				{ label: 'Add up', action: 'rollup', primary: true },
 				{ label: 'Set a limit', action: 'limit' }
@@ -126,7 +119,6 @@
 		{
 			id: 'keep',
 			title: 'Keep a copy',
-			hint: 'Save it to GitHub to share it, or download a .kpar file.',
 			actions: [
 				{ label: 'Save to GitHub', action: 'save-github', primary: true },
 				{ label: 'Download', action: 'download' }
@@ -159,12 +151,11 @@
 {#if shown && done}
 	<section class="card next-steps" aria-labelledby="next-steps-heading">
 		<header class="head">
-			<span class="badge" aria-hidden="true"><Footprints size={16} /></span>
 			<div class="heading">
 				<h3 id="next-steps-heading">Next steps</h3>
 				<p class="sub">
 					{doneCount === STEP_ORDER.length
-						? 'All done. You know your way around.'
+						? 'All done'
 						: `${doneCount} of ${STEP_ORDER.length} done`}
 				</p>
 			</div>
@@ -199,7 +190,6 @@
 						<strong
 							>{step.title}<span class="visually-hidden">{ticked ? ', done' : ''}</span></strong
 						>
-						<span class="hint">{step.hint}</span>
 						{#if step.id === 'numbers' && ticked && unset}
 							<span class="follow-up">
 								Give {unset.part ? `${unset.part.label}’s` : 'the part’s'}
@@ -242,10 +232,9 @@
 		gap: var(--space-3);
 		min-width: 0;
 		padding: var(--space-4);
-		border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--border));
+		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
-		background: linear-gradient(160deg, var(--accent-weak), var(--surface) 45%);
-		box-shadow: var(--shadow-sm);
+		background: var(--surface);
 	}
 	@container (min-width: 40rem) {
 		.card {
@@ -256,16 +245,6 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-	}
-	.badge {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 2.25rem;
-		height: 2.25rem;
-		border-radius: var(--radius-md);
-		background: var(--accent);
-		color: var(--accent-text);
 	}
 	.heading {
 		flex: 1;
@@ -328,6 +307,8 @@
 		list-style: none;
 	}
 	li {
+		/* Holds its screen-reader text, which would otherwise make the page taller. */
+		position: relative;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -364,22 +345,9 @@
 		color: var(--text-2);
 		font-weight: 500;
 	}
-	.hint {
-		color: var(--text-2);
-		font-size: var(--text-xs);
-	}
-	.ticked .hint {
-		display: none;
-	}
 	.follow-up {
 		color: var(--text);
 		font-size: var(--text-xs);
-	}
-	/* Narrow: one line a step, and only the next step explained. */
-	@container (max-width: 40rem) {
-		li:not(.current) .hint {
-			display: none;
-		}
 	}
 	.actions {
 		display: flex;

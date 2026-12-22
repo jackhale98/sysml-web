@@ -1,69 +1,73 @@
 <script lang="ts">
-	/** A labelled proportion bar, e.g. requirements verified. */
+	/** A labelled proportion bar, e.g. requirements that have a test. */
 	let {
 		value,
 		total,
 		label,
-		tone = 'ok'
-	}: { value: number; total: number; label: string; tone?: 'ok' | 'info' | 'warn' } = $props();
+		ready = true
+	}: { value: number; total: number; label: string; ready?: boolean } = $props();
 
-	const percent = $derived(total === 0 ? 0 : Math.round((value / total) * 100));
+	const fraction = $derived(ready && total > 0 ? value / total : 0);
 </script>
 
 <div class="meter">
-	<div class="head">
-		<span class="label">{label}</span>
-		<span class="figure"><strong>{percent}%</strong> <span>{value} of {total}</span></span>
-	</div>
+	<span class="label">{label}</span>
 	<div
 		class="track"
 		role="meter"
 		aria-label={label}
 		aria-valuemin={0}
-		aria-valuemax={total}
-		aria-valuenow={value}
+		aria-valuemax={Math.max(total, 1)}
+		aria-valuenow={ready ? value : 0}
+		aria-valuetext={ready ? `${value} of ${total}` : 'Analysing'}
 	>
-		<div class="fill {tone}" style:width="{percent}%"></div>
+		<div class="fill" class:full={fraction === 1} style:width="{fraction * 100}%"></div>
 	</div>
+	<span class="figure" aria-hidden="true">{ready ? `${value} of ${total}` : '–'}</span>
 </div>
 
 <style>
-	.head {
-		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
+	.meter {
+		display: grid;
+		grid-template-columns: 6.5rem minmax(0, 1fr) 4.5rem;
+		align-items: center;
 		gap: var(--space-3);
-		margin-bottom: var(--space-2);
 	}
 	.label {
-		color: var(--text-2);
-		min-width: 0;
+		color: var(--text);
 	}
 	.figure {
+		color: var(--text-2);
+		text-align: right;
 		white-space: nowrap;
-	}
-	.figure span {
-		color: var(--text-3);
-		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
 	}
 	.track {
 		height: 0.5rem;
-		border-radius: var(--radius-pill);
-		background: var(--surface-2);
 		overflow: hidden;
+		border-radius: 2px;
+		background: var(--surface-2);
 	}
 	.fill {
 		height: 100%;
-		border-radius: inherit;
+		background: var(--info);
 		transition: width 400ms var(--ease);
 	}
-	.ok {
+	.fill.full {
 		background: var(--ok);
 	}
-	.info {
-		background: var(--info);
+	@media (forced-colors: active) {
+		.track {
+			border: 1px solid CanvasText;
+		}
+		.fill {
+			forced-color-adjust: none;
+			background: CanvasText;
+		}
 	}
-	.warn {
-		background: var(--warn);
+	@media (prefers-reduced-motion: reduce) {
+		.fill {
+			transition: none;
+		}
 	}
 </style>
