@@ -15,20 +15,19 @@ import type { SelectionSource, WorkbenchUi } from './ui.svelte.ts';
 
 /**
  * Run an edit as one undoable step and confirm it with a toast that offers
- * Undo, so every gesture is safe to try.
+ * Undo, so every gesture is safe to try. `run` makes the edit with the
+ * workspace it is given (`Workspace.transact`).
  */
 export async function undoable(
 	workspace: Workspace,
 	given: string | (() => string),
-	run: () => Promise<string | null>
+	run: (workspace: Workspace) => Promise<string | null>
 ): Promise<string | null> {
-	const before = workspace.lastEdit;
-	const error = await workspace.transact(given, run);
-	const edit = workspace.lastEdit;
-	if (!error && edit !== undefined && edit !== before) {
+	const { error, edit, warnings } = await workspace.transaction(given, run);
+	if (!error && edit !== undefined) {
 		const label = typeof given === 'function' ? given() : given;
 		// A deletion that leaves references unresolved says so (they show in Problems).
-		const warning = workspace.warnings.join(' ');
+		const warning = warnings.join(' ');
 		toasts.show(warning ? `${label}. ${warning}` : label, {
 			tone: warning ? 'info' : 'success',
 			// Long enough to read what no longer resolves.
@@ -67,7 +66,7 @@ export async function addElement(
 	if (!name.trim()) return 'Give the new element a name.';
 	const source = workspace.text(owner.file);
 	if (source === undefined) return `${owner.file} is not open.`;
-	return undoable(workspace, `Added ${kind} ${formatName(name)} to ${owner.label}`, () =>
+	return undoable(workspace, `Added ${kind} ${formatName(name)} to ${owner.label}`, (workspace) =>
 		workspace.edit(owner.file, {
 			op: 'insertMember',
 			path: owner.file,
@@ -89,7 +88,7 @@ export async function renameElement(
 	if (to === element.name) return null;
 	const source = workspace.text(element.file);
 	if (source === undefined) return `${element.file} is not open.`;
-	return undoable(workspace, `Renamed ${element.label} to ${to}`, () =>
+	return undoable(workspace, `Renamed ${element.label} to ${to}`, (workspace) =>
 		workspace.edit(element.file, {
 			op: 'rename',
 			path: element.file,
@@ -121,7 +120,7 @@ export async function deleteElement(
 ): Promise<string | null> {
 	const source = workspace.text(element.file);
 	if (source === undefined) return `${element.file} is not open.`;
-	return undoable(workspace, `Deleted ${element.label}`, () =>
+	return undoable(workspace, `Deleted ${element.label}`, (workspace) =>
 		workspace.edit(element.file, {
 			op: 'remove',
 			path: element.file,
@@ -199,7 +198,7 @@ export async function setField(
 	return undoable(
 		workspace,
 		() => withImported(label, imported),
-		async () => {
+		async (workspace) => {
 			const error = await workspace.edit(source.file, {
 				op: 'setField',
 				path: source.file,
@@ -239,7 +238,7 @@ export async function removeAnnotation(
 ): Promise<string | null> {
 	const text = workspace.text(source.file);
 	if (text === undefined) return `${source.file} is not in the project.`;
-	return undoable(workspace, label, () =>
+	return undoable(workspace, label, (workspace) =>
 		workspace.edit(source.file, {
 			op: 'remove',
 			path: source.file,
@@ -259,7 +258,7 @@ export async function setTableColumns(
 ): Promise<string | null> {
 	const text = workspace.text(file);
 	if (text === undefined) return `${file} is not in the project.`;
-	return undoable(workspace, `Changed the columns of ${view}`, () =>
+	return undoable(workspace, `Changed the columns of ${view}`, (workspace) =>
 		workspace.edit(file, { op: 'setTableColumns', path: file, source: text, view, columns })
 	);
 }
@@ -278,7 +277,7 @@ export async function setViewSetting(
 ): Promise<string | null> {
 	const text = workspace.text(view.file);
 	if (text === undefined) return `${view.file} is not in the project.`;
-	return undoable(workspace, label, () =>
+	return undoable(workspace, label, (workspace) =>
 		workspace.edit(view.file, {
 			op: 'setViewMetadata',
 			path: view.file,
@@ -337,7 +336,7 @@ export async function applySteps(
 	if (!steps.length) return 'Nothing to change.';
 	const changed = steps.find((s) => outOfDate(workspace, s));
 	if (changed) return CHANGED_MEANWHILE;
-	return undoable(workspace, label, async () => {
+	return undoable(workspace, label, async (workspace) => {
 		for (const step of steps) {
 			if (step.kind === 'file') {
 				if (workspace.text(step.path) !== undefined) return `${step.path} exists already.`;

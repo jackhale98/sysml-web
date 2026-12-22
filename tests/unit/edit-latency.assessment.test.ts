@@ -122,7 +122,7 @@ describe('editing a generated project of about 10k lines', { timeout: 300_000 },
 			(e) => e.kind === 'attribute' && e.value && /\[g\]/.test(e.value)
 		)!;
 		await measure('set a value', () =>
-			ws.transact('Set', () =>
+			ws.transact('Set', (ws) =>
 				ws.edit(value.file, {
 					op: 'setDeclaration',
 					path: value.file,

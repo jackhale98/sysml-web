@@ -222,7 +222,7 @@ describe('6.3 alternatives with different parameter values', () => {
 		// priceScore 0.8, score 0.6 × 0.55 + 0.4 × 0.8 = 0.65 → light wins.
 		const source = workspace.text('T.sysml')!;
 		const error = await analysed(workspace, () =>
-			workspace.transact('Set price', async () => {
+			workspace.transact('Set price', async (workspace) => {
 				workspace.setText(
 					'T.sysml',
 					source.replace('attribute :>> price = 400.0;', 'attribute :>> price = 100.0;')

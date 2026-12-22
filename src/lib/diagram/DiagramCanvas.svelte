@@ -513,8 +513,8 @@
 		parseShown(workspace.text(LAYOUT_FILE))[layoutKey] ?? NOTHING_CHANGED
 	);
 
-	/** Change what this diagram hides or adds; part of the caller's undoable step. */
-	function saveShown(change: Partial<DiagramShown>) {
+	/** Change what this diagram hides or adds; part of the undoable step `workspace` belongs to. */
+	function saveShown(workspace: Workspace, change: Partial<DiagramShown>) {
 		const current = workspace.text(LAYOUT_FILE);
 		const text = serializeLayout(
 			parseLayout(current),
@@ -1729,13 +1729,14 @@
 			unexposed.steps.length || wasAdded.length
 				? `Removed ${name} from this ${savedView ? 'view' : 'diagram'} (it stays in the model)`
 				: `Hid ${name} on this diagram (it stays in the model)`;
-		const error = await undoable(workspace, label, async () => {
+		const error = await undoable(workspace, label, async (workspace) => {
 			if (unexposed.steps.length) {
 				const refused = await applySteps(workspace, label, unexposed.steps, checkSyntax);
 				if (refused) return refused;
 			}
-			if (wasAdded.length) saveShown({ added: shown.added.filter((q) => !wasAdded.includes(q)) });
-			else if (unexposed.stillShown) saveShown({ hidden: [...shown.hidden, id] });
+			if (wasAdded.length)
+				saveShown(workspace, { added: shown.added.filter((q) => !wasAdded.includes(q)) });
+			else if (unexposed.stillShown) saveShown(workspace, { hidden: [...shown.hidden, id] });
 			return null;
 		});
 		if (error) toasts.show(error, { tone: 'error' });
@@ -1802,12 +1803,12 @@
 				? `Added ${chosen[0]!.element.label} to this diagram`
 				: `Added ${chosen.length} connected elements to this diagram`;
 		const after = generation;
-		const error = await undoable(workspace, label, async () => {
+		const error = await undoable(workspace, label, async (workspace) => {
 			if (exposed) {
 				const refused = await applySteps(workspace, label, exposed.steps, checkSyntax);
 				if (refused) return refused;
 			}
-			saveShown({
+			saveShown(workspace, {
 				hidden: shown.hidden.filter((h) => !unhide.some((u) => u.id === h)),
 				added: savedView ? shown.added : [...shown.added, ...rest.map((n) => n.qualified)]
 			});
@@ -1902,7 +1903,7 @@
 		}
 		const next = presentationOf({ ...viewInfo, definition: to, standard: undefined });
 		const nextKey = next.kind === 'diagram' ? diagramKey(next.view, next.scope) : null;
-		const error = await undoable(workspace, plan.label, async () => {
+		const error = await undoable(workspace, plan.label, async (workspace) => {
 			const refused = await applySteps(workspace, plan.label, plan.steps, checkSyntax);
 			if (refused) return refused;
 			if (nextKey && nextKey !== layoutKey) {
@@ -1934,8 +1935,10 @@
 			names.length === 1
 				? `Showed ${names[0]} again on this diagram`
 				: `Showed ${names.length} hidden elements again on this diagram`;
-		await undoable(workspace, label, async () => {
-			saveShown({ hidden: ids === 'all' ? [] : shown.hidden.filter((h) => !ids.includes(h)) });
+		await undoable(workspace, label, async (workspace) => {
+			saveShown(workspace, {
+				hidden: ids === 'all' ? [] : shown.hidden.filter((h) => !ids.includes(h))
+			});
 			return null;
 		});
 	}

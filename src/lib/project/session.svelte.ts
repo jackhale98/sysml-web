@@ -369,11 +369,11 @@ export class ProjectSession {
 		was: Record<string, string>
 	): Promise<string[]> {
 		const taken: string[] = [];
-		await this.workspace.transact('Brought in changes from the folder', async () => {
+		await this.workspace.transact('Brought in changes from the folder', async (workspace) => {
 			for (const [path, text] of Object.entries(texts)) {
-				if (this.workspace.files[path] !== was[path]) continue;
-				if (text === null) await this.workspace.deleteFile(path);
-				else this.workspace.setText(path, text);
+				if (workspace.files[path] !== was[path]) continue;
+				if (text === null) await workspace.deleteFile(path);
+				else workspace.setText(path, text);
 				taken.push(path);
 			}
 			return null;

@@ -13,7 +13,7 @@ export async function createFile(
 	text: string,
 	open: (path: string) => void
 ): Promise<string | null> {
-	const error = await undoable(workspace, `Created ${path}`, () =>
+	const error = await undoable(workspace, `Created ${path}`, (workspace) =>
 		workspace.createFile(path, text)
 	);
 	if (!error) open(path);
@@ -29,7 +29,7 @@ export function renameLabel(from: string, to: string): string {
 
 /** Give a file another path; only the path changes. */
 export function renameFile(workspace: Workspace, from: string, to: string): Promise<string | null> {
-	return undoable(workspace, renameLabel(from, to), () => workspace.renameFile(from, to));
+	return undoable(workspace, renameLabel(from, to), (workspace) => workspace.renameFile(from, to));
 }
 
 /** Take a file out; `breaks` (what stops resolving) is said in the toast. */
@@ -38,9 +38,9 @@ export function deleteFile(
 	path: string,
 	breaks: string[] = []
 ): Promise<string | null> {
-	return undoable(workspace, `Deleted ${nameOf(path)}`, async () => {
+	return undoable(workspace, `Deleted ${nameOf(path)}`, async (workspace) => {
 		const error = await workspace.deleteFile(path);
-		if (!error) workspace.warnings.push(...breaks);
+		if (!error) workspace.warn(breaks);
 		return error;
 	});
 }

@@ -96,8 +96,7 @@
 			return;
 		}
 		const label = `Added ${kind} def ${name} and typed ${element.label} by it`;
-		const before = workspace.lastEdit;
-		const error = await workspace.transact(label, async () => {
+		const made = await workspace.transaction(label, async (workspace) => {
 			const source = workspace.text(element.file);
 			if (source === undefined) return `${element.file} is not open.`;
 			const typed = await workspace.edit(element.file, {
@@ -116,7 +115,7 @@
 				text: `${kind} def ${name} {\n}`
 			});
 		});
-		if (error || workspace.lastEdit !== before) done(error, label);
+		done(made, label);
 	}
 
 	/** How an edit names the element: its id, with its name and line for when the id is stale. */
@@ -124,29 +123,30 @@
 		return { element: e.name, line: e.span.start_row, ...(e.id ? { id: e.id } : {}) };
 	}
 
+	type Made = Awaited<ReturnType<Workspace['transaction']>>;
+
 	/** The toast after an edit: the error, or what changed with Undo (and what it left unresolved). */
-	function done(error: string | null, label: string) {
+	function done({ error, edit, warnings }: Made, label: string) {
 		if (error) {
 			toasts.show(error, { tone: 'error' });
 			return;
 		}
-		const edit = workspace.lastEdit;
-		const warning = workspace.warnings.join(' ');
+		if (edit === undefined) return;
+		const warning = warnings.join(' ');
 		toasts.show(warning ? `${label}. ${warning}` : label, {
 			tone: warning ? 'info' : 'success',
 			...(warning ? { duration: 12_000 } : {}),
-			...(edit !== undefined ? { action: undoAction(workspace, edit) } : {})
+			action: undoAction(workspace, edit)
 		});
 	}
 
 	async function apply(set: DeclarationSet, label: string) {
 		const source = workspace.text(element.file);
 		if (source === undefined) return;
-		const before = workspace.lastEdit;
 		let imported: string[] = [];
-		const result = await workspace.transact(
+		const made = await workspace.transaction(
 			() => withImported(label, imported),
-			async () => {
+			async (workspace) => {
 				const error = await workspace.edit(element.file, {
 					op: 'setDeclaration',
 					path: element.file,
@@ -160,7 +160,7 @@
 				return error;
 			}
 		);
-		if (result || workspace.lastEdit !== before) done(result, withImported(label, imported));
+		done(made, withImported(label, imported));
 	}
 
 	function commit(

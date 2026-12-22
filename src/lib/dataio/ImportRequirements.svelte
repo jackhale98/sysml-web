@@ -430,13 +430,12 @@
 				: updated > 0
 					? `Updated ${plural(updated, 'requirement')} from ${name}`
 					: `Imported ${name}`;
-		const before = workspace.lastEdit;
 		let result: { created: number; updated: number } | null = null;
 		const currentPlan = plan;
 		const currentOptions = importOptions;
 		const currentReqif =
 			reqifPlan && reqifOptions ? { plan: reqifPlan, options: reqifOptions } : null;
-		const failure = await workspace.transact(label, async () => {
+		const { error: failure, edit } = await workspace.transaction(label, async (workspace) => {
 			let outcome;
 			if (currentReqif) {
 				const { applyReqif } = await import('./reqif-apply.ts');
@@ -448,8 +447,6 @@
 		});
 		busy = false;
 		if (failure || !result) {
-			// Put back whatever part of the import was written.
-			if (workspace.lastEdit !== before) workspace.undo();
 			error = failure ?? 'The import did not finish.';
 			return;
 		}
@@ -459,7 +456,6 @@
 			updated ? `${created ? 'updated' : 'Updated'} ${updated}` : ''
 		].filter(Boolean);
 		if (!parts.length) parts.push(`Imported ${name}`);
-		const edit = workspace.lastEdit;
 		toasts.show(`${parts.join(' and ')}${skipped ? ` (${skipped} skipped)` : ''}`, {
 			tone: 'success',
 			...(edit !== undefined ? { action: undoAction(workspace, edit) } : {})
