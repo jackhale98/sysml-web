@@ -91,7 +91,7 @@ test.describe('on a phone', () => {
 			.getByRole('navigation', { name: 'Sections' })
 			.getByRole('button', { name: 'Views' })
 			.click();
-		await page.getByText('Requirements', { exact: true }).first().click();
+		await page.getByText('All requirements', { exact: true }).first().click();
 		await expect(page.getByText('25 rows')).toBeVisible();
 
 		await searchFor(page, 'geofencing');

@@ -26,7 +26,7 @@ async function openRequirements(page: Page) {
 		timeout: 30_000
 	});
 	await page
-		.getByRole('button', { name: /^Requirements/ })
+		.getByRole('button', { name: /^All requirements/ })
 		.first()
 		.click();
 	const table = page.getByRole('region', { name: 'Requirements table view' });

@@ -147,7 +147,7 @@ test.describe('on a desktop', () => {
 		await newProject(page, 'Build bench');
 		const explorer = page.getByRole('navigation', { name: 'Explorer' });
 		await explorer
-			.getByRole('button', { name: /^Requirements/ })
+			.getByRole('button', { name: /^All requirements/ })
 			.first()
 			.click();
 		const table = page.getByRole('table');
@@ -339,7 +339,7 @@ test.describe('on a phone', () => {
 			.tap();
 		await page
 			.getByRole('region', { name: 'Editor' })
-			.getByRole('button', { name: /^Requirements/ })
+			.getByRole('button', { name: /^All requirements/ })
 			.first()
 			.tap();
 		await expect(page.getByRole('list', { name: 'Requirements table rows' })).toContainText(

@@ -209,7 +209,7 @@ test('the inspector shows what an expression comes to, and why when it cannot', 
 test('the requirements table says whether the design meets each requirement', async ({ page }) => {
 	await openDemo(page);
 	await page
-		.getByRole('button', { name: /^Requirements/ })
+		.getByRole('button', { name: /^All requirements/ })
 		.first()
 		.click();
 	const table = page.getByRole('region', { name: /Requirements table view/ });

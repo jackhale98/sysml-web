@@ -28,7 +28,7 @@ async function openDemo(page: Page) {
 
 async function openRequirements(page: Page) {
 	await page
-		.getByRole('button', { name: /^Requirements/ })
+		.getByRole('button', { name: /^All requirements/ })
 		.first()
 		.click();
 	const table = page.getByRole('region', { name: 'Requirements table view' });
@@ -134,11 +134,11 @@ test('requirements import from a CSV file in one undoable change', async ({ page
 	await expect(table.getByRole('row').filter({ hasText: 'SYS-103' })).toContainText(
 		'Parcel temperature'
 	);
-	await expect(page.getByRole('button', { name: /^Requirements/ }).first()).toContainText('28');
+	await expect(page.getByRole('button', { name: /^All requirements/ }).first()).toContainText('28');
 
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(table.getByRole('button', { name: 'SYS-101' })).toBeHidden({ timeout: 10_000 });
-	await expect(page.getByRole('button', { name: /^Requirements/ }).first()).toContainText('25');
+	await expect(page.getByRole('button', { name: /^All requirements/ }).first()).toContainText('25');
 	await page.getByRole('tab', { name: 'Files' }).click();
 	await expect(page.getByRole('button', { name: /Imported\.sysml/ })).toHaveCount(0);
 });
@@ -206,7 +206,7 @@ test.describe('on a phone', () => {
 		await page.getByRole('button', { name: /Switch view$/ }).click();
 		await page
 			.getByRole('dialog', { name: 'Views' })
-			.getByRole('button', { name: /^Requirements/ })
+			.getByRole('button', { name: /^All requirements/ })
 			.click();
 		await expect(page.locator('.cards .card').filter({ hasText: 'SYS-001' })).toBeVisible();
 

@@ -578,7 +578,7 @@
 									class="item"
 									onclick={() => ui.open({ kind: 'requirements' })}
 								>
-									<ListChecks size={14} /> <span class="label">Requirements</span>
+									<ListChecks size={14} /> <span class="label">All requirements</span>
 									<span class="count">{workspace.requirements.length}</span>
 								</button>
 							</li>

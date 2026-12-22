@@ -242,7 +242,7 @@ test('the review groups the changes, and marks them in diagrams and tables', asy
 	await expect(tabs(page).getByRole('button', { name: 'Review changes', exact: true })).toHaveCount(
 		0
 	);
-	await tabs(page).getByRole('button', { name: 'Requirements', exact: true }).click();
+	await tabs(page).getByRole('button', { name: 'All requirements', exact: true }).click();
 	await expect(page.locator('tbody tr', { hasText: 'SYS-012' })).toBeVisible();
 	await expect(page.locator('tbody tr', { hasText: 'SYS-012' })).not.toContainText('New');
 });

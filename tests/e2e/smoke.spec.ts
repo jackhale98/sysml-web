@@ -90,7 +90,7 @@ test('requirements view lists requirements with their trace status', async ({ pa
 	await openDemo(page);
 	await page
 		.getByRole('navigation', { name: 'Explorer' })
-		.getByRole('button', { name: /^Requirements \d/ })
+		.getByRole('button', { name: /^All requirements/ })
 		.click();
 	const rows = page.locator('tbody tr');
 	await expect(rows.first()).toContainText(/STK|SYS|RC/);

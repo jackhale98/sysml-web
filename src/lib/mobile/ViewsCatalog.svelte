@@ -89,7 +89,7 @@
 			{@render row(LayoutDashboard, 'Overview', { kind: 'home' }, undefined, 'var(--accent)')}
 			{@render row(
 				ListChecks,
-				'Requirements',
+				'All requirements',
 				{ kind: 'requirements' },
 				workspace.state.phase === 'ready' ? workspace.requirements.length : undefined,
 				'var(--kind-requirement)'

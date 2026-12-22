@@ -125,7 +125,7 @@ export function tabTitle(tab: Tab): string {
 		case 'home':
 			return 'Overview';
 		case 'requirements':
-			return 'Requirements';
+			return 'All requirements';
 		case 'file':
 			return (tab.path.split('/').pop() ?? tab.path) + (tab.raw ? ' (source)' : '');
 		case 'diagram':
