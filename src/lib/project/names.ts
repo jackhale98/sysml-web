@@ -27,10 +27,18 @@ export function displayReference(reference: string): string {
 		.join('');
 }
 
+/**
+ * The segments of a qualified name or a feature chain as written, quoted
+ * names whole: `Lib::'dry.mass'.x` → `Lib`, `'dry.mass'`, `x`.
+ */
+export function nameSegments(reference: string): string[] {
+	return (reference.match(/'(?:[^'\\]|\\.)*'|[^.:]+/g) ?? []).map((s) => s.trim()).filter(Boolean);
+}
+
 /** The last segment of a qualified name: `Priority::high` → `high`. */
 export function lastSegment(reference: string): string {
-	const parts = reference.split('::');
-	return unescapeName(parts[parts.length - 1] ?? reference);
+	const parts = reference.match(/(?:'(?:[^'\\]|\\.)*'|[^:'])+/g) ?? [];
+	return unescapeName((parts[parts.length - 1] ?? reference).trim());
 }
 
 /** A string literal's value, or the expression unchanged if it is not one. */

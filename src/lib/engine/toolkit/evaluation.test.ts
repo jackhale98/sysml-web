@@ -484,6 +484,67 @@ describe('the budget and checks tables', () => {
 	});
 });
 
+describe('names in quotes', () => {
+	const verdicts = (text: string) =>
+		host.checks([{ path: 'a.sysml', text }]).checks.map((c) => [c.by, c.status]);
+
+	it.each(['dryMass', "'dry mass'"])('checks an assertion on %s for each part', (name) => {
+		const found = verdicts(`package P {
+	private import ScalarValues::*;
+	part def Arm { attribute ${name} : Real = 50.0; assert constraint { ${name} <= 60.0 } }
+	part light : Arm;
+	part heavy : Arm { attribute :>> ${name} = 80.0; }
+}`);
+		expect(found).toContainEqual(['Arm', 'satisfied']);
+		expect(found).toContainEqual(['heavy', 'violated']);
+	});
+
+	it.each(['temp', "'cell temp'"])('compares a temperature in %s from its zero', (name) => {
+		expect(
+			verdicts(`package P {
+	private import SI::*;
+	private import ISQ::*;
+	part def Box { attribute ${name} :> ISQ::thermodynamicTemperature = 60 ['°C']; }
+	part box : Box;
+	requirement hot { subject b : Box; require constraint { b.${name} <= 330 [K] } }
+	satisfy hot by box;
+}`)
+		).toEqual([['box', 'violated']]);
+	});
+});
+
+describe('an assumption that does not hold', () => {
+	it.each([
+		['K', 300, 310, 350],
+		["'°C'", 27, 37, 77]
+	])('leaves nothing to meet, in %s', (unit, ambient, limit, actual) => {
+		const [check] = host.checks([
+			{
+				path: 'a.sysml',
+				text: `package P {
+	private import SI::*;
+	private import ISQ::*;
+	part def Box {
+		attribute ambient :> ISQ::thermodynamicTemperature = ${actual} [${unit}];
+		attribute temp :> ISQ::thermodynamicTemperature = ${actual} [${unit}];
+	}
+	part box : Box;
+	requirement hot {
+		subject b : Box;
+		assume constraint { b.ambient <= ${ambient} [${unit}] }
+		require constraint { b.temp <= ${limit} [${unit}] }
+	}
+	satisfy hot by box;
+}`
+			}
+		]).checks;
+		expect(check).toMatchObject({
+			status: 'satisfied',
+			explanation: 'Met only because an assumption of the requirement does not hold.'
+		});
+	});
+});
+
 describe('reading expressions', () => {
 	it('finds feature chains and references', () => {
 		expect(chainsIn('drone.endurance >= 25 [min] and x.y.z < "a.b"')).toEqual([
@@ -495,6 +556,18 @@ describe('reading expressions', () => {
 			'hoverPower'
 		]);
 		expect(referencesIn('if a then b else ISQ::mass')).toEqual(['a', 'b']);
+	});
+
+	it('keeps quoted names whole', () => {
+		expect(referencesIn("'dry mass' + 'take-off mass' <= 4 ['°C']")).toEqual([
+			"'dry mass'",
+			"'take-off mass'"
+		]);
+		expect(chainsIn("arm.'dry mass' <= 4 and 'v1.2'.x > 1.5")).toEqual([
+			"arm.'dry mass'",
+			"'v1.2'.x"
+		]);
+		expect(referencesIn("'my calc'(a) + Lib::'b c'")).toEqual(['a']);
 	});
 
 	it('reads a comparison with a limit either way round', () => {

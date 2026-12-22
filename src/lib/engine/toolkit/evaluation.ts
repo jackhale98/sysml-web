@@ -67,6 +67,7 @@ import {
 	type Expr,
 	type Value
 } from '#lib/sim/expr.ts';
+import { lastSegment, nameSegments } from '#lib/project/names.ts';
 import {
 	convert,
 	formatQuantity,
@@ -271,7 +272,7 @@ export class Evaluation {
 	cause(context: string, feature: string, depth: number, seen: Set<string>): string | null {
 		if (depth > 8 || seen.has(`${context}|${feature}`)) return null;
 		seen.add(`${context}|${feature}`);
-		const segments = feature.split('.');
+		const segments = nameSegments(feature);
 		let scope = context;
 		for (const segment of segments.slice(0, -1)) {
 			const record = this.recordAt(`${scope}::${segment}`);
@@ -291,8 +292,13 @@ export class Evaluation {
 				: null;
 		}
 		for (const reference of referencesIn(record.value)) {
-			const value = this.rawValueAt(`${scope}::${reference.replace(/\./g, '::')}`);
-			if (value && value.kind !== 'undecided' && value.kind !== 'none' && !reference.includes('.'))
+			const value = this.rawValueAt(`${scope}::${nameSegments(reference).join('::')}`);
+			if (
+				value &&
+				value.kind !== 'undecided' &&
+				value.kind !== 'none' &&
+				nameSegments(reference).length === 1
+			)
 				continue;
 			const found = this.cause(scope, reference, depth + 1, seen);
 			if (found) return found;
@@ -326,7 +332,7 @@ export class Evaluation {
 	 */
 	private appValue(context: string, feature: string, depth: number, trace: Trace): Value | null {
 		if (depth > 8) return null;
-		const path = `${context}::${feature.replace(/\./g, '::')}`;
+		const path = `${context}::${nameSegments(feature).join('::')}`;
 		const known = this.rawValueAt(path);
 		const decided =
 			known?.kind === 'number'
@@ -338,7 +344,7 @@ export class Evaluation {
 		// values (request 9): it is worked out here with the element's own, else the toolkit's stands.
 		if (decided !== null && !this.inheritsExpression(path)) return decided;
 		if (known && known.kind !== 'undecided' && decided === null) return null;
-		const segments = feature.split('.');
+		const segments = nameSegments(feature);
 		let scope = context;
 		for (const segment of segments.slice(0, -1)) {
 			// Through one part, not a collection: a collection only counts inside `sum`.
@@ -412,7 +418,7 @@ export class Evaluation {
 
 	/** `parts.x` summed over a collection of exactly n parts: n × each part's `x`. */
 	private collectionSum(chain: string, scope: string, depth: number, trace: Trace): Value | null {
-		const [first, ...rest] = chain.split('.');
+		const [first, ...rest] = nameSegments(chain);
 		if (!first || !rest.length) return null;
 		const record = this.recordAt(`${scope}::${first}`);
 		const count = record ? collectionCount(record.header) : null;
@@ -432,9 +438,15 @@ export class Evaluation {
 	 * A verdict the engine left undecided for want of a value the app worked
 	 * out: each constraint evaluated with the check's values. Also any verdict
 	 * on a temperature in `°C` or `°F`: the toolkit (0.10.10) compares those
-	 * without their scale's zero, so 60 °C read as within 330 K.
+	 * without their scale's zero, so 60 °C read as within 330 K. An assumption
+	 * (one of `constraints` in `assumed`) that does not hold leaves nothing to
+	 * meet. Returns whether that is so, or null when the verdict is not the app's.
 	 */
-	private decideByApp(check: Check, constraints: string[]): void {
+	private decideByApp(
+		check: Check,
+		constraints: string[],
+		assumed: ReadonlySet<string> = new Set()
+	): boolean | null {
 		const reasons = check.values.flatMap((v) =>
 			v.value.kind === 'number' && v.value.byApp ? [v.value.byApp] : []
 		);
@@ -444,8 +456,8 @@ export class Evaluation {
 				[...text.matchAll(/\[\s*'?([^\]']+?)'?\s*\]/g)].some((m) => isAffine(m[1] ?? null))
 			);
 		if (temperature) reasons.push("the app compared temperatures from their scale's zero");
-		else if (check.status !== 'undecided') return;
-		if (!reasons.length || !constraints.length) return;
+		else if (check.status !== 'undecided') return null;
+		if (!reasons.length || !constraints.length) return null;
 		const values = new Map(check.values.map((v) => [v.feature, v.value]));
 		const scope = {
 			get: (name: string): Value | undefined => {
@@ -454,18 +466,25 @@ export class Evaluation {
 				return v.unit ? new ExprQuantity(v.value, v.unit) : v.value;
 			}
 		};
-		let met = true;
-		for (const text of constraints) {
+		const holds = (text: string): boolean | null => {
 			try {
 				const result = evaluateExpr(parseExpr(text.replace(/^\{|\}$/g, '').trim()), scope);
-				if (typeof result !== 'boolean') return;
-				met &&= result;
+				return typeof result === 'boolean' ? result : null;
 			} catch {
-				return;
+				return null;
 			}
-		}
-		check.status = met ? 'satisfied' : 'violated';
+		};
+		const assumptions = constraints.filter((t) => assumed.has(t)).map(holds);
+		const vacuous = assumptions.includes(false);
+		if (!vacuous) {
+			if (assumptions.includes(null)) return null;
+			const required = constraints.filter((t) => !assumed.has(t)).map(holds);
+			if (required.includes(null)) return null;
+			check.status = required.includes(false) ? 'violated' : 'satisfied';
+		} else check.status = 'satisfied';
+		check.detail = check.status;
 		check.byApp = reasons[0];
+		return vacuous;
 	}
 
 	/** A value without looking for causes (no recursion through `valueAt`). */
@@ -566,6 +585,7 @@ export class Evaluation {
 		const trace = this.satisfiesIn(at.unit.path).find((t) => overlaps(t.at.span, at.span));
 		const byRecord = trace?.byId ? this.source.extracted.byId.get(trace.byId) : undefined;
 		const constraintTexts: string[] = [];
+		const assumed = new Set<string>();
 		let constraintAt: Check['constraintAt'];
 		const values: CheckValue[] = [];
 		const seen = new Set<string>();
@@ -573,6 +593,7 @@ export class Evaluation {
 			const located = this.locate(c);
 			const text = located ? located.text : '';
 			if (text) constraintTexts.push(text);
+			if (c.assumed) assumed.add(text);
 			if (located && !constraintAt) constraintAt = { file: located.unit.path, span: located.span };
 			for (const chain of chainsIn(text)) {
 				if (seen.has(chain)) continue;
@@ -612,13 +633,14 @@ export class Evaluation {
 			span: at.span,
 			...(constraintAt ? { constraintAt } : {})
 		};
+		let vacuous = s.vacuous;
 		if (!s.negated) {
-			this.decideByApp(check, constraintTexts);
+			vacuous = this.decideByApp(check, constraintTexts, assumed) ?? vacuous;
 			this.addSpread(check, constraintTexts);
 		}
 		if (s.constraints.length === 1) addMargin(check);
 		this.nameBySatisfier(check, requirement);
-		check.explanation = explain(check, s.vacuous);
+		check.explanation = explain(check, vacuous);
 		return check;
 	}
 
@@ -766,7 +788,7 @@ export class Evaluation {
 			name: check.name,
 			values: [...values].map(([feature, v]) => {
 				const value: CheckValue = { feature, value: v.shown, ...(v.from ? { from: v.from } : {}) };
-				this.pathOf.set(value, `${part.qualifiedName}::${feature.replace(/\./g, '::')}`);
+				this.pathOf.set(value, `${part.qualifiedName}::${nameSegments(feature).join('::')}`);
 				return value;
 			}),
 			...this.whereChanged(part, [...values.keys()]),
@@ -831,7 +853,7 @@ export class Evaluation {
 
 	/** `feature`'s value in `context` as the app works it out, as a check shows it, and a key to compare. */
 	private partValue(context: string, feature: string): PartValue {
-		const path = `${context}::${feature.replace(/\./g, '::')}`;
+		const path = `${context}::${nameSegments(feature).join('::')}`;
 		const worked = this.appValue(context, feature, 0, { over: [], inherited: false });
 		let shown: Evaluated | null = worked === null ? null : fromValue(worked);
 		let value: Value | null = shown ? worked : null;
@@ -856,7 +878,7 @@ export class Evaluation {
 
 	/** Where a part's check goes: the value it changes (`:>> mass = 70 [g]`), else its declaration. */
 	private whereChanged(part: ElementRecord, features: string[]): { file: string; span: Span } {
-		const firsts = new Set(features.map((f) => f.split('.')[0]!));
+		const firsts = new Set(features.map((f) => nameSegments(f)[0]!));
 		const changed = this.elementsIn(part.path).find(
 			(r) => r.ownerId === part.id && r.name && firsts.has(r.name) && r.redefinesQualified
 		);
@@ -917,7 +939,7 @@ export class Evaluation {
 		if (depth < MAX_INPUT_DEPTH)
 			for (const reference of referencesIn(record.value)) {
 				if (budget.left <= 0) break;
-				const at = `${scope}::${reference.replace(/\./g, '::')}`;
+				const at = `${scope}::${nameSegments(reference).join('::')}`;
 				if (!this.resolves(at)) continue;
 				budget.left--;
 				const from = this.sourceOf(at, depth + 1, budget);
@@ -979,7 +1001,7 @@ export class Evaluation {
 		bindings: TkBinding[],
 		subject: boolean
 	): CheckValue {
-		const segments = chain.split('.');
+		const segments = nameSegments(chain);
 		const candidates: string[] = [];
 		if (context?.qualifiedName) {
 			// `drone.endurance` with drone bound to the satisfying element: its `endurance`.
@@ -1100,9 +1122,6 @@ interface Located {
 
 const overlaps = (a: Span, b: Span) => a.start_byte < b.end_byte && b.start_byte < a.end_byte;
 
-const lastSegment = (qualified: string) =>
-	(qualified.split('::').pop() ?? qualified).replace(/^'|'$/g, '');
-
 interface Collection {
 	name: string;
 	count: number;
@@ -1199,27 +1218,34 @@ const KEYWORDS = new Set([
 	'all'
 ]);
 
+const NAME = String.raw`(?:[A-Za-z_]\w*|'(?:[^'\\]|\\.)*')`;
+/** What an expression is made of: strings, units and numbers, which hold no names, and names. */
+const PIECES = new RegExp(
+	String.raw`"(?:[^"\\]|\\.)*"|\[(?:'(?:[^'\\]|\\.)*'|[^\]'])*\]|\d\w*(?:\.\d\w*)?|(${NAME}(?:\s*(?:\.|::)\s*${NAME})*)(\s*\()?`,
+	'g'
+);
+
+/** The names and chains in an expression as written, quoted names whole, and which are called. */
+function namesIn(expression: string): { name: string; called: boolean }[] {
+	return [...expression.matchAll(PIECES)].flatMap((m) =>
+		m[1] && !KEYWORDS.has(m[1])
+			? [{ name: m[1].replace(/\s*(\.|::)\s*(?=[A-Za-z_'])/g, '$1'), called: !!m[2] }]
+			: []
+	);
+}
+
+const isQualified = (name: string) => name.replace(/'(?:[^'\\]|\\.)*'/g, '').includes('::');
+
 /** The features an expression refers to: chains (`battery.mass`) and names, not calls or units. */
 export function referencesIn(expression: string): string[] {
-	const text = expression.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\[[^\]]*\]/g, '');
-	const out: string[] = [];
-	for (const m of text.matchAll(
-		/(?<![\w:.'])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?![\w.(]|\s*(?:\(|::))/g
-	)) {
-		const reference = m[1]!;
-		if (KEYWORDS.has(reference) || out.includes(reference)) continue;
-		out.push(reference);
-	}
-	return out;
+	const names = namesIn(expression).filter((n) => !n.called && !isQualified(n.name));
+	return [...new Set(names.map((n) => n.name))];
 }
 
 /** Dotted feature chains in an expression (`drone.endurance`), outside strings and unit brackets. */
 export function chainsIn(expression: string): string[] {
-	const text = expression.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\[[^\]]*\]/g, '');
-	const out: string[] = [];
-	for (const m of text.matchAll(/(?<![\w:.'])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+/g))
-		if (!out.includes(m[0])) out.push(m[0]);
-	return out;
+	const names = namesIn(expression).map((n) => n.name);
+	return [...new Set(names.filter((n) => !isQualified(n) && nameSegments(n).length > 1))];
 }
 
 /** The toolkit's JSON for a value, as the app's `Evaluated`. */
