@@ -739,6 +739,11 @@ export function rank(items: readonly PaletteItem[], query: string): PaletteResul
 	return hits.sort((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0));
 }
 
+/** Whether the query is the item's whole label (`Set a limit…` without its dots). */
+function isName(item: PaletteItem, query: string): boolean {
+	return lowerOf(item.label).replace(/…$/, '') === lowerOf(query);
+}
+
 /**
  * The palette's results for a query, grouped in display order. Without a
  * query: the most useful views, then the commands.
@@ -794,12 +799,10 @@ export function search(sources: PaletteSources, query: string): PaletteResult[] 
 	}
 
 	const help = rank(sources.help ?? [], q).slice(0, MAX_HELP);
-	return [
-		...rows,
-		...elements.slice(0, MAX_ELEMENTS),
-		...views,
-		...files,
-		...commands,
-		...help
-	].slice(0, MAX_RESULTS);
+	// A name typed in full comes first, whatever kind of thing it names.
+	const named = (group: PaletteResult[]) => (group.some(({ item }) => isName(item, q)) ? 0 : 1);
+	const groups = [elements.slice(0, MAX_ELEMENTS), views, files, commands].sort(
+		(a, b) => named(a) - named(b)
+	);
+	return [...rows, ...groups.flat(), ...help].slice(0, MAX_RESULTS);
 }

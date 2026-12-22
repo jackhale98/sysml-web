@@ -187,8 +187,15 @@ describe('search', () => {
 				} as never
 			])
 		};
-		const groups = search(s, 'overview').map((r) => r.item.group);
+		const groups = [...new Set(search(s, 'over').map((r) => r.item.group))];
 		expect(groups).toEqual(['elements', 'views', 'files', 'commands']);
+	});
+
+	it('puts a name typed in full first, whatever it names', () => {
+		// "open" is in there too, letter by letter: requirementsByCOmPonENt.
+		const s = sources([element('requirementsByComponent')]);
+		expect(labels(s, 'open requirements')[0]).toBe('Open requirements');
+		expect(labels(s, 'requirements')[0]).toBe('requirementsByComponent');
 	});
 
 	it('caps elements at eight and the total at fifty', () => {

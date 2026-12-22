@@ -249,7 +249,10 @@ test('an API server: connect with a token, open a project, change it and save th
 
 	// A change: a new part definition in the text.
 	await page.getByRole('tab', { name: 'Files' }).click();
-	await page.getByRole('button', { name: 'Garage.sysml', exact: true }).click();
+	await page
+		.getByRole('navigation', { name: 'Explorer' })
+		.getByRole('button', { name: 'Garage.sysml', exact: true })
+		.click();
 	await page.getByRole('button', { name: 'Text', exact: true }).click();
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('Control+Home');
@@ -304,7 +307,10 @@ test('saving after someone else saved merges: theirs comes in, a conflict is dec
 
 	// Here: the car renamed too, differently, and a bike.
 	await page.getByRole('tab', { name: 'Files' }).click();
-	await page.getByRole('button', { name: 'Garage.sysml', exact: true }).click();
+	await page
+		.getByRole('navigation', { name: 'Explorer' })
+		.getByRole('button', { name: 'Garage.sysml', exact: true })
+		.click();
 	await page.getByRole('button', { name: 'Text', exact: true }).click();
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('Control+Home');

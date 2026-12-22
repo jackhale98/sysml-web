@@ -212,7 +212,7 @@ test.describe('installed on an iPhone', () => {
 		await page.getByRole('button', { name: 'Settings' }).click();
 		const settings = page.getByRole('dialog', { name: 'Settings' });
 		await settings.getByRole('tab', { name: 'About' }).click();
-		await expect(settings).toContainText("You're using Tessera as an installed app.");
+		await expect(settings).toContainText('Installed.');
 	});
 });
 
