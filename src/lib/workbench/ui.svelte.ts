@@ -215,6 +215,8 @@ export class WorkbenchUi {
 	addSheet = $state(false);
 	/** What the add sheet starts with, when something asked for a kind or a place. */
 	addKind = $state<AddKind | null>(null);
+	/** What the phone's + button adds in the open view, when that is one kind of thing. */
+	adder = $state.raw<{ label: string; run: () => void } | null>(null);
 	addOwner = $state<string | null>(null);
 	/** True while SysML text is being typed, with the keyboard up. */
 	editingText = $state(false);

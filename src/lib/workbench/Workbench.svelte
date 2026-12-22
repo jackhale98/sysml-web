@@ -408,6 +408,8 @@
 		return info ? !!reportKindOf(info) : !!standardReport(tab.name);
 	});
 
+	/** In a view of one kind of thing the add button adds that. */
+	const viewAdder = $derived(section === 'views' ? ui.adder : null);
 	/** The add button floats over the model and views, but not over text (that has "Edit text"). */
 	const showAdd = $derived(
 		phone &&
@@ -905,9 +907,9 @@
 				<button
 					type="button"
 					class="fab"
-					aria-label="Add an element"
+					aria-label={viewAdder?.label ?? 'Add an element'}
 					aria-haspopup="dialog"
-					onclick={() => (ui.addSheet = true)}
+					onclick={() => (viewAdder ? viewAdder.run() : (ui.addSheet = true))}
 				>
 					<Plus size={24} strokeWidth={2.4} />
 				</button>

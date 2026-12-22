@@ -160,6 +160,16 @@
 		ui.add({ kind: 'requirement', ...(home ? { owner: home.key } : {}) });
 	}
 
+	// On a phone the + button over the table does this, so the toolbar keeps its room.
+	$effect(() => {
+		if (!ui.phone || !requirementRows || !table?.rows.length) return;
+		const adder = { label: 'Add requirement', run: addRequirement };
+		ui.adder = adder;
+		return () => {
+			if (ui.adder === adder) ui.adder = null;
+		};
+	});
+
 	/** An FMEA worksheet of the project: lines can be added, removed and shown as a risk matrix. */
 	const fmea = $derived(
 		table && info && !info.builtin && !isPivot && isFmeaTable(table)
@@ -1000,7 +1010,7 @@
 					<Plus size={14} aria-hidden="true" /> New hazard
 				</button>
 			{/if}
-			{#if requirementRows && table?.rows.length}
+			{#if requirementRows && table?.rows.length && !ui.phone}
 				<button
 					type="button"
 					class="apply add-line"
@@ -2572,14 +2582,8 @@
 			width: auto;
 			height: 2.75rem;
 		}
-		.source,
-		.add-line {
+		.source {
 			height: 2.75rem;
-		}
-		.add-line {
-			flex: none;
-			justify-content: center;
-			min-width: 2.75rem;
 		}
 		.scroll {
 			margin: 0 var(--space-3) var(--space-3);
