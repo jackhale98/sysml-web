@@ -161,6 +161,22 @@ test.describe('on a desktop', () => {
 		await expect(diagram.getByText('Payload', { exact: true })).toBeVisible({ timeout: 20_000 });
 	});
 
+	test('a new view of what the project lacks offers to add the first one', async ({ page }) => {
+		await newProject(page, 'Build bench');
+		await page.getByRole('button', { name: 'New view' }).first().click();
+		const form = page.getByRole('dialog', { name: 'New view' });
+		await expect(form.getByRole('radio', { name: /Requirements table/ })).toBeAttached();
+		await expect(form.getByRole('radio', { name: /State diagram/ })).toHaveCount(0);
+		await expect(form.getByText('No states yet')).toBeVisible();
+		await expectAccessible(page, 'the kinds of view');
+		await form.getByRole('button', { name: 'Add a state definition' }).click();
+		await adding(page).getByLabel('Name', { exact: true }).fill('Modes');
+		await add(page).click();
+		await expect(form.getByRole('radio', { name: /State diagram/ })).toBeAttached({
+			timeout: 20_000
+		});
+	});
+
 	test('a package has no type or more general definition to choose', async ({ page }) => {
 		await newProject(page, 'Build bench');
 		await row(page, 'BuildBench').click();

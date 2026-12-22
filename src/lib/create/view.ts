@@ -5,6 +5,7 @@
  * standard `StandardViewDefinitions`), narrowed by `expose`, as the demo's
  * views are written.
  */
+import type { AddKind } from '#lib/workbench/templates.ts';
 import { docComment, name as sysmlName } from './sysml';
 
 export type ViewGroup = 'tables' | 'diagrams' | 'analysis' | 'reports';
@@ -261,6 +262,67 @@ export interface Target {
 	/** `package`, `part`, `requirement`, `state`, … */
 	kind: string;
 	isDefinition: boolean;
+}
+
+/** What a view of a kind lists or draws, when the project has none of it. */
+export interface Missing {
+	/** `No requirements yet`. */
+	label: string;
+	/** What to add first; nothing when no form makes one. */
+	add?: { kind: AddKind; label: string };
+}
+
+/**
+ * What a kind of view needs that the project has none of (null: it has
+ * something to show, or is a diagram that can be started empty). `elements`
+ * are the project's own.
+ */
+export function missingFor(
+	kind: ViewKind,
+	elements: readonly { kind: string; isDefinition: boolean }[],
+	configurations: number
+): Missing | null {
+	const has = (...kinds: string[]) => elements.some((e) => kinds.includes(e.kind));
+	const need = (there: boolean, what: string, add: AddKind, label: string): Missing | null =>
+		there ? null : { label: `No ${what} yet`, add: { kind: add, label: `Add ${label}` } };
+	switch (kind.id) {
+		case 'requirements':
+		case 'gaps':
+		case 'trace':
+		case 'verification':
+		case 'checks':
+		case 'specification':
+			return need(
+				elements.some((e) => e.kind === 'requirement' && !e.isDefinition),
+				'requirements',
+				'requirement',
+				'a requirement'
+			);
+		case 'bom':
+		case 'interconnection':
+		case 'budget':
+			return need(
+				elements.some((e) => e.kind === 'part' && !e.isDefinition),
+				'parts',
+				'part',
+				'a part'
+			);
+		case 'interfaces':
+		case 'icd':
+			return need(has('port', 'interface', 'connection'), 'ports', 'port', 'a port');
+		case 'states':
+			return need(has('state', 'exhibit'), 'states', 'state def', 'a state definition');
+		case 'actions':
+			return need(has('action', 'perform'), 'actions', 'action def', 'an action definition');
+		case 'sequence':
+			return elements.some((e) => canCover(kind, { qualifiedName: '', ...e }))
+				? null
+				: need(false, 'parts', 'part def', 'a part definition');
+		case 'variants':
+			return configurations ? null : { label: 'No product configurations yet' };
+		default:
+			return null;
+	}
 }
 
 /** Which elements the kind's picker offers. */

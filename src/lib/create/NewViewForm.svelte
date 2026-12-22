@@ -27,7 +27,7 @@
 	} from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import type { Engine } from '#lib/engine/client.ts';
-	import type { Workspace } from '#lib/project/workspace.svelte.ts';
+	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import ColumnChooser from '#lib/workbench/ColumnChooser.svelte';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
 	import { viewTitle } from '#lib/workbench/views.ts';
@@ -42,6 +42,7 @@
 		VIEW_KINDS,
 		canCover,
 		coverPrompt,
+		missingFor,
 		viewKind,
 		viewProblem,
 		type Target,
@@ -84,7 +85,18 @@
 	};
 
 	// The choices, starting from what was asked for.
-	const asked = untrack(() => (initialKind && viewKind(initialKind) ? initialKind : ''));
+	const own = $derived(workspace.elements.filter((e) => !isLibraryFile(e.file)));
+	/** By kind: what it would show, when the project has none of it. */
+	const missing = $derived(
+		new Map(
+			VIEW_KINDS.map(
+				(k) => [k.id, missingFor(k, own, workspace.variability.configurations.length)] as const
+			)
+		)
+	);
+	const asked = untrack(() =>
+		initialKind && viewKind(initialKind) && !missing.get(initialKind) ? initialKind : ''
+	);
 	let kindId = $state(asked);
 	let step = $state(asked ? 1 : 0);
 	let selected = $state<string[]>([]);
@@ -259,12 +271,29 @@
 				<div class="cards">
 					{#each g.kinds as k (k.id)}
 						{@const Icon = ICONS[k.id] ?? Network}
-						<label class="card">
-							<input type="radio" name="{uid}-kind" value={k.id} bind:group={kindId} />
-							<span class="glyph"><Icon size={18} aria-hidden="true" /></span>
-							<strong>{k.label}</strong>
-							<small>{k.description}</small>
-						</label>
+						{@const none = missing.get(k.id)}
+						{#if none}
+							<div class="card missing">
+								<span class="glyph"><Icon size={18} aria-hidden="true" /></span>
+								<strong>{k.label}</strong>
+								<div class="first">
+									<small>{none.label}</small>
+									{#if none.add}
+										{@const first = none.add}
+										<button type="button" onclick={() => ui.add({ kind: first.kind })}>
+											{first.label}
+										</button>
+									{/if}
+								</div>
+							</div>
+						{:else}
+							<label class="card">
+								<input type="radio" name="{uid}-kind" value={k.id} bind:group={kindId} />
+								<span class="glyph"><Icon size={18} aria-hidden="true" /></span>
+								<strong>{k.label}</strong>
+								<small>{k.description}</small>
+							</label>
+						{/if}
 					{/each}
 					{#if g.id === 'tables'}
 						<button type="button" class="card trade" onclick={() => (ui.create = { kind: 'dsm' })}>
@@ -311,7 +340,7 @@
 			label={coverPrompt(kind)}
 			selectable={(e, q) =>
 				canCover(kind, { qualifiedName: q, kind: e.kind, isDefinition: e.isDefinition })}
-			empty="The model has nothing this view can show yet: add it first, in a diagram or the text."
+			empty="Nothing here for this view to show yet."
 		/>
 		{#if kind.optional}
 			<p class="hint">Choose nothing to cover the whole model.</p>
@@ -356,6 +385,41 @@
 <style>
 	legend {
 		width: 100%;
+	}
+	.missing {
+		cursor: default;
+		background: var(--surface-2);
+	}
+	.missing .glyph {
+		opacity: 0.6;
+	}
+	.missing strong {
+		color: var(--text-2);
+	}
+	.first {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-2);
+	}
+	.first button {
+		min-height: 1.75rem;
+		padding: 0 var(--space-2);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		color: var(--text);
+		font: inherit;
+		font-size: var(--text-xs);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	@media (pointer: coarse) {
+		.first button {
+			min-height: 2.75rem;
+			padding: 0 var(--space-3);
+		}
 	}
 	.trade {
 		border-style: dashed;
