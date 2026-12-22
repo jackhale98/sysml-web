@@ -108,7 +108,8 @@ describe('on the demo', { timeout: 60_000 }, () => {
 			'',
 			'RC-004 Propeller guards, RC-006 Hand-over warnings',
 			'RC-003 Navigation integrity monitoring',
-			'RC-003 Navigation integrity monitoring',
+			// The radio: losing the link is found and handled, but no risk control is about it.
+			'',
 			'RC-005 Release height interlock'
 		]);
 		expect(sheet.rowInfo?.[at('drone::battery')]?.controls).toEqual([
@@ -278,10 +279,10 @@ describe('on the demo', { timeout: 60_000 }, () => {
 		const workspace = await openWorkspace(host, demoFiles());
 		const file = 'risk/DesignFmea.sysml';
 		const before = workspace.text(file)!;
-		// The radio's line rated high (severity 9, likelihood 6): its control RC-003 is not verified.
+		// The radio's line rated high (severity 9, likelihood 6), with RC-003, which is not verified.
 		const after = before.replace(
 			'severity = 6; likelihood = 5; detection = 2;',
-			'severity = 9; likelihood = 6; detection = 2;'
+			"severity = 9; likelihood = 6; detection = 2;\n        riskControls = 'RC-003';"
 		);
 		await analysed(workspace, () =>
 			applySteps(workspace, 'Rated', [{ kind: 'patch', path: file, before, after }])

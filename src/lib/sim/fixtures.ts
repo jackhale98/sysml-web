@@ -5,28 +5,28 @@ export const flightModes: StateMachine = {
 	name: 'FlightModes',
 	qualifiedName: 'FlightControl::FlightModes',
 	file: 'behaviour/FlightControl.sysml',
-	line: 19,
+	line: 20,
 	doc: 'Flight modes of the delivery drone. Time matters here: in the air the battery\nruns down, and back on the landing pad it charges until the drone can fly again.',
 	states: [
 		{
 			name: 'entry',
 			label: 'entry',
 			kind: 'initial',
-			line: 30
+			line: 31
 		},
 		{
 			name: 'idle',
 			label: 'idle',
 			kind: 'state',
 			doc: 'On the ground with the motors off. Safe to handle.',
-			line: 32
+			line: 33
 		},
 		{
 			name: 'armed',
 			label: 'armed',
 			kind: 'state',
 			doc: 'On the ground with the motors idling, ready to take off.',
-			line: 33
+			line: 34
 		},
 		{
 			name: 'flying',
@@ -34,14 +34,14 @@ export const flightModes: StateMachine = {
 			kind: 'state',
 			do: 'followFlightPlan',
 			doc: 'Flying the mission under automatic control.',
-			line: 34
+			line: 35
 		},
 		{
 			name: 'flying.entry',
 			label: 'entry',
 			kind: 'initial',
 			parent: 'flying',
-			line: 38
+			line: 39
 		},
 		{
 			name: 'flying.cruising',
@@ -49,28 +49,28 @@ export const flightModes: StateMachine = {
 			kind: 'state',
 			parent: 'flying',
 			doc: 'In the air. Every 5 minutes uses 15 % of the battery.',
-			line: 39
+			line: 40
 		},
 		{
 			name: 'returningHome',
 			label: 'returningHome',
 			kind: 'state',
 			doc: 'Flying back to the depot on its own.',
-			line: 43
+			line: 44
 		},
 		{
 			name: 'landing',
 			label: 'landing',
 			kind: 'state',
 			doc: 'Descending onto the landing pad.',
-			line: 44
+			line: 45
 		},
 		{
 			name: 'charging',
 			label: 'charging',
 			kind: 'state',
 			doc: 'On the landing pad with the charger connected. Every 10 minutes adds 25 %.',
-			line: 45
+			line: 46
 		},
 		{
 			name: 'failsafe',
@@ -78,19 +78,19 @@ export const flightModes: StateMachine = {
 			kind: 'state',
 			entry: 'alertOperator',
 			doc: 'Something is wrong: land at once, where the drone is.',
-			line: 46
+			line: 47
 		}
 	],
 	transitions: [
 		{
 			from: 'entry',
 			to: 'idle',
-			line: 30
+			line: 31
 		},
 		{
 			from: 'flying.entry',
 			to: 'flying.cruising',
-			line: 38
+			line: 39
 		},
 		{
 			name: 'useCharge',
@@ -98,7 +98,7 @@ export const flightModes: StateMachine = {
 			to: 'flying.cruising',
 			trigger: 'after 5 [SI::min]',
 			effect: 'assign stateOfCharge := stateOfCharge - 0.15',
-			line: 40
+			line: 41
 		},
 		{
 			name: 'arm',
@@ -106,56 +106,63 @@ export const flightModes: StateMachine = {
 			to: 'armed',
 			trigger: 'ArmCommand',
 			guard: 'preflightChecksPassed',
-			line: 51
+			line: 52
 		},
 		{
 			name: 'disarm',
 			from: 'armed',
 			to: 'idle',
 			trigger: 'DisarmCommand',
-			line: 52
+			line: 53
 		},
 		{
 			name: 'takeOff',
 			from: 'armed',
 			to: 'flying',
 			trigger: 'TakeOffCommand',
-			line: 53
+			line: 54
+		},
+		{
+			name: 'missionDone',
+			from: 'flying',
+			to: 'returningHome',
+			trigger: 'MissionDone',
+			line: 56
 		},
 		{
 			name: 'commandedReturn',
 			from: 'flying',
 			to: 'returningHome',
 			trigger: 'ReturnHomeCommand',
-			line: 55
+			line: 57
 		},
 		{
 			name: 'linkLost',
 			from: 'flying',
 			to: 'returningHome',
 			trigger: 'LinkLost',
-			line: 56
+			line: 58
 		},
 		{
 			name: 'lowBattery',
 			from: 'flying',
 			to: 'returningHome',
 			trigger: 'when stateOfCharge < returnThreshold',
-			line: 57
+			line: 59
 		},
 		{
 			name: 'overDepot',
 			from: 'returningHome',
 			to: 'landing',
 			trigger: 'ArrivedHome',
-			line: 58
+			line: 60
 		},
 		{
 			name: 'landed',
 			from: 'landing',
 			to: 'charging',
 			trigger: 'TouchDown',
-			line: 59
+			line: 61
 		},
 		{
 			name: 'addCharge',
@@ -163,35 +170,35 @@ export const flightModes: StateMachine = {
 			to: 'charging',
 			trigger: 'after 10 [SI::min]',
 			effect: 'assign stateOfCharge := stateOfCharge + 0.25',
-			line: 60
+			line: 62
 		},
 		{
 			name: 'charged',
 			from: 'charging',
 			to: 'idle',
 			trigger: 'when stateOfCharge >= readyCharge',
-			line: 62
+			line: 64
 		},
 		{
 			name: 'faultInFlight',
 			from: 'flying',
 			to: 'failsafe',
 			trigger: 'FaultDetected',
-			line: 64
+			line: 66
 		},
 		{
 			name: 'faultOnReturn',
 			from: 'returningHome',
 			to: 'failsafe',
 			trigger: 'FaultDetected',
-			line: 65
+			line: 67
 		},
 		{
 			name: 'emergencyLanded',
 			from: 'failsafe',
 			to: 'idle',
 			trigger: 'TouchDown',
-			line: 66
+			line: 68
 		}
 	],
 	variables: [
@@ -209,8 +216,8 @@ export const flightModes: StateMachine = {
 		{
 			name: 'returnThreshold',
 			type: 'Real',
-			value: '0.3',
-			doc: 'Charge needed to fly home plus a 20 % reserve.'
+			value: '0.35',
+			doc: 'Charge needed to fly home (3 km, 15 %) plus a 20 % reserve.'
 		},
 		{
 			name: 'readyCharge',

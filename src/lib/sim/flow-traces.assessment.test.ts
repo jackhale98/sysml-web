@@ -542,6 +542,9 @@ describe('the delivery flight', () => {
 		);
 		expect(ended).toEqual([
 			'prepareFlight',
+			// The included use case: no order given and no steps of its own, so it ends as the
+			// delivery starts.
+			'verifyDropZone',
 			'perform#1.takeOff',
 			'perform#1.flyToDropPoint',
 			'perform#1.descend',

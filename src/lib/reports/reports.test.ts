@@ -162,7 +162,7 @@ describe('specification', () => {
 		)!;
 		expect(satisfied.value[0]!.ref).toMatch(/^system\/DroneArchitecture\.sysml@/);
 		expect(facts(section(doc, 'Parcel delivery'))['Derived into']).toBe(
-			'SYS-001 Flight endurance, SYS-002 Payload capacity, SYS-010 Command and telemetry link, REL-001 Drone reliability'
+			'REL-001 Drone reliability, SYS-001 Flight endurance, SYS-002 Payload capacity, SYS-010 Command and telemetry link'
 		);
 	});
 

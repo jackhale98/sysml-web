@@ -43,7 +43,7 @@ describe('labels', () => {
 	});
 
 	it('wraps a long change trigger between words', () => {
-		const lines = labelLines(flightModes.transitions[8]!);
+		const lines = labelLines(flightModes.transitions[9]!);
 		expect(lines.map((l) => l.map((p) => p.text).join(' '))).toEqual([
 			'when stateOfCharge <',
 			'returnThreshold'

@@ -55,7 +55,7 @@ describe('start', () => {
 			variables: {
 				preflightChecksPassed: null,
 				stateOfCharge: 1,
-				returnThreshold: 0.3,
+				returnThreshold: 0.35,
 				readyCharge: 0.95
 			},
 			time: 0,
@@ -104,7 +104,7 @@ describe('start', () => {
 		});
 		expect(s.enabled[0]).toMatchObject({ ready: true, guardResult: true });
 		// `null` keeps the default.
-		expect(start(flightModes, { returnThreshold: null }).variables.returnThreshold).toBe(0.3);
+		expect(start(flightModes, { returnThreshold: null }).variables.returnThreshold).toBe(0.35);
 		expect(() => start(flightModes, { returnThreshold: [1] })).toThrow(
 			'unsupported variable value [1]'
 		);

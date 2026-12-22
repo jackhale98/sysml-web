@@ -243,7 +243,7 @@ describe('trace and history', () => {
 					transition_name: 'lowBattery'
 				})
 			)
-		).toBe(8);
+		).toBe(9);
 		expect(
 			transitionOf(flightModes, step({ step: 0, from_state: 'entry', to_state: 'idle' }))
 		).toBe(0);

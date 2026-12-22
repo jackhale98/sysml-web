@@ -73,7 +73,7 @@ describe('saving a run', () => {
 				name: 'FlightModes',
 				qualifiedName: 'FlightControl::FlightModes',
 				file: 'behaviour/FlightControl.sysml',
-				line: 19
+				line: 20
 			},
 			source: {
 				project: 'Demo',

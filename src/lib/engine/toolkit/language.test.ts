@@ -41,6 +41,8 @@ describe('language services', () => {
 		expect(refs.map((r) => r.path).sort()).toEqual([
 			// The battery trade study: its options, the evaluation function and the result.
 			...Array<string>(8).fill('analysis/BatteryTrade.sysml'),
+			// The subject of 'Battery protection'.
+			'requirements/SystemRequirements.sysml',
 			'system/Components.sysml',
 			'system/DroneArchitecture.sysml',
 			// The battery variants: `BatteryOption :> Battery` and `standardPack : Battery`.
@@ -56,7 +58,10 @@ describe('language services', () => {
 		const elsewhere = result.changes.filter((c) => c.path === 'analysis/BatteryTrade.sysml');
 		const variants = result.changes.filter((c) => c.path === 'system/DroneConfigurations.sysml');
 		expect(variants).toHaveLength(2);
+		const requirements = files.find((f) => f.path === 'requirements/SystemRequirements.sysml')!;
+		const subject = requirements.text.indexOf('component : Battery;') + 'component : '.length;
 		expect(result.changes.filter((c) => !elsewhere.includes(c) && !variants.includes(c))).toEqual([
+			{ path: requirements.path, from: subject, to: subject + 7, insert: 'Pack' },
 			{ path: 'system/Components.sysml', from: declared, to: declared + 7, insert: 'Pack' },
 			{ path, from: used, to: used + 7, insert: 'Pack' }
 		]);
