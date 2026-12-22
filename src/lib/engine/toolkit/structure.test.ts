@@ -121,4 +121,28 @@ describe('requirements by kind, package and subject', () => {
 		]);
 		expect(host.renderView(files, 'ByKind').rows.map((r) => r[0])).toEqual(['B-1', 'B-2', 'F-1']);
 	});
+
+	it('counts `verify requirement : R` for R, and takes a bound subject’s type from the definition', () => {
+		const files = [
+			{
+				path: 'v.sysml',
+				text: `package V {
+	part def Drone;
+	part drone : Drone;
+	requirement def PowersUp { subject d : Drone; }
+	requirement def Light { subject d : Drone; }
+	requirement light : Light { subject d = drone; }
+	verification def PowerUpTest {
+		subject drone : Drone;
+		objective { verify requirement : PowersUp; verify light; }
+	}
+	view def Reqs { @Reporting::TableRendering { rows = "requirements"; columns = "title; subject; verifiedBy"; } }
+}`
+			}
+		];
+		expect(host.renderView(files, 'Reqs').rows).toEqual([
+			['PowersUp', 'Drone', 'PowerUpTest'],
+			['light', 'Drone', 'PowerUpTest']
+		]);
+	});
 });

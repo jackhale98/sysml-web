@@ -1035,6 +1035,14 @@ implementation as the reference (`docs/interop-tools.md`):
 - **A connection with no ends, and `render` of a part, pass.** `connection c
   : C;` (KerML `validateConnectorRelatedFeatures`) and `view v { render
   somePart; }`. The app reports both (`structure.ts`).
+- **The action graph leaves out an included use case.** `use case a { first
+  start; then include b; then done; }` draws `start → done`
+  (`toGraph({view:'action'})`, 0.10.10 and 0.14.0), and the
+  `IncludeUseCaseUsage` after a `then` has no `memberExtent`. The app draws
+  the step (`diagrams/behavior.ts`, `includes`).
+- **Calculation usages inside a calculation have no result.** `calc def M {
+  in c : Real; calc f : F { in c = c; } f.result }` is undecided, while
+  `F(c)` is worked out. The app shows it as undecided.
 - **A requirement's subject need not come first.** The toolkit accepts a
   requirement (or definition) that declares a stakeholder or actor before
   its subject, or without one (SysML 8.3.21,

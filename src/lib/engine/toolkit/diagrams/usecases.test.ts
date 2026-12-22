@@ -180,4 +180,57 @@ describe('use case view', () => {
 		]);
 		expect(draw(text, 'Nowhere').nodes).toEqual([]);
 	});
+
+	const INCLUDES = `package P {
+		use case observe;
+		use case report;
+		use case cycle { first start; then include observe; then action maintain; then include use case sendReport references report; then done; }
+		use case both { include observe; include use case again ::> P::observe; }
+	}`;
+
+	it('draws an include by what it refers to, however it is written', () => {
+		expect(lines(draw(INCLUDES, null))).toEqual([
+			'both -include-> observe',
+			'cycle -include-> observe',
+			'cycle -include-> report'
+		]);
+	});
+
+	it('shows an included use case as a step of the flow, which the toolkit leaves out', () => {
+		const files = [{ path: 'UseCases.sysml', text: INCLUDES }];
+		host.analyzeProject(files);
+		const g = host.diagram('actions', files, 'cycle');
+		expect(g.nodes.map((n) => [n.label, n.stereotype ?? n.kind])).toEqual([
+			['', 'initial_state'],
+			['maintain', 'action'],
+			['', 'final_state'],
+			['observe', '<<include>>'],
+			['sendReport : report', '<<include>>']
+		]);
+		expect(lines(g)).toEqual([
+			'__initial__ -succession-> observe',
+			'maintain -succession-> sendReport',
+			'observe -succession-> maintain',
+			'sendReport -succession-> __final__'
+		]);
+		const other = [
+			{
+				path: 'UseCases.sysml',
+				text: `package P {
+		use case a; use case b;
+		use case two { first start; then include a; then include b; then done; }
+		use case last { action x; then include a; }
+		use case apart { include use case i references a; action y; first i then y; }
+	}`
+			}
+		];
+		host.analyzeProject(other);
+		expect(
+			['two', 'last', 'apart'].map((scope) => lines(host.diagram('actions', other, scope)))
+		).toEqual([
+			['__initial__ -succession-> a', 'a -succession-> b', 'b -succession-> __final__'],
+			['x -succession-> a'],
+			['i -succession-> y']
+		]);
+	});
 });

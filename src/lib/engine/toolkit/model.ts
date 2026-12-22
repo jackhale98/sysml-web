@@ -259,13 +259,19 @@ export function extractModel(
 	const records: ElementRecord[] = [];
 	const byId = new Map<string, ElementRecord>();
 	const unitByIndex = units;
+	let succession: TkSite | null = null;
 	for (const id of order) {
 		const row = raw.get(id);
 		if (!row) continue;
-		const extent = row.memberExtent as TkSite | null;
+		const metaclass = metaclassOf.get(id) ?? '';
+		// `then include observe;` is a succession and the include it leads to, and the
+		// toolkit places only the first: they share the statement.
+		const extent: TkSite | null =
+			(row.memberExtent as TkSite | null) ??
+			(metaclass === 'IncludeUseCaseUsage' ? succession : null);
 		const unit = extent ? unitByIndex.get(extent.unit) : undefined;
 		if (!extent || !unit) continue;
-		const metaclass = metaclassOf.get(id) ?? '';
+		succession = metaclass === 'SuccessionAsUsage' ? extent : null;
 		if (SKIPPED_METACLASSES.has(metaclass)) continue;
 
 		const declared = typeof row.name === 'string' && row.name ? row.name : effectiveName.get(id);
@@ -450,9 +456,11 @@ export function extractModel(
 	for (const record of records) {
 		if (record.membership !== 'RequirementVerificationMembership') continue;
 		const membershipId = ref(raw.get(record.id)?.['property:owningRelationship']);
-		const requirementId = ref(
-			membershipId ? verifyRows.get(membershipId)?.['derived:verifiedRequirement'] : null
-		);
+		// `verify requirement : R;` verifies what R says, so it counts for R.
+		const requirementId =
+			record.name === null && record.typeIds.length === 1 && byId.has(record.typeIds[0]!)
+				? record.typeIds[0]!
+				: ref(membershipId ? verifyRows.get(membershipId)?.['derived:verifiedRequirement'] : null);
 		const requirement = traceName(requirementId);
 		// The verification case (or definition) the objective belongs to.
 		let owner = record.ownerId ? byId.get(record.ownerId) : undefined;

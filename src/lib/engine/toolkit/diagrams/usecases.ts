@@ -13,8 +13,8 @@
  *   by (`actor operator : Operator` in two use cases is one figure), so it
  *   reads as one person or system taking part in several use cases. An
  *   untyped actor is drawn by its own name.
- * - An `include use case x : X` draws X (also when the view doesn't expose
- *   it) with an «include» arrow from the use case that includes it.
+ * - An `include use case x : X`, or `include x`, draws what it includes
+ *   (also when the view doesn't expose it) with an «include» arrow from the use case that includes it.
  *
  * The scope decides which use cases: a view usage's exposed elements (its
  * filters apply), a package's or a part's (nested ones too), one use case,
@@ -26,6 +26,7 @@ import {
 	type DiagramContext,
 	GraphBuilder,
 	docText,
+	includedUseCase,
 	keywordOf,
 	nameLabel,
 	usageLabel
@@ -94,7 +95,7 @@ class UseCases {
 			const id = this.useCase(u);
 			// What it includes: drawn too, so the arrow has an end.
 			for (const m of this.ctx.members(u).filter(isInclude)) {
-				const target = this.ctx.byId.get(m.typeIds[0] ?? '') ?? m;
+				const target = includedUseCase(this.ctx, m);
 				if (!this.g.drawn.has(target.id) && target.name) {
 					this.useCase(target);
 					queue.push(target);

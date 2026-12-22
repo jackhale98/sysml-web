@@ -254,7 +254,8 @@ const QUALIFIED = String.raw`${NAME}(?:\s*(?:::|\.)\s*${NAME})*`;
 const NAMED = /^(?:'[^']*'|[\w$.:]+)(?:\s*:\s*(?:'[^']*'|[\w$.:]+))?$/;
 /** A reference to a step: `descend`, `drone.deliveryFlight`, `'drop parcel'`. */
 const REFERENCE = new RegExp(`^${QUALIFIED}$`);
-const KEYWORDS = /^(accept|perform|terminate|while|loop|for|then|first|if|else|send|assign)\b/;
+const KEYWORDS =
+	/^(accept|perform|include|terminate|while|loop|for|then|first|if|else|send|assign)\b/;
 
 const unquote = (name: string) => name.replace(/\s+/g, '').replace(/^'(.*)'$/, '$1');
 
@@ -422,10 +423,22 @@ function parseNamedAction(text: string, statement: string): ActionStep[] {
 	return parseStep(rest);
 }
 
-/** `perform a`, `perform action a : A { in x = 1; }`. */
+/** `perform a`, `perform action a : A { in x = 1; }`, and `include u`, which runs a use case the same way. */
 function parsePerform(text: string, statement: string): ActionStep {
-	const rest = text.replace(/^perform\b\s*/, '').replace(/^action\b\s*/, '');
+	const rest = text.replace(/^(perform|include)\b\s*/, '').replace(/^(action|use\s+case)\b\s*/, '');
 	const { head, body } = trailingBlock(rest);
+	// `perform action test references drone.selfTest`: what it refers to, under a name of its own.
+	const named = new RegExp(
+		`^(?:(?:(?::>>|redefines\\b)\\s*)?(${NAME})\\s*)?(?:\\breferences\\s+|::>\\s*)(${QUALIFIED})$`
+	).exec(head);
+	if (named)
+		return {
+			kind: 'perform',
+			text: statement,
+			...(named[1] ? { name: unquote(named[1]) } : {}),
+			target: named[2]!.replace(/\s+/g, ''),
+			steps: body === null ? [] : parseSteps(body)
+		};
 	const reference = new RegExp(`^(${QUALIFIED})$`).exec(head);
 	if (reference) {
 		return {
@@ -519,7 +532,7 @@ function parseOne(text: string, statement: string): ActionStep[] {
 	if (/^accept\b/.test(text)) return [parseAccept(text)];
 	if (/^(while|loop)\b/.test(text)) return [parseLoop(text) ?? { kind: 'other', text: statement }];
 	if (/^for\b/.test(text)) return [parseFor(text) ?? { kind: 'other', text: statement }];
-	if (/^perform\b/.test(text)) return [parsePerform(text, statement)];
+	if (/^(perform|include)\b/.test(text)) return [parsePerform(text, statement)];
 	if (/^(succession\s+)?flow\b/.test(text))
 		return [parseFlow(text, /^succession\b/.test(text)) ?? { kind: 'other', text: statement }];
 	if (/^(first|succession)\b/.test(text)) return [parseSuccession(text, statement)];
@@ -537,12 +550,12 @@ function parseOne(text: string, statement: string): ActionStep[] {
 	if (/^(in|out|inout|attribute|item|ref|part|occurrence|port|redefines)\b|^:>>/.test(text))
 		return [parseFeature(text) ?? { kind: 'declaration', text: statement }];
 	if (
-		/^(subject|actor|objective|stakeholder|return|require|assume|include|requirement|constraint|calc|state|exhibit|allocate|satisfy|connect|connection|interface|bind|binding|comment|metadata|alias|import|enum|individual|snapshot|timeslice|event|use|view|viewpoint|rendering|concern|verify|analysis|verification)\b|^[@#]/.test(
+		/^(subject|actor|objective|stakeholder|return|require|assume|requirement|constraint|calc|state|exhibit|allocate|satisfy|connect|connection|interface|bind|binding|comment|metadata|alias|import|enum|individual|snapshot|timeslice|event|use|view|viewpoint|rendering|concern|verify|analysis|verification)\b|^[@#]/.test(
 			text
 		)
 	)
 		return [{ kind: 'declaration', text: statement }];
-	if (NAMED.test(text) && !/^(accept|perform|terminate|while|loop|for)\b/.test(text))
+	if (NAMED.test(text) && !/^(accept|perform|include|terminate|while|loop|for)\b/.test(text))
 		return [{ kind: 'named', text: statement }];
 	return [{ kind: 'other', text: statement }];
 }

@@ -137,4 +137,18 @@ describe('the steps of an action', () => {
 		});
 		expect(steps[21]).toMatchObject({ from: 'a.x', to: 'b.y', succession: true });
 	});
+
+	it('reads an include, and a perform by reference, as the action they run', () => {
+		expect(
+			parseAction(
+				'then include observe; include use case o references Ctx::observe; include use case p : Pay; perform action test references drone.selfTest; then perform action :>> scan ::> drone.scan;'
+			).map((s) => (s.kind === 'perform' ? [s.name ?? null, s.target, !!s.after] : s.kind))
+		).toEqual([
+			[null, 'observe', true],
+			['o', 'Ctx::observe', false],
+			['p', 'Pay', false],
+			['test', 'drone.selfTest', false],
+			['scan', 'drone.scan', true]
+		]);
+	});
 });

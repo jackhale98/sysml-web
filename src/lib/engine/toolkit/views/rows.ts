@@ -709,13 +709,16 @@ function packageOf(ctx: ViewContext, r: ElementRecord): string {
 
 /** What a requirement is about: the type of its subject (else its name), its own or its definition's. */
 function subjectOf(ctx: ViewContext, r: ElementRecord): string {
+	let named = '';
 	for (const id of [r.id, ...ctx.supers(r.id)]) {
 		const subject = ctx.ownedBy(id).find((f) => f.kind === 'subject');
 		if (!subject) continue;
+		// `subject d = drone;` has the type the definition's subject gives it.
 		const type = ctx.effectiveType(subject);
-		return (type && ctx.nameOf(type)) || subject.name || '';
+		if (type) return ctx.nameOf(type) ?? '';
+		named ||= subject.name ?? '';
 	}
-	return '';
+	return named;
 }
 
 /** The kinds of requirement SysML's own library defines (`Requirements::FunctionalRequirementCheck`, …). */

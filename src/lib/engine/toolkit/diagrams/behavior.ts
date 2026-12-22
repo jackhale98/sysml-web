@@ -12,7 +12,7 @@
 import type { DiagramGraph, NodeKind } from '../../types';
 import { actionText, transitionParts, triggerText } from '../machines';
 import type { ElementRecord } from '../model';
-import { type DiagramContext, GraphBuilder, squash } from './context';
+import { type DiagramContext, GraphBuilder, includedUseCase, squash } from './context';
 import { labelName, toGraph, TkTree, type TkGraphNode } from './tkgraph';
 
 const STATE_SUBJECT = /^(State|ExhibitState)(Definition|Usage)$/;
@@ -110,8 +110,10 @@ class Behavior {
 				);
 			}
 		}
-		if (this.view === 'action') this.decisionBranches(placed);
-		else this.targetTransitions(placed);
+		if (this.view === 'action') {
+			this.decisionBranches(placed);
+			this.includes();
+		} else this.targetTransitions(placed);
 		// Where it starts first, so a layout in model order reads from the start down.
 		const first = (kind: string) => (kind === 'initial_state' ? 0 : 1);
 		this.g.nodes.sort((a, b) => first(a.kind) - first(b.kind));
@@ -182,6 +184,74 @@ class Behavior {
 			.filter(Boolean)
 			.join(' ');
 		return label || null;
+	}
+
+	/**
+	 * The use cases a use case includes are steps of it, and the toolkit's
+	 * action graph leaves them out: `then include x; then done;` goes straight
+	 * to the end. Drawn here, with the successions around them.
+	 */
+	private includes() {
+		// `then action a;` is a succession and the action it leads to: the succession first.
+		const members = this.ctx
+			.members(this.subject)
+			.toSorted(
+				(a, b) =>
+					a.span.start_byte - b.span.start_byte ||
+					+(b.metaclass === 'SuccessionAsUsage') - +(a.metaclass === 'SuccessionAsUsage')
+			);
+		const isInclude = (r: ElementRecord | undefined) => r?.metaclass === 'IncludeUseCaseUsage';
+		if (!members.some(isInclude)) return;
+		for (const r of members.filter(isInclude)) {
+			const target = includedUseCase(this.ctx, r);
+			const name = r.written ?? target.written ?? 'include';
+			const id = this.g.freeId(name, r.qualifiedName);
+			const label = r.written && target !== r ? `${r.written} : ${target.written}` : name;
+			this.g.add({ id, label, kind: 'action', stereotype: '<<include>>' }, r);
+			this.ids.set(r.id, id);
+		}
+		const idOf = (r: ElementRecord | undefined) => (r ? this.ids.get(r.id) : undefined);
+		const named = (written: string) =>
+			written === 'done'
+				? this.g.nodes.find((n) => n.kind === 'final_state')?.id
+				: idOf(members.find((m) => m.written === written));
+		/** The step before, and the includes since it, which the toolkit's edge jumps over. */
+		let step = this.g.nodes.find((n) => n.kind === 'initial_state')?.id;
+		let run: { id: string; by: ElementRecord }[] = [];
+		const join = (target: string | undefined, by: ElementRecord) => {
+			const chain = [...run, ...(target ? [{ id: target, by }] : [])];
+			const over = this.g.edges.findIndex((e) => e.source === step && e.target === target);
+			if (run.length && over >= 0) this.g.edges.splice(over, 1);
+			let from = step;
+			for (const link of run.length ? chain : []) {
+				if (from) this.g.edge(from, link.id, 'succession', null, link.by);
+				from = link.id;
+			}
+			run = [];
+		};
+		for (const [i, r] of members.entries()) {
+			const between = /\bfirst\s+(.+?)\s+then\s+(.+?)\s*$/.exec(r.header);
+			if (r.metaclass === 'SuccessionAsUsage' && between) {
+				const [from, to] = [named(between[1]!), named(between[2]!)];
+				const touches = members.some((m) => isInclude(m) && [from, to].includes(idOf(m)));
+				if (from && to && touches) this.g.edge(from, to, 'succession', null, r);
+			} else if (r.metaclass === 'SuccessionAsUsage') {
+				const next = members[i + 1];
+				if (isInclude(next)) {
+					run.push({ id: idOf(next)!, by: r });
+					continue;
+				}
+				const declared = next?.span.start_byte === r.span.start_byte ? idOf(next) : undefined;
+				const target = declared ?? named(r.header.replace(/^then\s+/, '').trim());
+				join(target, r);
+				step = target ?? step;
+			} else if (idOf(r) && !run.some((x) => x.id === idOf(r))) {
+				join(undefined, r);
+				step = idOf(r);
+			}
+		}
+		const last = members.at(-1);
+		if (last) join(undefined, last);
 	}
 
 	/** A transition's trigger as written, when the toolkit gives no label (`accept when …`). */
