@@ -214,8 +214,8 @@ describe('general view', () => {
 		// the uncertainty library's distributions (five attribute defs and an enum def);
 		// GroundLink's console (a part def and two item defs); and the reliability and fault
 		// tree libraries' 3 and 13. `ComponentRequirement`, the `Safety` marker and the
-		// flight controller's `MissionDone`.
-		expect(definitions).toHaveLength(149);
+		// flight controller's `MissionDone`; and the `SystemDescription` report.
+		expect(definitions).toHaveLength(150);
 		expect(ids(tk)).toEqual(definitions);
 		expect(edges(tk, 'specialization')).toEqual([
 			'Airframe -specialization-> Component',
