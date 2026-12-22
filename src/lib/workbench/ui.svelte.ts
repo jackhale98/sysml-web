@@ -190,8 +190,12 @@ export class WorkbenchUi {
 	 */
 	configuration = $state<string | null>(null);
 
-	/** Open the form for a new element: of a kind, inside an element (`ModelElement.key`). */
-	add(request: { kind?: AddKind; owner?: string } = {}) {
+	/**
+	 * Open the form for a new element: of a kind, inside an element
+	 * (`ModelElement.key`), or to use an element somewhere else.
+	 */
+	add(request: { kind?: AddKind; owner?: string; use?: string } = {}) {
+		this.addUse = request.use ?? null;
 		this.addKind = request.kind ?? null;
 		this.addOwner = request.owner ?? null;
 		this.addSheet = true;
@@ -218,6 +222,8 @@ export class WorkbenchUi {
 	/** What the phone's + button adds in the open view, when that is one kind of thing. */
 	adder = $state.raw<{ label: string; run: () => void } | null>(null);
 	addOwner = $state<string | null>(null);
+	/** The element to use somewhere, when that is what was asked for. */
+	addUse = $state<string | null>(null);
 	/** True while SysML text is being typed, with the keyboard up. */
 	editingText = $state(false);
 	/** On phones, each file shows as a diagram or as text; diagram unless chosen. */

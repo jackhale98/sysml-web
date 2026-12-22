@@ -19,10 +19,12 @@
 		FolderInput,
 		Gauge,
 		Link2,
+		PackagePlus,
 		Plus,
 		Trash2,
 		X
 	} from '@lucide/svelte';
+	import { isUsable } from '#lib/create/reuse.ts';
 	import { conceptFor } from '#lib/learn/concepts.ts';
 	import KindGlyph from '#lib/ui/KindGlyph.svelte';
 	import { familyColor } from '#lib/ui/kinds.ts';
@@ -472,6 +474,11 @@
 				</button>
 			{/if}
 			{#if !isLibraryFile(element.file)}
+				{#if isUsable(element)}
+					<button type="button" class="button" onclick={() => ui.add({ use: element.key })}>
+						<PackagePlus size={15} /> Use in…
+					</button>
+				{/if}
 				<button
 					type="button"
 					class="button"

@@ -78,7 +78,9 @@ The **Overview** shows how many requirements are met and tested, any problems, a
 
 Select anything (in a diagram, a table, the text or the explorer) and the **details panel** shows its values and links; its **?** says what that kind of element is. On a phone, the details slide up from the bottom.
 
-In the explorer’s model tree, each element has a menu: its **⋯** button, a right-click, or a long press on a phone. It can **Add inside** the element, **Duplicate** or **Rename** it, **Move to** another package, part or file, **Move up** or **down** (Alt ↑, Alt ↓), **Show in text**, or **Delete from model** (after saying what else uses it). References follow a rename or a move.
+In the explorer’s model tree, each element has a menu: its **⋯** button, a right-click, or a long press on a phone. It can **Add inside** the element, **Use in** another (put a part into an assembly), **Duplicate** or **Rename** it, **Move to** another package, part or file, **Move up** or **down** (Alt ↑, Alt ↓), **Show in text**, or **Delete from model** (after saying what else uses it). References follow a rename or a move.
+
+**Add** has two tabs. **New** makes something new; **Existing** finds what the project already has, and adds a part of that type, refers to it, or shows it on the open diagram.
 
 Its **Related elements** say what it refers to (its type, what it specializes, satisfies or is connected to), what refers to it, and where it is. Choose one to go to it: a quick answer to “what uses this?”.
 

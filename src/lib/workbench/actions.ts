@@ -200,8 +200,8 @@ export function sourceNow(workspace: Workspace, source: RowSource): RowSource | 
 	if (read === now) return source;
 	const line = lineNow(read, now, source.line);
 	if (line === null && !source.id) return CHANGED_MEANWHILE;
-	const { annotation: _, ...rest } = source;
-	return { ...rest, line: line ?? source.line, read: now };
+	const { element, file, id } = source;
+	return { element, file, line: line ?? source.line, ...(id ? { id } : {}), read: now };
 }
 
 /** Change one table cell: the model value behind it, as a minimal SysML edit. */

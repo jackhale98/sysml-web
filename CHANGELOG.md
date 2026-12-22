@@ -20,11 +20,20 @@ copy you are running.
   filled in, and **Add another** keeps going.
 - Pick a type from the project or the standard library, and its import is
   written with it, in the package that needs it.
+- **Add** also takes what the project already has: find a definition, a part or
+  a requirement by name, then add a part of that type, refer to it, perform,
+  exhibit or satisfy it, or show it on the diagram. **Use in** starts from the
+  part instead, and asks which assembly it goes into. The form says whether one
+  part gets it or every part of that type.
 - **Move to** another package, part or file, and **Move up** or **down**;
   references follow.
 
 ### Organising and reviewing
 
+- A requirement typed by one of SysML's own kinds (`FunctionalRequirementCheck`
+  and the like) shows that kind in the overview and the specification too, as
+  in tables. The demo and the requirements starter use SysML's own list of
+  verification methods.
 - **Sort and group any table** by its columns: requirements by package, kind,
   status or priority, a parts list by type. Groups fold, a table keeps its
   sort and filters while you look elsewhere, and a filtered or sorted table

@@ -27,6 +27,7 @@
 		LayoutGrid,
 		ListTodo,
 		Network,
+		PackagePlus,
 		Pencil,
 		Play,
 		Plus,
@@ -52,6 +53,9 @@
 		undoable
 	} from '#lib/workbench/actions.ts';
 	import AddForm from '#lib/workbench/AddForm.svelte';
+	import AddTabs from '#lib/workbench/AddTabs.svelte';
+	import { isUsable } from '#lib/create/reuse.ts';
+	import ReuseForm from '#lib/create/ReuseForm.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { createElement } from '#lib/create/element.ts';
 	import { shownElement } from '#lib/workbench/addPlaces.ts';
@@ -1592,6 +1596,12 @@
 					icon: Plus,
 					run: () => ui.add({ owner: element.key })
 				});
+			if (isUsable(element))
+				items.push({
+					label: 'Use in…',
+					icon: PackagePlus,
+					run: () => ui.add({ use: element.key })
+				});
 			items.push(
 				{ label: 'Rename', icon: Pencil, shortcut: 'F2', run: () => editing.startRename(id) },
 				{ label: 'Connect…', icon: Cable, shortcut: 'C', run: () => startConnect(id) }
@@ -1821,14 +1831,61 @@
 		focusNode(back);
 	}
 
-	/**
-	 * Put an element's neighbours on the diagram, as one undoable step: a
-	 * saved view gets an `expose` line for each; another diagram adds them in
-	 * the layout file. Hidden ones are shown again. ELK places them.
-	 */
 	async function addConnected(direction: 'out' | 'in' | 'both'): Promise<string | null> {
 		if (!connected) return null;
-		const chosen = chooseNeighbours(connected.list, direction);
+		const error = await showHere(chooseNeighbours(connected.list, direction));
+		if (!error) closeConnected();
+		return error;
+	}
+
+	/** What Add wrote goes where the canvas was clicked, else in the middle, and is selected. */
+	function placeAdded(name: string, target: ModelElement) {
+		popover = null;
+		const rect = host.getBoundingClientRect();
+		const at =
+			lastClick ??
+			flow?.screenToFlowPosition({
+				x: rect.left + rect.width / 2,
+				y: rect.top + rect.height / 2
+			});
+		if (at) pendingPlace = { name: formatName(name), at, until: Date.now() + 8000 };
+		pendingSelect = { name: formatName(name), owner: target.name };
+		lastClick = null;
+	}
+
+	/** The usages drawn as boxes of their own when added to a diagram. */
+	const BOXES: ReadonlySet<string> = new Set([
+		'part',
+		'item',
+		'occurrence',
+		'requirement',
+		'concern',
+		'action',
+		'state',
+		'use case',
+		'verification',
+		'analysis',
+		'constraint'
+	]);
+
+	/** Whether an element of the project that is not on this diagram can be put on it. */
+	function canShowHere(element: ModelElement): boolean {
+		if (isLibrary(element) || element.kind === 'package') return false;
+		// What a box lists in itself has none of its own.
+		if (!element.isDefinition && !BOXES.has(element.kind)) return false;
+		if (nodes.some((n) => n.data.elementKey === element.key)) return false;
+		// An interconnection view draws one element's parts: only a hidden one can come back.
+		return view === 'general' || hiddenHere.some((h) => h.key === element.key);
+	}
+
+	/**
+	 * Put elements on the diagram, as one undoable step: a saved view gets an
+	 * `expose` line for each; another diagram adds them in the layout file.
+	 * Hidden ones are shown again. ELK places them.
+	 */
+	async function showHere(
+		chosen: { element: ModelElement; qualified: string }[]
+	): Promise<string | null> {
 		const keys = new Set(chosen.map((n) => n.element.key));
 		const unhide = hiddenHere.filter((h) => h.key && keys.has(h.key));
 		const rest = chosen.filter((n) => !unhide.some((h) => h.key === n.element.key));
@@ -1857,7 +1914,6 @@
 		});
 		if (error) return error;
 		if (savedView) addedCheck = { keys: [...keys], after };
-		closeConnected();
 		return null;
 	}
 
@@ -2570,31 +2626,46 @@
 				</div>
 			{:else if popover === 'add' && owner && !behavior && !useCaseView}
 				<div class="popover">
-					<AddForm
-						{workspace}
-						{owner}
-						kinds={ownerKinds}
-						onadd={async (element) => {
-							const target = owner;
-							const { name } = element;
-							const { error } = await createElement(workspace, target, element);
-							if (!error) {
-								popover = null;
-								const rect = host.getBoundingClientRect();
-								const at =
-									lastClick ??
-									flow?.screenToFlowPosition({
-										x: rect.left + rect.width / 2,
-										y: rect.top + rect.height / 2
-									});
-								if (at) pendingPlace = { name: formatName(name), at, until: Date.now() + 8000 };
-								pendingSelect = { name: formatName(name), owner: target.name };
-								lastClick = null;
-							}
-							return error;
-						}}
-						oncancel={() => (popover = null)}
-					/>
+					<div class="adding">
+						<AddTabs>
+							{#snippet fresh()}
+								<AddForm
+									{workspace}
+									{owner}
+									kinds={ownerKinds}
+									onadd={async (element) => {
+										const target = owner;
+										const { name } = element;
+										const { error } = await createElement(workspace, target, element);
+										if (!error) placeAdded(name, target);
+										return error;
+									}}
+									oncancel={() => (popover = null)}
+								/>
+							{/snippet}
+							{#snippet existing()}
+								<ReuseForm
+									{workspace}
+									{owner}
+									show={{
+										can: canShowHere,
+										run: async (element) => {
+											const error = await showHere([
+												{ element, qualified: qualifiedName(element, owners) }
+											]);
+											if (!error) popover = null;
+											return error;
+										}
+									}}
+									onadded={(created, name) => {
+										if (name) placeAdded(name, owner);
+										else popover = null;
+									}}
+									oncancel={() => (popover = null)}
+								/>
+							{/snippet}
+						</AddTabs>
+					</div>
 				</div>
 			{:else if popover === 'rename' && selected}
 				<form
@@ -2978,6 +3049,23 @@
 		display: flex;
 		justify-content: flex-end;
 		margin-top: var(--space-2);
+	}
+	.adding {
+		width: min(22rem, 100%);
+		max-height: min(38rem, 70dvh);
+		padding: var(--space-3);
+		overflow-y: auto;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--surface);
+		box-shadow: var(--shadow-lg);
+	}
+	/* The card is around the tabs, not the form in them. */
+	.adding :global(form.add-form) {
+		width: 100%;
+		padding: 0;
+		border: 0;
+		box-shadow: none;
 	}
 	/* The SysML diagram frame label: name in a box with a cut corner. */
 	.frame {

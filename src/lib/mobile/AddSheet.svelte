@@ -4,7 +4,12 @@
 	import type { ModelElement } from '#lib/project/elements.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
 	import { createElement } from '#lib/create/element.ts';
+	import { modelContext } from '#lib/diagram/modelContext.ts';
+	import ElementList from '#lib/create/ElementList.svelte';
+	import { definitionOf, placesFor } from '#lib/create/reuse.ts';
+	import ReuseForm from '#lib/create/ReuseForm.svelte';
 	import AddForm from '#lib/workbench/AddForm.svelte';
+	import AddTabs from '#lib/workbench/AddTabs.svelte';
 	import { addPlaces } from '#lib/workbench/addPlaces.ts';
 	import { addableIn, type AddKind } from '#lib/workbench/templates.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
@@ -29,6 +34,10 @@
 		owner: null,
 		kind: null
 	});
+	/** What to use somewhere, and whether where is still to be chosen. */
+	let using = $state.raw<ElementPlace | null>(null);
+	let choosing = $state(false);
+	const used = $derived(using && elementAt(workspace.tree, using));
 	const choice = $derived(
 		addPlaces(workspace.elements, workspace.tree, {
 			...asked,
@@ -48,9 +57,13 @@
 		if (!ui.addSheet) return;
 		untrack(() => {
 			asked = { owner: ui.addOwner, kind: ui.addKind };
+			const use = workspace.elements.find((e) => e.key === ui.addUse);
+			using = use ? placeOf(workspace.tree, use) : null;
+			choosing = !!use && !ui.addOwner;
 			goTo(choice.start);
 			ui.addOwner = null;
 			ui.addKind = null;
+			ui.addUse = null;
 		});
 	});
 	/** Opened before the model was read: where it goes is known once it is. */
@@ -61,11 +74,29 @@
 			: choice.places
 	);
 
+	const ctx = $derived(modelContext(workspace));
+	/** What is added to a definition is in everything of that type; to a usage, in that one. */
+	const definition = $derived(owner && definitionOf(owner, ctx));
+	const title = $derived(used ? `Use ${used.label} in` : 'Add an element');
+
 	const describe = (e: ModelElement) => `${e.label} (${keywordOf(e.kind, e.isDefinition)})`;
 </script>
 
 {#snippet form()}
-	{#if !owner}
+	{#if used && choosing}
+		<ElementList
+			items={(query) => placesFor(used, query, ctx)}
+			label="Find where to use it"
+			empty={(q) =>
+				q
+					? `Nothing called “${q}” can use ${used.label}.`
+					: `Nothing in the project can use ${used.label} yet.`}
+			onpick={({ element }) => {
+				choosing = false;
+				goTo(element);
+			}}
+		/>
+	{:else if !owner}
 		<p class="none">
 			{workspace.state.phase === 'ready'
 				? 'Add a file with a package first.'
@@ -83,34 +114,62 @@
 				{/each}
 			</select>
 		</label>
+		{#if owner.isDefinition && owner.kind !== 'package'}
+			<p class="who">Every {owner.label} gets it.</p>
+		{:else if definition}
+			<p class="who">
+				Only {owner.label} gets it.
+				<button type="button" onclick={() => goTo(definition)}
+					>Add to every {definition.label}</button
+				>
+			</p>
+		{/if}
 		{#key round}
-			<AddForm
-				{workspace}
-				{owner}
-				kinds={addableIn(owner)}
-				initialKind={asked.kind ?? undefined}
-				preview={!ui.phone}
-				more
-				onadd={async (element, another) => {
-					const result = await createElement(workspace, owner, element);
-					if (result.error !== null) return result.error;
-					if (!another) ui.addSheet = false;
-					const show = result.created.then((e) => e && ui.reveal(e.key));
-					// The next one's ID follows this one's, once the model has read it.
-					if (another) await show;
-					return null;
-				}}
-				oncancel={() => (ui.addSheet = false)}
-			/>
+			<AddTabs start={used ? 'existing' : 'new'}>
+				{#snippet fresh()}
+					<AddForm
+						{workspace}
+						{owner}
+						kinds={addableIn(owner)}
+						initialKind={asked.kind ?? undefined}
+						preview={!ui.phone}
+						more
+						onadd={async (element, another) => {
+							const result = await createElement(workspace, owner, element);
+							if (result.error !== null) return result.error;
+							if (!another) ui.addSheet = false;
+							const show = result.created.then((e) => e && ui.reveal(e.key));
+							// The next one's ID follows this one's, once the model has read it.
+							if (another) await show;
+							return null;
+						}}
+						oncancel={() => (ui.addSheet = false)}
+					/>
+				{/snippet}
+				{#snippet existing()}
+					<ReuseForm
+						{workspace}
+						{owner}
+						kind={asked.kind ?? undefined}
+						element={used}
+						preview={!ui.phone}
+						onadded={(created) => {
+							ui.addSheet = false;
+							void created.then((e) => ui.reveal((e ?? owner).key));
+						}}
+						oncancel={() => (ui.addSheet = false)}
+					/>
+				{/snippet}
+			</AddTabs>
 		{/key}
 	{/if}
 {/snippet}
 
 {#if ui.phone}
-	<Sheet bind:open={ui.addSheet} label="Add an element">
+	<Sheet bind:open={ui.addSheet} label={title}>
 		{@render form()}
 		<!-- Things made of several elements have guided forms of their own. -->
-		<div class="forms">
+		<div class="forms" hidden={!!used}>
 			<span>Or make</span>
 			{#each [['fmea', 'An FMEA'], ['hazard', 'A hazard'], ['trade', 'A trade study']] as const as [kind, label] (kind)}
 				<button
@@ -124,7 +183,7 @@
 		</div>
 	</Sheet>
 {:else}
-	<SheetDialog bind:open={ui.addSheet} title="Add an element" size="sm">
+	<SheetDialog bind:open={ui.addSheet} {title} size="sm">
 		{@render form()}
 	</SheetDialog>
 {/if}
@@ -147,32 +206,56 @@
 		color: var(--text);
 	}
 	/* The form sits in the sheet rather than floating as a card. */
-	.owner ~ :global(form.add-form) {
+	.owner ~ :global([role='tabpanel'] form.add-form) {
 		width: 100%;
 		padding: 0 var(--space-1);
 		border: 0;
 		box-shadow: none;
 		background: transparent;
 	}
-	.owner ~ :global(form.add-form input),
-	.owner ~ :global(form.add-form select) {
+	.owner ~ :global([role='tabpanel'] form.add-form input),
+	.owner ~ :global([role='tabpanel'] form.add-form select) {
 		height: 3rem;
 		border-radius: var(--radius-md);
 	}
-	.owner ~ :global(form.add-form textarea) {
+	.owner ~ :global([role='tabpanel'] form.add-form textarea) {
 		border-radius: var(--radius-md);
 	}
-	.owner ~ :global(form.add-form .buttons button) {
+	.owner ~ :global([role='tabpanel'] form.add-form .buttons button) {
 		height: 3rem;
 		flex: 1;
 		border-radius: var(--radius-md);
 	}
-	.owner ~ :global(form.add-form .where) {
+	.owner ~ :global([role='tabpanel'] form.add-form .where) {
 		display: none;
+	}
+	.who {
+		margin: calc(-1 * var(--space-1)) 0 var(--space-3);
+		padding: 0 var(--space-1);
+		color: var(--text-2);
+		font-size: var(--text-sm);
+	}
+	.who button {
+		min-height: 1.75rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--accent);
+		font: inherit;
+		font-weight: 560;
+		cursor: pointer;
+	}
+	@media (pointer: coarse) {
+		.who button {
+			min-height: 2.75rem;
+		}
 	}
 	.none {
 		padding: var(--space-4) var(--space-2);
 		color: var(--text-2);
+	}
+	.forms[hidden] {
+		display: none;
 	}
 	.forms {
 		display: flex;

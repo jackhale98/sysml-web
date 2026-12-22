@@ -16,6 +16,7 @@
 		ListChecks,
 		Network,
 		Play,
+		PackagePlus,
 		Plus,
 		Scale,
 		PenLine,
@@ -25,6 +26,7 @@
 		Trash2,
 		TriangleAlert
 	} from '@lucide/svelte';
+	import { isUsable } from '#lib/create/reuse.ts';
 	import NodeMenu, { type MenuItem } from '#lib/diagram/NodeMenu.svelte';
 	import { longPress } from '#lib/mobile/press.ts';
 	import type { ModelElement, TreeNode } from '#lib/project/elements.ts';
@@ -288,6 +290,12 @@
 				label: 'Add inside…',
 				icon: Plus,
 				run: then(() => ui.add({ owner: element.key }))
+			});
+		if (editable && isUsable(element))
+			items.push({
+				label: 'Use in…',
+				icon: PackagePlus,
+				run: then(() => ui.add({ use: element.key }))
 			});
 		if (editable)
 			items.push(
