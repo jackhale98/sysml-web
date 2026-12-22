@@ -172,16 +172,18 @@ test.describe('on a desktop', () => {
 		await openDemo(page);
 		await views(page).getByRole('button', { name: 'FMEA worksheet', exact: true }).click();
 		const sheet = page.getByRole('region', { name: 'FMEA worksheet view' });
-		const row = sheet.locator('tbody tr').filter({ hasText: 'Command link lost' });
+		const row = sheet.locator('tbody tr').filter({ hasText: 'Satellite position lost or wrong' });
 		await expect(row).toContainText('RC-003 Navigation integrity monitoring', { timeout: 15_000 });
 		await expect(row).toContainText('Not verified');
 		await expect(sheet.locator('tbody tr').filter({ hasText: 'Thermal runaway' })).toContainText(
 			'Verified'
 		);
 
-		await row.getByRole('button', { name: 'drone::radio', exact: true }).click();
+		await row.getByRole('button', { name: 'drone::gnss', exact: true }).click();
 		const inspector = page.getByRole('complementary', { name: 'Inspector' });
-		const line = inspector.getByRole('article', { name: 'FMEA line Command link lost' });
+		const line = inspector.getByRole('article', {
+			name: 'FMEA line Satellite position lost or wrong'
+		});
 		await expect(line).toContainText('Not verified yet', { timeout: 15_000 });
 		await expect(line).toContainText('Implemented by navigationIntegrityMonitor');
 		await expect(line).toContainText('proposed');
