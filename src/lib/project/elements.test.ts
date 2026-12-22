@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Analysis, Span } from '#lib/engine/types.ts';
-import { buildTree, byteToUtf16, collectElements, elementAt, utf16ToByte } from './elements';
+import type { ModelElement } from './elements';
+import {
+	buildTree,
+	byteToUtf16,
+	collectElements,
+	elementAt,
+	elementOfRow,
+	utf16ToByte
+} from './elements';
 
 const span = (start_byte: number, end_byte: number): Span => ({
 	start_row: 1,
@@ -65,5 +73,31 @@ describe('elements', () => {
 		const text = 'a°b';
 		expect(utf16ToByte(text, 2)).toBe(3);
 		expect(byteToUtf16(text, 3)).toBe(2);
+	});
+});
+
+describe('the element a table row is about', () => {
+	const element = (name: string, row: number): ModelElement => ({
+		key: `a.sysml@${row}`,
+		name,
+		label: name,
+		kind: 'requirement',
+		isDefinition: false,
+		parent: null,
+		typeRef: null,
+		shortName: null,
+		doc: null,
+		multiplicity: null,
+		value: null,
+		file: 'a.sysml',
+		span: { ...span(0, 1), start_row: row }
+	});
+	const inFile = [element('mass', 3), element('mass', 8), element('range', 9)];
+
+	it('is the one on the row’s line when names repeat', () => {
+		expect(elementOfRow({ element: 'B::mass', line: 8 }, inFile)?.key).toBe('a.sysml@8');
+		expect(elementOfRow({ element: 'A::mass', line: 3 }, inFile)?.key).toBe('a.sysml@3');
+		expect(elementOfRow({ element: "B::'range'", line: 1 }, inFile)?.key).toBe('a.sysml@9');
+		expect(elementOfRow({ element: '', line: 9 }, inFile)?.key).toBe('a.sysml@9');
 	});
 });

@@ -124,7 +124,8 @@ export function interconnectionView(ctx: DiagramContext, scope: string): Diagram
 			target.node,
 			kind,
 			edgeLabel(e.kind, e.label, source, target),
-			undefined,
+			// Where it is written, so the diagram can remove that very statement.
+			ctx.byId.get(e.id?.split('~').pop() ?? ''),
 			portsOf(source, target)
 		);
 		if (kind === 'binding') continue;
@@ -169,7 +170,7 @@ export function interconnectionView(ctx: DiagramContext, scope: string): Diagram
 		if (!kind || !written) continue;
 		const [a, b] = written.map((path) => endByPath(g, path));
 		if (!a || !b || a.node === b.node) continue;
-		g.edge(a.node, b.node, kind, edgeLabel(kind, c.written, a, b), undefined, portsOf(a, b));
+		g.edge(a.node, b.node, kind, edgeLabel(kind, c.written, a, b), c, portsOf(a, b));
 	}
 	return g.graph();
 }

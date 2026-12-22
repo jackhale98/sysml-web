@@ -85,12 +85,19 @@ export function connectorEdges(ctx: DiagramContext, g: GraphBuilder, connectors:
 		if (derivation) {
 			const original = named.find((e) => !e.derived)?.node;
 			for (const e of named)
-				if (e.derived && e.node && original) g.edge(e.node, original, 'dependency', '<<derive>>');
+				if (e.derived && e.node && original)
+					g.edge(e.node, original, 'dependency', '<<derive>>', c);
 			continue;
 		}
 		for (const e of rest) {
 			if (first.node && e.node)
-				g.edge(first.node, e.node, c.kind === 'allocation' ? 'allocate' : 'connection', c.written);
+				g.edge(
+					first.node,
+					e.node,
+					c.kind === 'allocation' ? 'allocate' : 'connection',
+					c.written,
+					c
+				);
 		}
 	}
 }

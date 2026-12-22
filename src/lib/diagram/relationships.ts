@@ -6,8 +6,9 @@
  * `EditStep`s that `applySteps` (workbench/actions.ts) runs as one undoable
  * change.
  */
-import type { Analysis, EdgeKind, Span } from '#lib/engine/types.ts';
-import { byteToUtf16, type ModelElement } from '#lib/project/elements.ts';
+import type { Analysis, EdgeKind, Span, TraceLink } from '#lib/engine/types.ts';
+import { byteToUtf16, elementAt, utf16ToByte, type ModelElement } from '#lib/project/elements.ts';
+import { displayReference } from '#lib/project/names.ts';
 import type { EditStep } from '#lib/workbench/actions.ts';
 import { formatName } from '#lib/workbench/templates.ts';
 import { readHeader } from '#lib/engine/toolkit/header.ts';
@@ -18,6 +19,7 @@ import {
 	portsOf,
 	qualifiedName,
 	referenceFrom,
+	resolveWritten,
 	topOf,
 	usagePath,
 	type Owners,
@@ -28,7 +30,6 @@ import {
 	insertIntoBody,
 	insertLineAfter,
 	matchBrace,
-	referencePattern,
 	removeStatement,
 	simpleName
 } from './textpatch.ts';
@@ -591,6 +592,52 @@ function specializationsOf(element: ModelElement, text: string): string[] {
 		.map((t) => text.slice(t.start, t.end));
 }
 
+/** A satisfy or verify statement, with the file it is written in. */
+type WrittenLink = TraceLink & { file: string };
+
+/** The satisfy or verify statements of `requirement`, by its resolved id (by name in a model without ids). */
+function linksOf(
+	kind: 'satisfy' | 'verify',
+	requirement: ModelElement,
+	ctx: ModelContext
+): WrittenLink[] {
+	return ctx.analyses.flatMap(({ model }) =>
+		(kind === 'satisfy' ? model.satisfactions : model.verifications)
+			.filter((l) =>
+				l.requirement_id && requirement.id
+					? l.requirement_id === requirement.id
+					: !l.requirement_id &&
+						!requirement.id &&
+						simpleName(l.requirement) === simpleName(requirement.name)
+			)
+			.map((l) => ({ ...l, file: model.file }))
+	);
+}
+
+/** Take the statement written at `span` out of its file. */
+function removalAt(
+	written: { file: string; span: Pick<Span, 'start_byte' | 'end_byte'> },
+	label: string,
+	ctx: ModelContext
+): Plan | string {
+	const text = ctx.textOf(written.file);
+	if (text === undefined) return `${written.file} is not in the project.`;
+	const from = byteToUtf16(text, written.span.start_byte);
+	const to = byteToUtf16(text, written.span.end_byte);
+	return {
+		label,
+		statement: text.slice(from, to),
+		steps: [
+			{ kind: 'patch', path: written.file, before: text, after: removeStatement(text, from, to) }
+		]
+	};
+}
+
+/** The one item of a list that has just one: what is ambiguous is never removed. */
+function single<T>(list: T[]): T | undefined {
+	return list.length === 1 ? list[0] : undefined;
+}
+
 /** The statement behind a drawn edge, and how to remove it; a message when there is none. */
 export function planEdgeRemoval(
 	kind: EdgeKind,
@@ -598,22 +645,9 @@ export function planEdgeRemoval(
 	source: ModelElement,
 	target: ModelElement,
 	ctx: ModelContext,
-	/** Where the edge's own element is written, when it is one (an actor parameter, an include). */
-	written?: { file: string; start_byte: number }
+	/** Where the edge's own element is written, when it is one (a connection, a part, an include). */
+	written?: { file: string; start_byte: number; end_byte?: number }
 ): Plan | string {
-	const patchSpan = (element: { file: string; span: Span }, what: string): Plan | string => {
-		const text = ctx.textOf(element.file);
-		if (text === undefined) return `${element.file} is not in the project.`;
-		const from = byteToUtf16(text, element.span.start_byte);
-		const to = byteToUtf16(text, element.span.end_byte);
-		return {
-			label: what,
-			statement: text.slice(from, to),
-			steps: [
-				{ kind: 'patch', path: element.file, before: text, after: removeStatement(text, from, to) }
-			]
-		};
-	};
 	/** A named element's removal, by the engine. */
 	const removeElement = (element: ModelElement, what: string): Plan | string => {
 		const text = ctx.textOf(element.file);
@@ -628,35 +662,52 @@ export function planEdgeRemoval(
 		};
 	};
 	const plainLabel = label?.replace(/^<<(.*)>>$/, '$1') ?? null;
+	/** The element the edge draws, when it has a name. */
+	const drawn = written
+		? ctx.elements.find((e) => e.key === `${written.file}@${written.start_byte}`)
+		: undefined;
+	/** What the edge draws, removed where it is written: by the engine when it has a name. */
+	const removeWritten = (what: string): Plan | string | null => {
+		if (drawn) return removeElement(drawn, what);
+		if (written?.end_byte === undefined) return null;
+		const span = { start_byte: written.start_byte, end_byte: written.end_byte };
+		return removalAt({ file: written.file, span }, what, ctx);
+	};
+	const resolve = (reference: string, host: ModelElement | undefined) =>
+		resolveWritten(reference, host, ctx.elements, ctx.owners, ctx.textOf);
 	switch (kind) {
 		case 'satisfy':
 		case 'verify': {
-			const links = ctx.analyses.flatMap((a) =>
-				(kind === 'satisfy' ? a.model.satisfactions : a.model.verifications).map((l) => ({
-					...l,
-					file: a.model.file
-				}))
-			);
-			const link = links.find(
-				(l) =>
-					simpleName(l.requirement) === simpleName(target.name) &&
-					simpleName(l.by.split('.').pop() ?? '') === simpleName(source.name)
+			const link = linksOf(kind, target, ctx).find((l) =>
+				l.by_id && source.id
+					? l.by_id === source.id
+					: !l.by_id &&
+						!source.id &&
+						simpleName(l.by.split('.').pop() ?? '') === simpleName(source.name)
 			);
 			if (!link) return `The ${kind} statement for ${target.label} was not found.`;
-			return patchSpan(
+			return removalAt(
 				link,
 				kind === 'satisfy'
 					? `${source.label} no longer satisfies ${target.label}`
-					: `${source.label} no longer verifies ${target.label}`
+					: `${source.label} no longer verifies ${target.label}`,
+				ctx
 			);
 		}
 		case 'composition': {
+			const members = ctx.elements.filter((e) => ctx.owners.get(e.key)?.key === source.key);
 			const part = target.isDefinition
-				? ctx.elements.find(
-						(e) =>
-							ctx.owners.get(e.key)?.key === source.key &&
-							(e.name === plainLabel || simpleName(e.typeRef ?? '') === target.name)
-					)
+				? (drawn ??
+					single(members.filter((e) => e.name === plainLabel)) ??
+					single(
+						members.filter(
+							(e) =>
+								!e.isDefinition &&
+								isStructure(e) &&
+								e.typeRef &&
+								resolve(e.typeRef, source)?.key === target.key
+						)
+					))
 				: target;
 			if (!part) return `The part of ${source.label} was not found.`;
 			return removeElement(part, `Removed ${part.label} from ${source.label}`);
@@ -665,68 +716,74 @@ export function planEdgeRemoval(
 			const text = ctx.textOf(source.file);
 			if (text === undefined) return `${source.file} is not in the project.`;
 			const generals = specializationsOf(source, text);
-			const kept = generals.filter((g) => simpleName(g) !== simpleName(target.name));
-			if (kept.length === generals.length)
-				return `${source.label} does not declare :> ${target.label} itself.`;
+			const alike = generals.filter((g) => simpleName(g) === simpleName(target.name));
+			if (!alike.length) return `${source.label} does not declare :> ${target.label} itself.`;
+			const host = ctx.owners.get(source.key);
+			const meant = single(alike.filter((g) => resolve(g, host)?.key === target.key));
+			// Another definition of that name, or one it can't tell: never guess.
+			if (!meant)
+				return `Which :> ${target.label} of ${source.label} this line is can’t be told; change it in the text.`;
+			const kept = generals.filter((g) => g !== meant);
 			return {
 				label: `${source.label} no longer specializes ${target.label}`,
-				statement: `:> ${target.name}`,
+				statement: `:> ${meant}`,
 				steps: [
 					{ kind: 'declaration', path: source.file, element: source, set: { specializes: kept } }
 				]
 			};
 		}
 		case 'connection': {
+			const what = `Disconnected ${source.label} from ${target.label}`;
+			const own = removeWritten(what);
+			if (own) return own;
 			const owner = connectionOwner(source, target, ctx.owners);
-			if (plainLabel && owner) {
-				const named = ctx.elements.find(
-					(e) => e.name === plainLabel && ctx.owners.get(e.key)?.key === owner.key
-				);
-				if (named) return removeElement(named, `Disconnected ${source.label} from ${target.label}`);
-			}
 			if (!owner) return 'This connection is not written in a part.';
-			const text = ctx.textOf(owner.file) ?? '';
-			const a = referencePattern(relativePath(source, owner, ctx.owners));
-			const b = referencePattern(relativePath(target, owner, ctx.owners));
-			const end = (x: string) => `${x}\\.[\\w']+`;
-			const pattern = new RegExp(
-				`(?:interface\\b[^;{]*?|connection\\b[^;{]*?)?\\bconnect\\s+(?:${end(a)}\\s+to\\s+${end(b)}|${end(b)}\\s+to\\s+${end(a)})\\s*;`
+			const members = ctx.elements.filter((e) => ctx.owners.get(e.key)?.key === owner.key);
+			const named = plainLabel ? single(members.filter((e) => e.name === plainLabel)) : undefined;
+			if (named) return removeElement(named, what);
+			// The only connection in there between the two, whichever way round.
+			const a = relativePath(source, owner, ctx.owners);
+			const b = relativePath(target, owner, ctx.owners);
+			const at = (path: string, end: string) => end === path || end.startsWith(`${path}.`);
+			const between = ctx.analyses.flatMap(({ model }) =>
+				model.file !== owner.file
+					? []
+					: (model.connections ?? []).filter(
+							(c) =>
+								c.span.start_byte >= owner.span.start_byte &&
+								c.span.end_byte <= owner.span.end_byte &&
+								((at(a, c.source) && at(b, c.target)) || (at(b, c.source) && at(a, c.target)))
+						)
 			);
-			const at = findStatement(
-				text,
-				pattern,
-				byteToUtf16(text, owner.span.start_byte),
-				byteToUtf16(text, owner.span.end_byte)
-			);
-			if (!at) return 'This connection is not written as a single statement.';
-			return {
-				label: `Disconnected ${source.label} from ${target.label}`,
-				statement: text.slice(at[0], at[1]),
-				steps: [
-					{ kind: 'patch', path: owner.file, before: text, after: removeStatement(text, ...at) }
-				]
-			};
+			const found = single(between);
+			if (!found)
+				return between.length
+					? `${source.label} and ${target.label} have several connections; remove the one you mean in the text.`
+					: 'This connection is not written as a single statement.';
+			return removalAt({ file: owner.file, span: found.span }, what, ctx);
 		}
 		case 'allocate': {
-			const a = referencePattern(source.name);
-			const b = referencePattern(target.name);
-			const pattern = new RegExp(
-				`\\ballocate\\s+(?:[\\w']+\\.)*${a}\\s+to\\s+(?:[\\w']+\\.)*${b}\\s*;`
-			);
-			for (const e of ctx.elements) {
-				if (e.kind !== 'package' || isLibrary(e) || ctx.owners.has(e.key)) continue;
-				const text = ctx.textOf(e.file) ?? '';
-				const at = findStatement(text, pattern);
-				if (!at) continue;
-				return {
-					label: `${source.label} is no longer allocated to ${target.label}`,
-					statement: text.slice(at[0], at[1]),
-					steps: [
-						{ kind: 'patch', path: e.file, before: text, after: removeStatement(text, ...at) }
-					]
-				};
+			const what = `${source.label} is no longer allocated to ${target.label}`;
+			const own = removeWritten(what);
+			if (own) return own;
+			const found: { file: string; span: { start_byte: number; end_byte: number } }[] = [];
+			for (const file of new Set(ctx.elements.filter((e) => !isLibrary(e)).map((e) => e.file))) {
+				const text = ctx.textOf(file) ?? '';
+				const pattern = /\ballocate\s+([^;{}]+?)\s+to\s+([^;{}]+?)\s*;/;
+				for (let at = findStatement(text, pattern); at; at = findStatement(text, pattern, at[1])) {
+					const ends = pattern.exec(text.slice(...at))!;
+					const span = { start_byte: utf16ToByte(text, at[0]), end_byte: utf16ToByte(text, at[1]) };
+					const host = elementAt(ctx.elements, file, span.start_byte);
+					if (
+						resolve(ends[1]!, host)?.key === source.key &&
+						resolve(ends[2]!, host)?.key === target.key
+					)
+						found.push({ file, span });
+				}
 			}
-			return 'The allocate statement was not found.';
+			const statement = found[0];
+			if (!statement) return 'The allocate statement was not found.';
+			return removalAt(statement, what, ctx);
 		}
 		case 'actor':
 		case 'include': {
@@ -734,7 +791,7 @@ export function planEdgeRemoval(
 			const owner = kind === 'actor' ? target : source;
 			const other = kind === 'actor' ? source : target;
 			const member =
-				(written && ctx.elements.find((e) => e.key === `${written.file}@${written.start_byte}`)) ||
+				drawn ??
 				ctx.elements.find(
 					(e) =>
 						ctx.owners.get(e.key)?.key === owner.key &&
@@ -807,41 +864,30 @@ export function planNewVerification(
 /**
  * Take a `satisfy … by …;` or `verify …;` out of the model: the statement
  * that links `requirement` to `by` (as the requirement's trace lists it,
- * `drone.flightController` or `enduranceFlightTest`).
+ * `drone.flightController` or `enduranceFlightTest`), whose element id is
+ * `byId` when the trace resolved it.
  */
 export function planLinkRemoval(
 	kind: 'satisfy' | 'verify',
 	requirement: ModelElement,
 	by: string,
-	ctx: ModelContext
+	ctx: ModelContext,
+	byId?: string
 ): Plan | string {
-	const links = ctx.analyses.flatMap((a) =>
-		(kind === 'satisfy' ? a.model.satisfactions : a.model.verifications).map((l) => ({
-			...l,
-			file: a.model.file
-		}))
-	);
-	const leaf = (path: string) => simpleName(path.split('.').pop() ?? path);
-	const ofRequirement = links.filter(
-		(l) => simpleName(l.requirement) === simpleName(requirement.name)
-	);
+	const links = linksOf(kind, requirement, ctx);
+	const listed = links.filter((l) => l.by === by || displayReference(l.by) === by);
+	// Several elements of that name (`A::drone` and `B::drone`): only the one meant.
 	const link =
-		ofRequirement.find((l) => l.by === by) ?? ofRequirement.find((l) => leaf(l.by) === leaf(by));
+		(byId && links.find((l) => l.by_id === byId)) ||
+		(new Set(listed.map((l) => l.by_id)).size === 1 ? listed[0] : undefined);
 	if (!link) return `The ${kind} statement linking ${by} to ${requirement.label} was not found.`;
-	const text = ctx.textOf(link.file);
-	if (text === undefined) return `${link.file} is not in the project.`;
-	const from = byteToUtf16(text, link.span.start_byte);
-	const to = byteToUtf16(text, link.span.end_byte);
-	return {
-		label:
-			kind === 'satisfy'
-				? `${by} no longer satisfies ${requirement.label}`
-				: `${by} no longer verifies ${requirement.label}`,
-		statement: text.slice(from, to),
-		steps: [
-			{ kind: 'patch', path: link.file, before: text, after: removeStatement(text, from, to) }
-		]
-	};
+	return removalAt(
+		link,
+		kind === 'satisfy'
+			? `${by} no longer satisfies ${requirement.label}`
+			: `${by} no longer verifies ${requirement.label}`,
+		ctx
+	);
 }
 
 /** What a requirement's subject is called in it: declared there, or by its definitions. */

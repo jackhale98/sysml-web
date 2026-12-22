@@ -10,6 +10,7 @@
 import type { Analysis, MetadataAnnotation, Span, TraceLink, Usage } from '#lib/engine/types.ts';
 import { coverageRule, type Covered } from './coverage';
 import { derivationEnds, projectDerivations } from './derivations';
+import type { ModelElement } from './elements';
 import { displayReference, lastSegment, stringValue, unescapeName } from './names';
 import { collectResults, type RecordedResult } from './verification';
 
@@ -128,6 +129,32 @@ function applyCoverageRule(rows: RequirementRow[], texts: Record<string, string>
 		r.satisfied = satisfied.get(r) ?? null;
 		r.verified = verified.get(r) ?? null;
 	}
+}
+
+/**
+ * The requirements `element` satisfies: by the ids the model resolved, or by
+ * name where a statement has none.
+ */
+export function requirementsSatisfiedBy(
+	element: Pick<ModelElement, 'id' | 'label'>,
+	requirements: readonly RequirementRow[],
+	elements: readonly ModelElement[],
+	analyses: Iterable<Analysis>
+): RequirementRow[] {
+	const links = [...analyses].flatMap((a) => a.model.satisfactions);
+	const satisfied = new Set(
+		links.flatMap((l) =>
+			l.by_id && element.id && l.by_id === element.id && l.requirement_id ? [l.requirement_id] : []
+		)
+	);
+	const keys = new Set(elements.flatMap((e) => (e.id && satisfied.has(e.id) ? [e.key] : [])));
+	return requirements.filter(
+		(r) =>
+			keys.has(r.key) ||
+			r.satisfiedBy.some(
+				(by) => (!element.id || !r.linkIds[by]) && by.split('.').pop() === element.label
+			)
+	);
 }
 
 function typeName(annotation: MetadataAnnotation): string {

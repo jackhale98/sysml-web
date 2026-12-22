@@ -1251,8 +1251,9 @@ export interface DiagramEdge {
 	kind: EdgeKind;
 	/**
 	 * Where the element the edge draws is declared: a sequence view's messages,
-	 * and the transitions and successions of state and action views (with the
-	 * end of their statement, so a diagram can change or remove it).
+	 * the transitions and successions of state and action views, and the
+	 * connections, allocations and typed parts of structure views (with the end
+	 * of their statement, so a diagram can change or remove it).
 	 */
 	element?: { file: string; start_byte: number; end_byte?: number };
 	/** Sequence views: the message an edge draws (edges come in time order). */

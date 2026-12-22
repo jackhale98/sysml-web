@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Analysis, Span } from '#lib/engine/types.ts';
-import { collectRequirements } from './requirements';
+import { loadHost } from '#lib/engine/toolkit/testing.ts';
+import { collectElements } from './elements';
+import { collectRequirements, requirementsSatisfiedBy } from './requirements';
 import { displayReference, stringValue, unescapeName } from './names';
 
 const span = (start_byte: number): Span => ({
@@ -116,4 +118,21 @@ describe('names', () => {
 		expect(displayReference("a::'b c'.d")).toBe('a::b c.d');
 		expect(stringValue('"x \\"y\\""')).toBe('x "y"');
 	});
+});
+
+describe('requirements an element satisfies', () => {
+	it('goes by the element, not by its name', async () => {
+		const text = `package Model {
+    package A { part drone; requirement mass; satisfy mass by drone; }
+    package B { part drone; requirement range; satisfy range by drone; }
+}
+`;
+		const analyses = (await loadHost()).analyzeProject([{ path: 'm.sysml', text }]);
+		const elements = collectElements(analyses);
+		const rows = collectRequirements(analyses);
+		const drones = elements.filter((e) => e.label === 'drone');
+		expect(
+			drones.map((d) => requirementsSatisfiedBy(d, rows, elements, analyses).map((r) => r.title))
+		).toEqual([['mass'], ['range']]);
+	}, 60_000);
 });
