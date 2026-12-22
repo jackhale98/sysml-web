@@ -359,4 +359,30 @@ describe('on the demo', { timeout: 60_000 }, () => {
 			'reduce'
 		]);
 	});
+
+	it('keeps a requirement table’s status filter and its sort, in the order the library declares', async () => {
+		const workspace = await openWorkspace(host, demoFiles());
+		const table = await render(workspace, 'systemRequirements');
+		const status = table.columnLevels?.[table.columns.indexOf('status')];
+		expect(status?.values).toEqual(['open', 'tbd', 'tbr', 'tbc', 'done', 'closed']);
+		const { where, left } = whereOf(table, [
+			{ column: 'status', kind: 'levels', values: ['open', 'tbd'] },
+			{ column: 'priority', kind: 'levels', values: ['high', 'low'] }
+		]);
+		expect(left).toEqual([]);
+		const definition = workspace.views.find((v) => v.name === 'systemRequirements')!.definition!;
+		const plan = planSavedReview(workspace, {
+			title: 'Open requirements',
+			definition,
+			exposes: ['SystemRequirements::*'],
+			where,
+			sortBy: '-status',
+			doc: 'Open and undefined, high and low.'
+		});
+		await analysed(workspace, () => write(workspace, plan.label, plan.write));
+		expect(problemsOf(workspace)).toEqual([]);
+		const saved = await render(workspace, plan.name);
+		expect(saved.warnings).toEqual([]);
+		expect(col(saved, 'status')).toEqual(['tbd', 'open', 'open']);
+	});
 });

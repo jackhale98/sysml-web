@@ -803,10 +803,12 @@ export interface SavedReviewInput {
 	exposes: string[];
 	/** The condition: the view's own, and the filters'. */
 	where: string;
+	/** The column it is sorted by (`-status` for descending), if not as its definition says. */
+	sortBy?: string | null;
 	doc: string;
 }
 
-/** A filtered review saved as a view: a usage of the worksheet's view def with a `where`. */
+/** A filtered review saved as a view: a usage of the table's view def with a `where`, a `sortBy` or both. */
 export function planSavedReview(
 	workspace: Workspace,
 	input: SavedReviewInput
@@ -817,7 +819,10 @@ export function planSavedReview(
 			`view ${sysmlName(name)} : ${spell(input.definition)} {`,
 			`    ${docComment(input.doc)}`,
 			...input.exposes.map((e) => `    expose ${e};`),
-			`    @${spell('Reporting::TableRendering')} { where = ${stringLiteral(input.where)}; }`,
+			`    @${spell('Reporting::TableRendering')} { ${[
+				...(input.where ? [`where = ${stringLiteral(input.where)};`] : []),
+				...(input.sortBy ? [`sortBy = ${stringLiteral(input.sortBy)};`] : [])
+			].join(' ')} }`,
 			'}'
 		].join('\n')
 	]);

@@ -121,7 +121,7 @@ test.describe('on a desktop', () => {
 		await expect(sheet.getByText('9 rows')).toBeVisible();
 
 		// A filter of a column: the lines the policy says to reduce.
-		await sheet.getByRole('button', { name: /^Filter/ }).click();
+		await sheet.getByRole('button', { name: /^Sort and filter/ }).click();
 		const panel = page.getByRole('dialog', { name: 'Filter rows' });
 		await panel.getByLabel('Add a filter').selectOption('acceptability');
 		await panel.getByRole('checkbox', { name: 'reduce' }).check();
@@ -224,10 +224,10 @@ test.describe('on a phone', () => {
 		// Each line's controls, with whether they are verified.
 		await expect(cards.filter({ hasText: 'Thermal runaway' })).toContainText('Verified');
 
-		const filter = sheet.getByRole('button', { name: /^Filter/ });
+		const filter = sheet.getByRole('button', { name: /^Sort and filter/ });
 		await tall(filter, 'Filter');
 		await filter.click();
-		const panel = dialog(page, 'Filter rows');
+		const panel = dialog(page, 'Sort and filter');
 		await panel.getByLabel('Add a filter').selectOption('severity');
 		await panel.getByRole('spinbutton', { name: 'At least' }).fill('8');
 		await fits(page, 'the filter sheet');

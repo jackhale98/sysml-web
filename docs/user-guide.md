@@ -75,9 +75,9 @@ On an **interconnection** diagram, which draws one element’s parts and how the
 
 ### The overview and the details panel
 
-The **Overview** shows the project at a glance: what the model has, how many requirements are met and tested, and any problems.
+The **Overview** shows how many requirements are met and tested, any problems, and what the model has.
 
-Select anything (in a diagram, a table, the text or the explorer) and the **details panel** shows what it is, in plain words, with its values and links. On a phone, the details slide up from the bottom.
+Select anything (in a diagram, a table, the text or the explorer) and the **details panel** shows its values and links; its **?** says what that kind of element is. On a phone, the details slide up from the bottom.
 
 In the explorer’s model tree, each element has a menu: its **⋯** button, a right-click, or a long press on a phone. It can **Duplicate** the element, **Rename** it (references to it follow), **Show in text**, or **Delete from model** (after saying what else uses it).
 
@@ -340,7 +340,7 @@ In the app: **Link a requirement**.
 
 The result is written in the model, on the case, as SysML’s own `@VerificationResult` (the first one adds `libraries/VerificationResults.sysml` to the project), so it is reviewed, saved and shared like the rest, and other tools can read it. A new result replaces the case’s last one; the earlier ones stay in the history.
 
-The requirements table’s **Result** column, the verification matrix, a requirement’s details, the **Tests passed** ring on the home page and the specification report show how each requirement’s tests went: passed, failed, inconclusive or not run yet. A result run against an earlier version of the model is **out of date** once the model has changed since (results recorded since don’t count as changes). In a project not connected to GitHub the commit can’t be compared, and the result says **commit unknown**.
+The requirements table’s **Result** column, the verification matrix, a requirement’s details, **Tests passed** on the Overview and the specification report show how each requirement’s tests went: passed, failed, inconclusive or not run yet. A result run against an earlier version of the model is **out of date** once the model has changed since (results recorded since don’t count as changes). In a project not connected to GitHub the commit can’t be compared, and the result says **commit unknown**.
 
 In the app: **Open the requirements table**.
 
@@ -409,7 +409,7 @@ The **risk priority number** (severity × likelihood × detection) with its **ba
 
 **Risk policy** (on the risk matrix, or from the search box) is your organisation’s rule: paint which cells are acceptable, to reduce or unacceptable, say where the RPN bands start, and choose whether worksheets lead with the action priority or the RPN. Both figures stay on every worksheet.
 
-To review the high risks, use the quick reviews above a worksheet (**High priority**, **Severity ≥ 9**, **Unacceptable**, **RPN ≥ …**) or **Filter** any column: numbers by range, levels by value, text that contains words. Export takes the rows shown. **Save as a view** keeps the filters in the model, as a view anyone can open.
+To review the high risks, use the quick reviews above a worksheet (**High priority**, **Severity ≥ 9**, **Unacceptable**, **RPN ≥ …**) or **Filter** any column: numbers by range, levels by value, text that contains words. Export takes the rows shown. **Sort** orders the rows by a column and groups them by another. **Save as a view** keeps the filters and the sort in the model, as a view anyone can open.
 
 Each line can name the **risk controls** and **mitigations** that address it: choose them when adding a line, or select the line’s part and use **Link a risk control or mitigation** in its details, which also shows whether each control is implemented and verified. The controls already in place stay as words in the line.
 

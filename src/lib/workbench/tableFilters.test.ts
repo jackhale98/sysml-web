@@ -131,9 +131,9 @@ describe('column filters', () => {
 			{ column: 'rpn', kind: 'range', min: null, max: null }
 		]);
 		expect(where).toBe(
-			'(ActionPriority(severity, likelihood, detection) == ActionPriorityLevel::medium or ActionPriority(severity, likelihood, detection) == ActionPriorityLevel::high) and severity >= 8 and severity <= 9 and controlStatus == "open"'
+			'(ActionPriority(severity, likelihood, detection) == ActionPriorityLevel::medium or ActionPriority(severity, likelihood, detection) == ActionPriorityLevel::high) and severity >= 8 and severity <= 9 and controlStatus == "open" and failureMode == "Stops"'
 		);
-		expect(left.map((f) => f.column)).toEqual(['effect', 'failureMode']);
+		expect(left.map((f) => f.column)).toEqual(['effect']);
 		expect(whereOf(sheet, [{ column: 'rpn', kind: 'range', min: 100, max: null }]).where).toBe(
 			'Rpn(severity, likelihood, detection) >= 100'
 		);

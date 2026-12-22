@@ -132,8 +132,8 @@ export const HELP: HelpSection[] = [
 				title: 'The overview and the details panel',
 				keywords: 'home inspector selection problems status bar',
 				blocks: [
-					'The **Overview** shows the project at a glance: what the model has, how many requirements are met and tested, and any problems.',
-					'Select anything (in a diagram, a table, the text or the explorer) and the **details panel** shows what it is, in plain words, with its values and links. On a phone, the details slide up from the bottom.',
+					'The **Overview** shows how many requirements are met and tested, any problems, and what the model has.',
+					'Select anything (in a diagram, a table, the text or the explorer) and the **details panel** shows its values and links; its **?** says what that kind of element is. On a phone, the details slide up from the bottom.',
 					'In the explorer’s model tree, each element has a menu: its **⋯** button, a right-click, or a long press on a phone. It can **Duplicate** the element, **Rename** it (references to it follow), **Show in text**, or **Delete from model** (after saying what else uses it).',
 					'Its **Related elements** say what it refers to (its type, what it specializes, satisfies or is connected to), what refers to it, and where it is. Choose one to go to it: a quick answer to “what uses this?”.',
 					'Give a value with its unit, such as `2 [kg]`, here or in a table. If the package doesn’t know that unit yet, its import (`private import SI::*;`) is added with the value, and one **Undo** takes both back.',
@@ -386,7 +386,7 @@ export const HELP: HelpSection[] = [
 						]
 					},
 					'The result is written in the model, on the case, as SysML’s own `@VerificationResult` (the first one adds `libraries/VerificationResults.sysml` to the project), so it is reviewed, saved and shared like the rest, and other tools can read it. A new result replaces the case’s last one; the earlier ones stay in the history.',
-					'The requirements table’s **Result** column, the verification matrix, a requirement’s details, the **Tests passed** ring on the home page and the specification report show how each requirement’s tests went: passed, failed, inconclusive or not run yet. A result run against an earlier version of the model is **out of date** once the model has changed since (results recorded since don’t count as changes). In a project not connected to GitHub the commit can’t be compared, and the result says **commit unknown**.'
+					'The requirements table’s **Result** column, the verification matrix, a requirement’s details, **Tests passed** on the Overview and the specification report show how each requirement’s tests went: passed, failed, inconclusive or not run yet. A result run against an earlier version of the model is **out of date** once the model has changed since (results recorded since don’t count as changes). In a project not connected to GitHub the commit can’t be compared, and the result says **commit unknown**.'
 				],
 				action: { action: 'requirements', label: 'Open the requirements table' }
 			},
@@ -475,7 +475,7 @@ export const HELP: HelpSection[] = [
 					'It opens as a worksheet. **Add a line** to choose the part, step or task, say how it fails, what follows and why, and choose the three ratings, each with what it means. Lines can link to the hazard they can lead to. Edit any cell in place; the bin at the end of a row removes the line.',
 					'The **risk priority number** (severity × likelihood × detection) with its **band** (low, medium, high or critical), the **action priority** (high, medium or low, from the AIAG-VDA table) and the **acceptability** (acceptable, reduce as far as possible, or unacceptable) are calculated, never typed in. **Risk matrix** counts the lines by severity and likelihood, each cell coloured and patterned by its zone.',
 					'**Risk policy** (on the risk matrix, or from the search box) is your organisation’s rule: paint which cells are acceptable, to reduce or unacceptable, say where the RPN bands start, and choose whether worksheets lead with the action priority or the RPN. Both figures stay on every worksheet.',
-					'To review the high risks, use the quick reviews above a worksheet (**High priority**, **Severity ≥ 9**, **Unacceptable**, **RPN ≥ …**) or **Filter** any column: numbers by range, levels by value, text that contains words. Export takes the rows shown. **Save as a view** keeps the filters in the model, as a view anyone can open.',
+					'To review the high risks, use the quick reviews above a worksheet (**High priority**, **Severity ≥ 9**, **Unacceptable**, **RPN ≥ …**) or **Filter** any column: numbers by range, levels by value, text that contains words. Export takes the rows shown. **Sort** orders the rows by a column and groups them by another. **Save as a view** keeps the filters and the sort in the model, as a view anyone can open.',
 					'Each line can name the **risk controls** and **mitigations** that address it: choose them when adding a line, or select the line’s part and use **Link a risk control or mitigation** in its details, which also shows whether each control is implemented and verified. The controls already in place stay as words in the line.',
 					'A rating outside 1 to 10 or not a whole number, a severity that is not the worst harm of the line’s hazard, an unacceptable risk, or a high-priority or unacceptable line without a verified control is flagged in its cell and under **Problems**. The rules come from the risk library in `libraries/RiskAnalysis.sysml`, which the first FMEA adds to the project.'
 				],

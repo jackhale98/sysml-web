@@ -4,7 +4,7 @@
  * priority high, acceptability unacceptable, RPN band high or above) and
  * text that contains words. Phones' cards and exports show the same rows.
  *
- * A filtered table can be saved as a view: its number and level filters
+ * A filtered table can be saved as a view: its number and value filters
  * become the `where` condition of the view's `@TableRendering`, written in
  * SysML's expression language over the columns' own expressions
  * (`ActionPriority(severity, likelihood, detection) ==
@@ -130,8 +130,7 @@ function operandOf(table: RenderedTable, index: number): string | null {
 
 /**
  * The filters as a `where` condition (SysML's expression language), and
- * those it leaves out (text filters, and values of columns without levels:
- * a saved view compares levels and numbers only).
+ * those it leaves out (words a text contains: the language has no "contains").
  */
 export function whereOf(
 	table: RenderedTable,
@@ -154,10 +153,10 @@ export function whereOf(
 			terms.push(parts.join(' and '));
 			continue;
 		}
-		const levels = f.kind === 'levels' ? levelsAt(table, at) : null;
-		if (f.kind === 'levels' && levels) {
+		if (f.kind === 'levels') {
+			const levels = levelsAt(table, at);
 			const literal = (v: string) =>
-				levels.enum ? `${levels.enum}::${sysmlName(v)}` : `"${v.replace(/["\\]/g, '\\$&')}"`;
+				levels?.enum ? `${levels.enum}::${sysmlName(v)}` : `"${v.replace(/["\\]/g, '\\$&')}"`;
 			const each = f.values.map((v) => `${operand} == ${literal(v)}`);
 			terms.push(each.length > 1 ? `(${each.join(' or ')})` : each[0]!);
 			continue;

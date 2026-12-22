@@ -36,7 +36,7 @@ test('landing page introduces the product and opens the demo', async ({ page }) 
 test('the workbench shows the model, its health and an explorer', async ({ page }) => {
 	await openDemo(page);
 	await expect(page.getByRole('heading', { name: 'Drone UAV' }).first()).toBeVisible();
-	await expect(page.getByRole('meter', { name: 'Covered by a test' })).toBeVisible();
+	await expect(page.getByRole('meter', { name: 'Has a test' })).toBeVisible();
 	await expect(page.getByRole('tree', { name: 'Model' })).toContainText('DroneArchitecture');
 	await expectAccessible(page);
 });
@@ -335,6 +335,7 @@ test.describe('on a phone', () => {
 		await expect(card).toBeVisible();
 		await expectNoSidewaysScroll(page);
 		await expectAccessible(page);
+		await card.getByRole('button', { name: /^All fields of/ }).click();
 		await card.getByRole('button', { name: /Edit Priority/ }).click();
 		await card.getByRole('combobox', { name: /Priority/ }).selectOption('low');
 		await expect(card).toContainText('low');

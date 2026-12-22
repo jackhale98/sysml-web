@@ -3,8 +3,8 @@
 	 * Save a filtered table as a view: a usage of the same view def, over
 	 * what the table showed, with the filters as the `where` of its
 	 * `@TableRendering`, so the review is part of the model and opens
-	 * filtered for everyone. Text filters can't be said that way, and are
-	 * named as left out.
+	 * filtered for everyone; so is the column it is sorted by. "Contains"
+	 * filters can't be said that way, and are named as not saved.
 	 */
 	import { untrack } from 'svelte';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
@@ -28,26 +28,25 @@
 	let step = $state(0);
 	// The form starts from what the table asked for; a new request makes a new form.
 	let title = $state(untrack(() => request.title));
-	let doc = $state(
-		untrack(() => `${request.about}, reviewed: ${request.kept.join(', ') || 'every line'}.`)
-	);
+	let doc = $state(untrack(() => `${request.about}: ${request.kept.join(', ')}.`));
+	const keeps = $derived(!!request.where || !!request.sortBy);
 	const taken = $derived(viewNames(workspace).has(viewNameOf(title)));
 	const plan = $derived(
-		title.trim() && request.where
+		title.trim() && keeps
 			? planSavedReview(workspace, {
 					title,
 					definition: request.definition,
 					exposes: request.exposes,
 					where: request.where,
+					sortBy: request.sortBy,
 					doc
 				})
 			: null
 	);
-	const steps: Step[] = [{ id: 'name', label: 'Name', question: 'Save this review as a view' }];
+	const steps: Step[] = [{ id: 'name', label: 'Name', question: 'Name the view' }];
 
 	function check(): string | null {
-		if (!request.where)
-			return 'Only text filters are on, and a view can’t keep those. Filter by a number or a level.';
+		if (!keeps) return 'A view can’t keep a “contains” filter. Filter by a value or a number.';
 		if (!title.trim()) return 'Give the view a name.';
 		if (taken) return `There is already a view called “${title.trim()}”. Choose another name.`;
 		return null;
@@ -74,10 +73,6 @@
 	finishLabel="Save view"
 	onfinish={finish}
 >
-	<p class="hint">
-		The view shows the rows of {request.about} that pass the filters, for everyone who opens the project.
-		It is written in the model, so another SysML tool reads the same condition.
-	</p>
 	<label class="field">
 		<span class="name">Name</span>
 		<!-- svelte-ignore a11y_autofocus -->
@@ -89,7 +84,7 @@
 	</label>
 	{#if request.kept.length}
 		<div class="field">
-			<span class="name">Filters it keeps</span>
+			<span class="name">Keeps</span>
 			<ul class="kept">
 				{#each request.kept as words (words)}<li>{words}</li>{/each}
 			</ul>
@@ -97,8 +92,7 @@
 	{/if}
 	{#if request.left.length}
 		<p class="note">
-			Left out: {request.left.join(', ')}. A view keeps number and level filters; text filters stay
-			a way of looking.
+			Not saved: {request.left.join(', ')}
 		</p>
 	{/if}
 </CreateDialog>

@@ -1,4 +1,5 @@
 /** Workbench UI state: open tabs, the selected element and the phone layout. */
+import type { ColumnFilter } from './tableFilters.ts';
 import type { DiagramView, MatrixElements } from '#lib/engine/types.ts';
 import { isPhone } from '#lib/mobile/media.svelte.ts';
 import type { AddKind } from './templates.ts';
@@ -50,7 +51,10 @@ export type CreateRequest =
 			/** The view def the saved view is typed by (qualified). */
 			definition: string;
 			exposes: string[];
+			/** Empty when only a sort is kept. */
 			where: string;
+			/** The sort kept (`-status`), if any. */
+			sortBy?: string | null;
 			/** The filters kept and those left out, in words. */
 			kept: string[];
 			left: string[];
@@ -135,6 +139,15 @@ export function tabTitle(tab: Tab): string {
 		case 'review':
 			return 'Review changes';
 	}
+}
+
+/** A table as someone left it: a way of looking, not part of the model. */
+export interface TableState {
+	query: string;
+	sort: string | null;
+	descending: boolean;
+	group: string | null;
+	filters: ColumnFilter[];
 }
 
 export class WorkbenchUi {
@@ -308,6 +321,10 @@ export class WorkbenchUi {
 		if (this.tabs.length === 0) this.tabs.push({ kind: 'home' });
 		if (this.active >= index) this.active = Math.max(0, this.active - 1);
 	}
+
+	/** How each table was last searched, sorted and filtered, so going back to it finds it so. */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once when a table opens, never rendered from
+	readonly tableStates = new Map<string, TableState>();
 
 	/** The table on screen, so search can find its rows. */
 	table = $state.raw<{ view: string; title: string; columns: string[]; rows: string[][] } | null>(

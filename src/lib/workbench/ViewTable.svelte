@@ -4,6 +4,10 @@
 	import {
 		ArrowDown,
 		ArrowUp,
+		ArrowUpDown,
+		ChevronDown,
+		ChevronRight,
+		ChevronUp,
 		Check,
 		ChevronsUpDown,
 		Columns3,
@@ -37,7 +41,6 @@
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { runGuideAction, type GuideAction } from './guide.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
-	import KindGlyph from '#lib/ui/KindGlyph.svelte';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import type { WorkbenchUi } from './ui.svelte.ts';
 	import { removeAnnotation, renameElement, setField, setTableColumns } from './actions.ts';
@@ -63,6 +66,10 @@
 	} from './risk.ts';
 	import { breakable, viewElementOf, viewTitle } from './views.ts';
 	import TableFilters from './TableFilters.svelte';
+	import TableOrder from './TableOrder.svelte';
+	import { groupRows, sortRows, type RowGroup } from './tableOrder.ts';
+	import { dismiss } from '#lib/ui/dismiss.ts';
+	import { statusLabel } from '#lib/project/status.ts';
 	import {
 		describeFilter,
 		isActive,
@@ -92,14 +99,17 @@
 		engine
 	}: { name: string; workspace: Workspace; ui: WorkbenchUi; engine: Engine } = $props();
 
-	const COLUMNS_HINT = "Saved in the view's @TableRendering, so the table stays part of the model.";
-	const FILTERS_HINT =
-		'Show only the rows to review. Export takes what is shown; save the filters as a view to keep them.';
 	let table = $state.raw<RenderedTable | null>(null);
 	let error = $state<string | null>(null);
 	let query = $state('');
-	let sortColumn = $state<number | null>(null);
+	/** The columns it is sorted and grouped by. */
+	let sort = $state<string | null>(null);
 	let descending = $state(false);
+	let group = $state<string | null>(null);
+	/** Requirement cards (on a phone) showing every field, by row. */
+	let openCards = $state<number[]>([]);
+	/** Groups folded shut, by value. */
+	let folded = $state<string[]>([]);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let generation = 0;
 
@@ -188,11 +198,18 @@
 		const preset = presets.find((p) => isPreset(active, p));
 		ui.create = {
 			kind: 'savedReview',
-			title: `${preset ? preset.label : 'Filtered'} ${/^[A-Z][a-z]/.test(title) ? title[0]!.toLowerCase() + title.slice(1) : title}`,
+			title:
+				!active.length && sort
+					? `${title} by ${heading(sort).toLowerCase()}`
+					: `${preset ? preset.label : 'Filtered'} ${/^[A-Z][a-z]/.test(title) ? title[0]!.toLowerCase() + title.slice(1) : title}`,
 			definition,
 			exposes: info.isUsage ? (info.exposes ?? []) : [],
 			where: own && where ? `(${own}) and (${where})` : (own ?? where),
-			kept: active.filter((f) => !left.includes(f)).map((f) => describeFilter(t, f)),
+			sortBy: sort && `${descending ? '-' : ''}${sort}`,
+			kept: [
+				...active.filter((f) => !left.includes(f)).map((f) => describeFilter(t, f)),
+				...(sort ? [`sorted by ${heading(sort).toLowerCase()}`] : [])
+			],
 			left: left.map((f) => describeFilter(t, f)),
 			about: title
 		};
@@ -281,15 +298,29 @@
 	/** Filters on columns (a viewing aid, until saved as a view). */
 	let filters = $state<ColumnFilter[]>([]);
 	let filtersOpen = $state(false);
+	let orderOpen = $state(false);
 	const active = $derived(filters.filter(isActive));
-	// Another view starts unfiltered.
-	$effect(() => {
-		void name;
+	// Another view, or this one again, opens as it was left.
+	$effect.pre(() => {
+		const left = untrack(() => ui.tableStates).get(name);
 		untrack(() => {
-			filters = [];
+			query = left?.query ?? '';
+			sort = left?.sort ?? null;
+			descending = left?.descending ?? false;
+			group = left?.group ?? null;
+			filters = left?.filters ?? [];
+			folded = [];
 			filtersOpen = false;
+			orderOpen = false;
 			configurable = false;
 		});
+	});
+	$effect(() => {
+		const state = { query, sort, descending, group, filters: $state.snapshot(filters) };
+		ui.tableStates.set(
+			untrack(() => name),
+			state
+		);
 	});
 
 	/** Rows with their original index (for sources), searched, filtered and sorted. */
@@ -301,21 +332,15 @@
 			.map((cells, index) => ({ cells, index }))
 			.filter(({ cells }) => !needle || cells.some((c) => c.toLowerCase().includes(needle)))
 			.filter(({ cells }) => !active.length || rowPasses(t, active, cells));
-		if (sortColumn === null) return indexed;
-		const column = sortColumn;
-		const sign = descending ? -1 : 1;
-		// Levels (an action priority, a band) sort in their order, lowest first.
-		const levels = t.columnLevels?.[column]?.values;
-		return indexed.toSorted((a, b) => {
-			const x = a.cells[column] ?? '';
-			const y = b.cells[column] ?? '';
-			if (levels) return sign * (levels.indexOf(x) - levels.indexOf(y));
-			const nx = Number(x);
-			const ny = Number(y);
-			const numeric = x !== '' && y !== '' && !Number.isNaN(nx) && !Number.isNaN(ny);
-			return sign * (numeric ? nx - ny : x.localeCompare(y, undefined, { numeric: true }));
-		});
+		const by = isTree || sort === null ? -1 : t.columns.indexOf(sort);
+		return by < 0 ? indexed : sortRows(t, indexed, by, descending);
 	});
+	const groupAt = $derived(
+		table && filterable && group !== null ? table.columns.indexOf(group) : -1
+	);
+	const groups: RowGroup[] = $derived(
+		table && groupAt >= 0 ? groupRows(table, rows, groupAt) : [{ value: null, rows }]
+	);
 
 	/**
 	 * Rows on the page: a large table (thousands of requirements) shows a page
@@ -323,16 +348,45 @@
 	 */
 	const ROW_PAGE = 300;
 	let rowLimit = $state(ROW_PAGE);
-	const shown = $derived(rows.length > rowLimit ? rows.slice(0, rowLimit) : rows);
+	/** The groups with the rows on the page, and how many rows there would be without the page's limit. */
+	const page = $derived.by(() => {
+		let left = rowLimit;
+		let total = 0;
+		const sections = groups.map(({ value, rows: members }) => {
+			const open = value === null || !folded.includes(value);
+			const on = open ? members.slice(0, left) : [];
+			left -= on.length;
+			total += open ? members.length : 0;
+			return { value, open, count: members.length, rows: on };
+		});
+		return {
+			sections: sections.filter((s) => s.rows.length || !s.open),
+			total,
+			on: rowLimit - left
+		};
+	});
 
-	function sortBy(column: number) {
-		if (sortColumn === column) {
-			if (descending) sortColumn = null;
+	function sortBy(column: string) {
+		if (sort === column) {
+			if (descending) sort = null;
 			descending = !descending;
 		} else {
-			sortColumn = column;
+			sort = column;
 			descending = false;
 		}
+	}
+
+	function fold(value: string) {
+		folded = folded.includes(value) ? folded.filter((v) => v !== value) : [...folded, value];
+	}
+
+	/** A group's value as its heading reads. */
+	function groupLabel(value: string): string {
+		if (!value) return `No ${heading(group ?? '').toLowerCase()}`;
+		const kind = cellKind(group ?? '', value, groupAt);
+		if (kind === 'status') return statusLabel(value).label;
+		if (kind === 'flag') return value === '1' ? 'Yes' : 'No';
+		return table?.columnLevels?.[groupAt] ? viewTitle(value) : value;
 	}
 
 	/** The model's elements by file (rows look theirs up; a scan per row was quadratic). */
@@ -403,7 +457,8 @@
 	/** Scroll a row into view and highlight it, clearing a search that hides it. */
 	async function reveal(index: number) {
 		if (!rows.some((r) => r.index === index)) query = '';
-		const at = rows.findIndex((r) => r.index === index);
+		const at = groups.flatMap((g) => g.rows).findIndex((r) => r.index === index);
+		folded = [];
 		if (at >= rowLimit) rowLimit = at + ROW_PAGE;
 		await tick();
 		const target = document.querySelector<HTMLElement>(
@@ -688,18 +743,6 @@
 		return 'text';
 	}
 
-	const STATUS_TONE: Record<string, string> = {
-		closed: 'ok',
-		approved: 'ok',
-		verified: 'ok',
-		done: 'ok',
-		open: 'info',
-		draft: 'info',
-		tbc: 'warn',
-		tbd: 'warn',
-		rejected: 'bad'
-	};
-
 	function heading(column: string): string {
 		return viewTitle(column);
 	}
@@ -737,7 +780,8 @@
 			>{:else if value === '1' || value.toLowerCase() === 'x'}<span class="dot" title={value}
 			></span>{:else}{value}{/if}
 	{:else if kind === 'status' && value}
-		<span class="chip {STATUS_TONE[value.toLowerCase()] ?? 'plain'}">{value}</span>
+		{@const state = statusLabel(value)}
+		<span class="chip {state.tone === 'danger' ? 'bad' : state.tone}">{state.label}</span>
 	{:else if kind === 'level'}
 		<span class="chip {levelTone('actionPriority', value)}">{levelWord(value)}</span>
 	{:else if kind === 'elements'}
@@ -873,40 +917,28 @@
 <section class="view-table" aria-label="{title} view">
 	<header class="head">
 		<div class="title">
-			<KindGlyph kind="view" isDefinition={!info?.isUsage} size={28} />
-			<div>
-				<h2>{title}</h2>
-				<p class="keyword">
-					<code
-						>{info?.isUsage
-							? `view ${info.name} : ${info.definition ?? ''}`
-							: `view def ${name}`}</code
-					>
-					{#if info?.builtin}<span class="badge">Standard view</span>{/if}
-				</p>
-			</div>
+			<h2>{title}</h2>
+			{#if table && !table.trade && !table.counts}
+				<span class="count" aria-live="polite">
+					{rows.length === table.rows.length
+						? `${table.rows.length} row${table.rows.length === 1 ? '' : 's'}`
+						: `${rows.length} of ${table.rows.length} rows`}
+				</span>
+			{/if}
 			{#if info && !info.builtin}
 				<button type="button" class="source" onclick={showSource}>
 					<FileCode size={14} /> <span class="button-label">Show SysML</span>
 				</button>
 			{:else if info?.builtin}
-				<button
-					type="button"
-					class="source"
-					title="Copy the standard views into this project as SysML you can change"
-					onclick={addToModel}
-				>
-					<FilePlus size={14} /> <span class="button-label">Add to my model</span>
+				<button type="button" class="source" onclick={addToModel}>
+					<FilePlus size={14} /> <span class="button-label">Make an editable copy</span>
 				</button>
 			{/if}
 		</div>
 		{#if info?.doc}<p class="doc">{info.doc}</p>{/if}
 		{#if configuration}
 			<p class="configured" role="status">
-				Showing the configuration <strong>{configuration.name}</strong> ({describeChoices(
-					configuration
-				)}). The values are its chosen variants'; the model as written is unchanged, so cells can't
-				be edited here.
+				<strong>{configuration.name}</strong>: {describeChoices(configuration)}. Read-only.
 			</p>
 		{/if}
 		<div class="tools">
@@ -923,13 +955,6 @@
 					<span class="visually-hidden">Search {title}</span>
 					<input type="search" placeholder="Search" bind:value={query} />
 				</label>
-			{/if}
-			{#if table && !table.trade && !table.counts}
-				<span class="count" aria-live="polite">
-					{rows.length === table.rows.length
-						? `${table.rows.length} row${table.rows.length === 1 ? '' : 's'}`
-						: `${rows.length} of ${table.rows.length} rows`}
-				</span>
 			{/if}
 			{#if fmea && !ui.phone}
 				<button type="button" class="apply add-line" onclick={addLine}>
@@ -948,17 +973,24 @@
 				</button>
 			{/if}
 			{#if table && filterable}
-				<div class="filter-menu">
+				<div
+					class="filter-menu"
+					{@attach dismiss(
+						() => filtersOpen && !ui.phone,
+						() => (filtersOpen = false)
+					)}
+				>
 					<button
 						type="button"
 						class="source"
-						class:on={active.length > 0}
+						class:on={active.length > 0 || (ui.phone && (!!sort || !!group))}
 						aria-expanded={filtersOpen}
 						aria-haspopup="dialog"
 						onclick={() => (filtersOpen = !filtersOpen)}
 					>
 						<ListFilter size={14} aria-hidden="true" />
-						<span class="button-label">Filter</span>{#if active.length}<span class="on-count"
+						<span class="button-label">{ui.phone ? 'Sort and filter' : 'Filter'}</span
+						>{#if active.length}<span class="on-count"
 								>{active.length}<span class="visually-hidden">
 									filter{active.length === 1 ? '' : 's'} on</span
 								></span
@@ -966,7 +998,6 @@
 					</button>
 					{#if filtersOpen && !ui.phone}
 						<div class="columns-panel filters-panel" role="dialog" aria-label="Filter rows">
-							<p class="panel-hint">{FILTERS_HINT}</p>
 							<TableFilters {table} bind:filters {heading} />
 							<div class="panel-buttons">
 								<button
@@ -983,8 +1014,45 @@
 					{/if}
 				</div>
 			{/if}
+			{#if table && filterable && !ui.phone}
+				<div
+					class="filter-menu"
+					{@attach dismiss(
+						() => orderOpen,
+						() => (orderOpen = false)
+					)}
+				>
+					<button
+						type="button"
+						class="source"
+						class:on={!!sort || !!group}
+						aria-expanded={orderOpen}
+						aria-haspopup="dialog"
+						onclick={() => (orderOpen = !orderOpen)}
+					>
+						<ArrowUpDown size={14} aria-hidden="true" />
+						<span class="button-label">Sort</span>
+					</button>
+					{#if orderOpen}
+						<div class="columns-panel filters-panel" role="dialog" aria-label="Sort and group">
+							<TableOrder {table} bind:sort bind:descending bind:group {heading} />
+							{#if sort && info && !info.builtin}
+								<div class="panel-buttons">
+									<button type="button" class="source" onclick={saveReview}>Save as a view</button>
+								</div>
+							{/if}
+						</div>
+					{/if}
+				</div>
+			{/if}
 			{#if table?.availableFields?.length && info && !info.builtin && !isPivot && !table.trade}
-				<div class="columns-menu">
+				<div
+					class="columns-menu"
+					{@attach dismiss(
+						() => columnsOpen && !ui.phone,
+						() => (columnsOpen = false)
+					)}
+				>
 					<button
 						type="button"
 						class="source"
@@ -995,7 +1063,6 @@
 					</button>
 					{#if columnsOpen && !ui.phone}
 						<div class="columns-panel" role="dialog" aria-label="Choose columns">
-							<p class="panel-hint">{COLUMNS_HINT}</p>
 							<ColumnChooser bind:choice={columnChoice} {heading} />
 							<div class="panel-buttons">
 								<button type="button" class="source" onclick={() => (columnsOpen = false)}
@@ -1063,7 +1130,7 @@
 						<button type="button" class="link-button" onclick={() => (filters = [])}
 							>Clear filters</button
 						>
-						{#if info && !info.builtin}
+						{#if info && !info.builtin && active.some((f) => f.kind !== 'text')}
 							<button type="button" class="source save-view" onclick={saveReview}>
 								<BookmarkPlus size={14} aria-hidden="true" /> Save as a view
 							</button>
@@ -1115,10 +1182,7 @@
 				icon={ShieldAlert}
 				title="No lines yet"
 				actions={[{ label: 'Add a line', primary: true, run: addLine }]}
-			>
-				Each line is one way something can fail: what fails, how, what follows and why, rated for
-				severity, likelihood and detection.
-			</EmptyState>
+			/>
 		{:else if hazardLog}
 			<EmptyState
 				icon={ShieldAlert}
@@ -1126,10 +1190,7 @@
 				actions={[
 					{ label: 'New hazard', primary: true, run: () => (ui.create = { kind: 'hazard' }) }
 				]}
-			>
-				A hazard is a source of harm. Add one with the harms it can cause and the risk controls on
-				it.
-			</EmptyState>
+			/>
 		{:else if listsRequirements}
 			<EmptyState
 				icon={ListChecks}
@@ -1138,18 +1199,14 @@
 					{ label: 'Add a requirement', primary: true, run: () => guide('add-requirement') },
 					{ label: 'Import from a spreadsheet', run: () => guide('import-requirements') }
 				]}
-			>
-				A requirement is a “shall” statement with an ID. Add one, or bring in the ones you have from
-				Excel or a CSV file.
-			</EmptyState>
+			/>
 		{:else if definition === 'ConstraintChecks'}
 			<EmptyState
 				icon={Gauge}
 				title="No limits to check yet"
 				actions={[{ label: 'Set a limit', primary: true, run: () => guide('limit') }]}
 			>
-				A limit, such as “mass at most 150 g”, turns a requirement into a check. Each one shows here
-				with whether the design meets it.
+				For example, mass at most 150 g.
 			</EmptyState>
 		{:else}
 			<EmptyState
@@ -1167,8 +1224,7 @@
 					{ label: 'About views', run: () => ui.showHelp('concept-view') }
 				]}
 			>
-				Nothing in the model matches this view yet. Add elements to the model, or change what the
-				view covers (its <code>expose</code> lines) in its text.
+				Nothing in the model matches this view.
 			</EmptyState>
 		{/if}
 	{:else if ui.phone}
@@ -1191,131 +1247,161 @@
 					</button>
 				</div>
 			{/if}
-			<ul class="cards" aria-label="{title} rows">
-				{#each shown as row (row.index)}
-					{@const selectable = !isPivot && !!table.sources[row.index]}
-					{@const kind0 = cellKind(table.columns[0] ?? '', row.cells[0] ?? '', 0)}
-					{@const mark = selectable ? markOf(row.index) : null}
-					<li
-						class="card"
-						data-row={row.index}
-						class:review-added={mark === 'added'}
-						class:review-changed={mark === 'changed'}
-						class:flash={flash === row.index}
-						class:selected={selectable &&
-							!!ui.selection &&
-							elementFor(row.index)?.key === ui.selection.key}
-					>
-						<div class="card-title" class:verdict-title={kind0 === 'verdict'}>
-							{#if selectable}
+			{#each page.sections as section (section.value)}
+				{#if section.value !== null}
+					<h3 class="group-title">
+						{@render groupHead(section.value, section.count, section.open)}
+					</h3>
+				{/if}
+				<ul
+					class="cards"
+					aria-label={section.value === null ? `${title} rows` : groupLabel(section.value)}
+				>
+					{#each section.rows as row (row.index)}
+						{@const selectable = !isPivot && !!table.sources[row.index]}
+						{@const kind0 = cellKind(table.columns[0] ?? '', row.cells[0] ?? '', 0)}
+						{@const compact = listsRequirements && !openCards.includes(row.index)}
+						{@const mark = selectable ? markOf(row.index) : null}
+						<li
+							class="card"
+							data-row={row.index}
+							class:review-added={mark === 'added'}
+							class:review-changed={mark === 'changed'}
+							class:flash={flash === row.index}
+							class:selected={selectable &&
+								!!ui.selection &&
+								elementFor(row.index)?.key === ui.selection.key}
+						>
+							<div class="card-title" class:verdict-title={kind0 === 'verdict'}>
+								{#if selectable}
+									<button
+										type="button"
+										class="open"
+										aria-label={table.opensText
+											? `${row.cells[0]}: ${row.cells.slice(1, 3).filter(Boolean).join(' ')}, show in the text`
+											: undefined}
+										onclick={() => openRow(row.index)}
+										>{#if kind0 === 'verdict'}{@render display(
+												kind0,
+												row.cells[0] ?? ''
+											)}{:else}{@render first(kind0, row.cells[0] ?? '')}{/if}</button
+									>
+								{:else}
+									<strong>{row.cells[0] || '—'}</strong>
+								{/if}
+								{#if (subtitled || compact) && row.cells[1]}<span class="subtitle"
+										>{row.cells[1]}</span
+									>{/if}
+								{#if mark}<span class="review-badge {mark}"
+										>{MARK_WORDS[mark].badge}<span class="visually-hidden">
+											— {MARK_WORDS[mark].said}</span
+										></span
+									>{/if}
+								{#if listsRequirements}
+									<button
+										type="button"
+										class="unfold"
+										aria-expanded={!compact}
+										aria-label="All fields of {rowLabel(row.cells)}"
+										onclick={() =>
+											(openCards = compact
+												? [...openCards, row.index]
+												: openCards.filter((i) => i !== row.index))}
+									>
+										{#if compact}<ChevronDown size={18} />{:else}<ChevronUp size={18} />{/if}
+									</button>
+								{/if}
+							</div>
+							{#if isTree}
+								{@const columns = table.columns}
+								{@const at = (field: string) => columns.indexOf(field)}
+								{@const [q, each, total, share] = ['quantity', 'each', 'total', 'share'].map((f) =>
+									at(f) >= 0 ? (row.cells[at(f)] ?? '') : ''
+								)}
+								{@const note =
+									infoOf(row.index).notes?.[at('each')] ?? infoOf(row.index).notes?.[at('total')]}
+								{#if total || each || note}
+									<p class="budget-line">
+										{#if total}
+											{#if q && q !== '1' && each}<span class="times">{q} × {each} =</span>{/if}
+											<strong>{total}</strong>
+											{#if share}<span class="of">{share}</span>{/if}
+										{:else}
+											<span class="none">—</span>
+										{/if}
+										{#if note}<span class="card-note">{note}</span>{/if}
+									</p>
+								{/if}
+							{/if}
+							{#if compact}{@render summary(row.cells, row.index)}{:else}
+								<dl>
+									{#each row.cells as value, c (c)}
+										{@const column = table.columns[c] ?? ''}
+										{@const kind = cellKind(column, value, c)}
+										{@const edit = table.editable?.[c] ?? null}
+										{@const canEdit = selectable && !!edit}
+										{@const note = infoOf(row.index).notes?.[c]}
+										{@const inLine =
+											isTree && ['quantity', 'each', 'total', 'share', 'extended'].includes(column)}
+										{#if c > 0 && !inLine && !(subtitled && c === 1) && (canEdit || note || kind === 'trace' || kind === 'controls' || (value !== '' && !(isPivot && value === '0')))}
+											<div class="pair {kind}">
+												<dt>{isPivot ? column : heading(column)}</dt>
+												<dd>
+													{#if editing?.row === row.index && editing.column === c && edit}
+														<CellEditor
+															{edit}
+															{value}
+															label="{heading(column)} of {rowLabel(row.cells)}"
+															onsave={(next) => saveCell(row.index, c, next, row.cells)}
+															oncancel={() => (editing = null)}
+														/>
+													{:else if canEdit}
+														<button
+															type="button"
+															class="cell"
+															class:problem={!!infoOf(row.index).problems?.[c]}
+															onclick={() => (editing = { row: row.index, column: c })}
+															><span class="visually-hidden">Edit {heading(column)}:</span
+															>{@render display(kind, value)}{#if !value}<span class="empty"
+																	>Add</span
+																>{/if}{@render flag(infoOf(row.index).problems?.[c])}</button
+														>
+													{:else if note && (value === '' || infoOf(row.index).role === 'rollup')}
+														{value || '—'}<span class="card-note">{note}</span>
+													{:else if hazardLog && kind === 'trace' && !value}
+														{@render controlGap(row.cells, column)}
+													{:else if kind === 'controls'}
+														{@render controlList(row.index)}{@render flag(
+															infoOf(row.index).problems?.[c]
+														)}
+													{:else}
+														{@render display(kind, value)}{@render flag(
+															infoOf(row.index).problems?.[c]
+														)}
+													{/if}
+												</dd>
+											</div>
+										{/if}
+									{/each}
+								</dl>
+							{/if}
+							{#if fmea && table.sources[row.index]?.annotation}
 								<button
 									type="button"
-									class="open"
-									aria-label={table.opensText
-										? `${row.cells[0]}: ${row.cells.slice(1, 3).filter(Boolean).join(' ')}, show in the text`
-										: undefined}
-									onclick={() => openRow(row.index)}
-									>{#if kind0 === 'verdict'}{@render display(
-											kind0,
-											row.cells[0] ?? ''
-										)}{:else}{@render first(kind0, row.cells[0] ?? '')}{/if}</button
+									class="source remove-line"
+									onclick={() => removeLine(row.index, row.cells)}
 								>
-							{:else}
-								<strong>{row.cells[0] || '—'}</strong>
+									<Trash2 size={15} aria-hidden="true" /> Remove line
+								</button>
 							{/if}
-							{#if subtitled && row.cells[1]}<span class="subtitle">{row.cells[1]}</span>{/if}
-							{#if mark}<span class="review-badge {mark}"
-									>{MARK_WORDS[mark].badge}<span class="visually-hidden">
-										— {MARK_WORDS[mark].said}</span
-									></span
-								>{/if}
-						</div>
-						{#if isTree}
-							{@const columns = table.columns}
-							{@const at = (field: string) => columns.indexOf(field)}
-							{@const [q, each, total, share] = ['quantity', 'each', 'total', 'share'].map((f) =>
-								at(f) >= 0 ? (row.cells[at(f)] ?? '') : ''
-							)}
-							{@const note =
-								infoOf(row.index).notes?.[at('each')] ?? infoOf(row.index).notes?.[at('total')]}
-							{#if total || each || note}
-								<p class="budget-line">
-									{#if total}
-										{#if q && q !== '1' && each}<span class="times">{q} × {each} =</span>{/if}
-										<strong>{total}</strong>
-										{#if share}<span class="of">{share}</span>{/if}
-									{:else}
-										<span class="none">—</span>
-									{/if}
-									{#if note}<span class="card-note">{note}</span>{/if}
-								</p>
-							{/if}
-						{/if}
-						<dl>
-							{#each row.cells as value, c (c)}
-								{@const column = table.columns[c] ?? ''}
-								{@const kind = cellKind(column, value, c)}
-								{@const edit = table.editable?.[c] ?? null}
-								{@const canEdit = selectable && !!edit}
-								{@const note = infoOf(row.index).notes?.[c]}
-								{@const inLine =
-									isTree && ['quantity', 'each', 'total', 'share', 'extended'].includes(column)}
-								{#if c > 0 && !inLine && !(subtitled && c === 1) && (canEdit || note || kind === 'trace' || kind === 'controls' || (value !== '' && !(isPivot && value === '0')))}
-									<div class="pair {kind}">
-										<dt>{isPivot ? column : heading(column)}</dt>
-										<dd>
-											{#if editing?.row === row.index && editing.column === c && edit}
-												<CellEditor
-													{edit}
-													{value}
-													label="{heading(column)} of {rowLabel(row.cells)}"
-													onsave={(next) => saveCell(row.index, c, next, row.cells)}
-													oncancel={() => (editing = null)}
-												/>
-											{:else if canEdit}
-												<button
-													type="button"
-													class="cell"
-													class:problem={!!infoOf(row.index).problems?.[c]}
-													onclick={() => (editing = { row: row.index, column: c })}
-													><span class="visually-hidden">Edit {heading(column)}:</span
-													>{@render display(kind, value)}{#if !value}<span class="empty">Add</span
-														>{/if}{@render flag(infoOf(row.index).problems?.[c])}</button
-												>
-											{:else if note && (value === '' || infoOf(row.index).role === 'rollup')}
-												{value || '—'}<span class="card-note">{note}</span>
-											{:else if hazardLog && kind === 'trace' && !value}
-												{@render controlGap(row.cells, column)}
-											{:else if kind === 'controls'}
-												{@render controlList(row.index)}{@render flag(
-													infoOf(row.index).problems?.[c]
-												)}
-											{:else}
-												{@render display(kind, value)}{@render flag(
-													infoOf(row.index).problems?.[c]
-												)}
-											{/if}
-										</dd>
-									</div>
-								{/if}
-							{/each}
-						</dl>
-						{#if fmea && table.sources[row.index]?.annotation}
-							<button
-								type="button"
-								class="source remove-line"
-								onclick={() => removeLine(row.index, row.cells)}
-							>
-								<Trash2 size={15} aria-hidden="true" /> Remove line
-							</button>
-						{/if}
-					</li>
-				{/each}
-			</ul>
+						</li>
+					{/each}
+				</ul>
+			{/each}
 			{@render more()}
 		</div>
 	{:else}
-		<div class="scroll" data-table={name}>
+		<div class="scroll" class:statements={listsRequirements} data-table={name}>
 			<table class:pivot={isPivot}>
 				<thead>
 					<tr>
@@ -1326,14 +1412,18 @@
 								class:end={declared === 'quantity' ||
 									declared === 'percent' ||
 									declared === 'number'}
-								aria-sort={sortColumn === c ? (descending ? 'descending' : 'ascending') : undefined}
+								aria-sort={!isTree && sort === column
+									? descending
+										? 'descending'
+										: 'ascending'
+									: undefined}
 							>
 								{#if isTree}
 									<span class="th">{heading(column)}</span>
 								{:else}
-									<button type="button" onclick={() => sortBy(c)}>
+									<button type="button" onclick={() => sortBy(column)}>
 										{isPivot && c > 0 ? column : heading(column)}
-										{#if sortColumn === c}
+										{#if sort === column}
 											{#if descending}<ArrowDown size={12} />{:else}<ArrowUp size={12} />{/if}
 										{:else}
 											<ChevronsUpDown size={12} class="idle" />
@@ -1347,112 +1437,121 @@
 							>{/if}
 					</tr>
 				</thead>
-				<tbody>
-					{#each shown as row, r (row.index)}
-						{@const selectable = !isPivot && !!table.sources[row.index]}
-						{@const info = infoOf(row.index)}
-						{@const mark = selectable ? markOf(row.index) : null}
-						<!-- The first cell's button is the keyboard way to open a row. -->
-						<tr
-							data-row={row.index}
-							class:flash={flash === row.index}
-							class:rollup={info.role === 'rollup'}
-							class:own={info.role === 'attribute'}
-							class:first-own={info.role === 'attribute' &&
-								infoOf(shown[r - 1]?.index ?? -1).role !== 'attribute'}
-							class:checks={table.opensText}
-							class:review-added={mark === 'added'}
-							class:review-changed={mark === 'changed'}
-							class:selected={!!ui.selection &&
-								selectable &&
-								elementFor(row.index)?.key === ui.selection.key}
-							onclick={() => selectable && openRow(row.index)}
-						>
-							{#each row.cells as value, c (c)}
-								{@const kind = cellKind(table.columns[c] ?? '', value, c)}
-								{@const edit = table.editable?.[c] ?? null}
-								{@const canEdit = selectable && !!edit}
-								{@const problem = info.problems?.[c]}
-								<td
-									class={kind}
-									class:problem={!!problem}
-									style:--depth={kind === 'tree' ? (info.depth ?? 0) : undefined}
-								>
-									{#if c === 0 && selectable}
-										<button
-											type="button"
-											class="open"
-											aria-label={table.opensText
-												? `${value}: ${row.cells.slice(1, 3).filter(Boolean).join(' ')}, show in the text`
-												: kind === 'tree'
-													? value
-													: undefined}
-											onclick={(e) => {
-												e.stopPropagation();
-												openRow(row.index);
-											}}>{@render first(kind, value)}</button
-										>{#if mark}<span class="review-badge {mark}"
-												>{MARK_WORDS[mark].badge}<span class="visually-hidden">
-													— {MARK_WORDS[mark].said}</span
-												></span
-											>{/if}
-									{:else if editing?.row === row.index && editing.column === c && edit}
-										<CellEditor
-											{edit}
-											{value}
-											label="{heading(table.columns[c] ?? '')} of {rowLabel(row.cells)}"
-											onsave={(next) => saveCell(row.index, c, next, row.cells)}
-											oncancel={() => (editing = null)}
-										/>
-									{:else if canEdit}
-										<button
-											type="button"
-											class="cell"
-											onclick={(e) => {
-												e.stopPropagation();
-												openRow(row.index);
-												editing = { row: row.index, column: c };
-											}}
-											><span class="visually-hidden">Edit {heading(table.columns[c] ?? '')}:</span
-											>{@render display(kind, value)}{#if !value}<span class="empty">Add</span
-												>{/if}{@render flag(problem)}</button
-										>
-									{:else if hazardLog && kind === 'trace' && !value}
-										{@render controlGap(row.cells, table.columns[c] ?? '')}
-									{:else if kind === 'controls'}
-										{@render controlList(row.index)}{@render flag(problem)}
-									{:else if kind === 'result'}
-										{@const result = resultOf(row.index, value)}
-										<span class="chip {result.tone}">{result.label}</span>
-									{:else}
-										{@render cell(
-											kind,
-											value,
-											info.notes?.[c],
-											info.role === 'rollup'
-										)}{@render flag(problem)}
-									{/if}
-								</td>
-							{/each}
-							{#if fmea}
-								<td class="row-actions">
-									{#if table.sources[row.index]?.annotation}
-										<button
-											type="button"
-											class="icon-button"
-											aria-label="Remove the line {lineLabel(row.cells)}"
-											title="Remove this line"
-											onclick={(e) => {
-												e.stopPropagation();
-												void removeLine(row.index, row.cells);
-											}}><Trash2 size={14} aria-hidden="true" /></button
-										>
-									{/if}
-								</td>
-							{/if}
-						</tr>
-					{/each}
-				</tbody>
+				{#each page.sections as section (section.value)}
+					<tbody>
+						{#if section.value !== null}
+							<tr class="group-head">
+								<th scope="rowgroup" colspan={table.columns.length + (fmea ? 1 : 0)}>
+									{@render groupHead(section.value, section.count, section.open)}
+								</th>
+							</tr>
+						{/if}
+						{#each section.rows as row, r (row.index)}
+							{@const selectable = !isPivot && !!table.sources[row.index]}
+							{@const info = infoOf(row.index)}
+							{@const mark = selectable ? markOf(row.index) : null}
+							<!-- The first cell's button is the keyboard way to open a row. -->
+							<tr
+								data-row={row.index}
+								class:flash={flash === row.index}
+								class:rollup={info.role === 'rollup'}
+								class:own={info.role === 'attribute'}
+								class:first-own={info.role === 'attribute' &&
+									infoOf(section.rows[r - 1]?.index ?? -1).role !== 'attribute'}
+								class:checks={table.opensText}
+								class:review-added={mark === 'added'}
+								class:review-changed={mark === 'changed'}
+								class:selected={!!ui.selection &&
+									selectable &&
+									elementFor(row.index)?.key === ui.selection.key}
+								onclick={() => selectable && openRow(row.index)}
+							>
+								{#each row.cells as value, c (c)}
+									{@const kind = cellKind(table.columns[c] ?? '', value, c)}
+									{@const edit = table.editable?.[c] ?? null}
+									{@const canEdit = selectable && !!edit}
+									{@const problem = info.problems?.[c]}
+									<td
+										class={kind}
+										class:problem={!!problem}
+										style:--depth={kind === 'tree' ? (info.depth ?? 0) : undefined}
+									>
+										{#if c === 0 && selectable}
+											<button
+												type="button"
+												class="open"
+												aria-label={table.opensText
+													? `${value}: ${row.cells.slice(1, 3).filter(Boolean).join(' ')}, show in the text`
+													: kind === 'tree'
+														? value
+														: undefined}
+												onclick={(e) => {
+													e.stopPropagation();
+													openRow(row.index);
+												}}>{@render first(kind, value)}</button
+											>{#if mark}<span class="review-badge {mark}"
+													>{MARK_WORDS[mark].badge}<span class="visually-hidden">
+														— {MARK_WORDS[mark].said}</span
+													></span
+												>{/if}
+										{:else if editing?.row === row.index && editing.column === c && edit}
+											<CellEditor
+												{edit}
+												{value}
+												label="{heading(table.columns[c] ?? '')} of {rowLabel(row.cells)}"
+												onsave={(next) => saveCell(row.index, c, next, row.cells)}
+												oncancel={() => (editing = null)}
+											/>
+										{:else if canEdit}
+											<button
+												type="button"
+												class="cell"
+												onclick={(e) => {
+													e.stopPropagation();
+													openRow(row.index);
+													editing = { row: row.index, column: c };
+												}}
+												><span class="visually-hidden">Edit {heading(table.columns[c] ?? '')}:</span
+												>{@render display(kind, value)}{#if !value}<span class="empty">Add</span
+													>{/if}{@render flag(problem)}</button
+											>
+										{:else if hazardLog && kind === 'trace' && !value}
+											{@render controlGap(row.cells, table.columns[c] ?? '')}
+										{:else if kind === 'controls'}
+											{@render controlList(row.index)}{@render flag(problem)}
+										{:else if kind === 'result'}
+											{@const result = resultOf(row.index, value)}
+											<span class="chip {result.tone}">{result.label}</span>
+										{:else}
+											{@render cell(
+												kind,
+												value,
+												info.notes?.[c],
+												info.role === 'rollup'
+											)}{@render flag(problem)}
+										{/if}
+									</td>
+								{/each}
+								{#if fmea}
+									<td class="row-actions">
+										{#if table.sources[row.index]?.annotation}
+											<button
+												type="button"
+												class="icon-button"
+												aria-label="Remove the line {lineLabel(row.cells)}"
+												title="Remove this line"
+												onclick={(e) => {
+													e.stopPropagation();
+													void removeLine(row.index, row.cells);
+												}}><Trash2 size={14} aria-hidden="true" /></button
+											>
+										{/if}
+									</td>
+								{/if}
+							</tr>
+						{/each}
+					</tbody>
+				{/each}
 			</table>
 			{@render more()}
 		</div>
@@ -1461,7 +1560,10 @@
 
 {#if ui.phone && table && filterable}
 	<!-- On a phone the filters are a sheet over everything, within thumb reach. -->
-	<SheetDialog bind:open={filtersOpen} title="Filter rows" description={FILTERS_HINT}>
+	<SheetDialog bind:open={filtersOpen} title="Sort and filter">
+		<div class="sheet-order">
+			<TableOrder {table} bind:sort bind:descending bind:group {heading} />
+		</div>
 		<TableFilters {table} bind:filters {heading} />
 		{#snippet footer()}
 			<button
@@ -1477,7 +1579,7 @@
 
 {#if ui.phone}
 	<!-- On a phone the column choice is a sheet over everything, within thumb reach. -->
-	<SheetDialog bind:open={columnsOpen} title="Choose columns" description={COLUMNS_HINT}>
+	<SheetDialog bind:open={columnsOpen} title="Choose columns">
 		<ColumnChooser bind:choice={columnChoice} {heading} />
 		{#snippet footer()}
 			<button type="button" class="source sheet-button" onclick={() => (columnsOpen = false)}
@@ -1487,6 +1589,36 @@
 		{/snippet}
 	</SheetDialog>
 {/if}
+
+<!-- A requirement's card at a glance: its statement, status and what it still lacks. -->
+{#snippet summary(cells: string[], index: number)}
+	{@const at = (column: string) => cells[table?.columns.indexOf(column) ?? -1] ?? ''}
+	{@const key = elementFor(index)?.key}
+	{@const requirement = workspace.requirements.find((r) => r.key === key)}
+	{@const missing = requirement
+		? [
+				...(requirement.satisfied ? [] : ['not satisfied']),
+				...(requirement.verified ? [] : ['no test'])
+			].join(', ')
+		: ''}
+	{#if at('text')}<p class="statement">{at('text')}</p>{/if}
+	<p class="gist">
+		{#if at('status')}{@render display('status', at('status'))}{/if}
+		{#if at('priority')}<span>{viewTitle(at('priority'))}</span>{/if}
+		{#if missing}<span class="missing">{missing.charAt(0).toUpperCase() + missing.slice(1)}</span
+			>{/if}
+	</p>
+{/snippet}
+
+{#snippet groupHead(value: string, count: number, open: boolean)}
+	<button type="button" class="group-toggle" aria-expanded={open} onclick={() => fold(value)}>
+		{#if open}<ChevronDown size={15} aria-hidden="true" />{:else}<ChevronRight
+				size={15}
+				aria-hidden="true"
+			/>{/if}
+		{groupLabel(value)} <span class="count">{count}</span>
+	</button>
+{/snippet}
 
 {#snippet more()}
 	{#if table && !rows.length && table.rows.length}
@@ -1501,12 +1633,12 @@
 			>
 		</p>
 	{/if}
-	{#if rows.length > shown.length}
+	{#if page.total > page.on}
 		<p class="more">
 			<button type="button" onclick={() => (rowLimit += ROW_PAGE * 10)}>
-				Show {Math.min(rows.length - shown.length, ROW_PAGE * 10)} more rows
+				Show {Math.min(page.total - page.on, ROW_PAGE * 10)} more rows
 			</button>
-			<span>{shown.length} of {rows.length} shown</span>
+			<span>{page.on} of {page.total} shown</span>
 		</p>
 	{/if}
 {/snippet}
@@ -1541,39 +1673,47 @@
 	}
 	.head {
 		display: grid;
-		gap: var(--space-3);
-		padding: var(--space-5) var(--space-5) var(--space-3);
+		gap: var(--space-2);
+		padding: var(--space-4) var(--space-5) var(--space-3);
 	}
 	.title {
 		display: flex;
-		align-items: center;
+		align-items: baseline;
 		gap: var(--space-3);
 	}
-	.title > div {
-		flex: 1;
-		min-width: 0;
+	.title .source {
+		align-self: center;
+		margin-left: auto;
+	}
+	.group-head th {
+		position: static;
+		padding: 0;
+		background: var(--surface-2);
+		box-shadow: none;
+	}
+	.group-toggle {
+		position: sticky;
+		left: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		width: auto;
+		min-height: 2.25rem;
+		padding: 0 var(--space-3);
+		border: 0;
+		background: transparent;
+		color: var(--text);
+		font-size: var(--text-sm);
+		font-weight: 650;
+		letter-spacing: 0;
+		cursor: pointer;
+	}
+	.group-title {
+		margin: var(--space-3) 0 var(--space-1);
 	}
 	h2 {
 		font-size: var(--text-xl);
 		letter-spacing: -0.01em;
-	}
-	.keyword {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		margin-top: 2px;
-		color: var(--text-2);
-		font-size: var(--text-xs);
-	}
-	.keyword code {
-		color: var(--syntax-keyword);
-		font-family: var(--font-mono);
-	}
-	.badge {
-		padding: 0 6px;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		color: var(--text-2);
 	}
 	.source {
 		display: inline-flex;
@@ -1694,10 +1834,7 @@
 	}
 	.review-label {
 		color: var(--text-2);
-		font-size: var(--text-xs);
-		font-weight: 650;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
+		font-size: var(--text-sm);
 	}
 	.preset,
 	.filter-chip {
@@ -1785,12 +1922,11 @@
 		background: var(--surface);
 		box-shadow: var(--shadow-lg);
 	}
+	.sheet-order {
+		margin-bottom: var(--space-4);
+	}
 	.sheet-button {
 		justify-content: center;
-	}
-	.panel-hint {
-		color: var(--text-2);
-		font-size: var(--text-xs);
 	}
 	.panel-buttons {
 		display: flex;
@@ -1894,7 +2030,7 @@
 	th :global(.idle) {
 		opacity: 0;
 	}
-	th button:hover :global(.idle) {
+	th button:is(:hover, :focus-visible) :global(.idle) {
 		opacity: 0.6;
 	}
 	td {
@@ -2138,8 +2274,12 @@
 		td.text {
 			min-width: 6rem;
 		}
+		/* An FMEA's texts share the width; one statement column gets room to read. */
 		td.long {
 			min-width: 9rem;
+		}
+		.statements td.long {
+			min-width: 18rem;
 		}
 		td.trace,
 		td.elements {
@@ -2196,7 +2336,10 @@
 		color: var(--text-2);
 		font-size: var(--text-xs);
 		font-weight: 600;
-		text-transform: capitalize;
+		white-space: nowrap;
+	}
+	.chip::first-letter {
+		text-transform: uppercase;
 	}
 	.chip.ok {
 		background: color-mix(in oklab, var(--ok) 16%, var(--surface));
@@ -2374,10 +2517,6 @@
 		.title {
 			flex-wrap: wrap;
 		}
-		.keyword {
-			flex-wrap: wrap;
-			overflow-wrap: anywhere;
-		}
 		.doc {
 			display: -webkit-box;
 			overflow: hidden;
@@ -2449,9 +2588,49 @@
 			font-family: var(--font-mono);
 			font-size: var(--text-md);
 		}
+		.unfold {
+			display: grid;
+			place-items: center;
+			align-self: start;
+			width: 2.75rem;
+			height: 2.75rem;
+			margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) auto;
+			border: 0;
+			border-radius: var(--radius-sm);
+			background: transparent;
+			color: var(--text-2);
+		}
+		.statement {
+			display: -webkit-box;
+			overflow: hidden;
+			color: var(--text-2);
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 3;
+			line-clamp: 3;
+		}
+		.gist {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: var(--space-1) var(--space-3);
+			margin-top: var(--space-2);
+			color: var(--text-2);
+			font-size: var(--text-sm);
+		}
+		.gist:empty {
+			display: none;
+		}
+		.missing {
+			color: var(--warn);
+		}
+		.group-toggle {
+			min-height: 2.75rem;
+			padding: 0;
+		}
 		.subtitle {
 			flex: 1 1 10rem;
 			min-width: 0;
+			font-size: var(--text-md);
 			font-weight: 600;
 			overflow-wrap: break-word;
 		}
