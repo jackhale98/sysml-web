@@ -295,7 +295,7 @@
 			id: 'limit',
 			label: 'Limit',
 			question: onRequirement
-				? `What must ${requirementRow?.id ?? element?.label ?? 'it'} limit?`
+				? 'What does this requirement limit?'
 				: `What must ${words(chosen)} of ${element?.label ?? 'it'} be?`
 		},
 		...(onRequirement

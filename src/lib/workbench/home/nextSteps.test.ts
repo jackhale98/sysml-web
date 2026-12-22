@@ -93,7 +93,7 @@ describe('next steps', () => {
 		expect(missingValue(check({}), [element('part', { isDefinition: true }), system])).toEqual({
 			attribute: 'mass',
 			part: system,
-			requirement: 'REQ-002',
+			requirement: 'REQ-002 Light enough to carry',
 			unit: 'kg'
 		});
 		// Judged, or undecided for another reason: nothing to ask.

@@ -792,8 +792,7 @@ test('a first-time user completes a modelling task with the guided workflow alon
 	const step = (id: string) => steps.locator(`li[data-step="${id}"]`);
 
 	await page.goto('/');
-	await page.getByRole('link', { name: 'Get started' }).click();
-	await page.getByRole('link', { name: 'Start a new project' }).click();
+	await page.getByRole('link', { name: 'New project', exact: true }).first().click();
 	await expect(page).toHaveURL(/\/projects\?new/);
 	await page.getByLabel('Name').fill('Garden pump');
 	await page.getByRole('radio', { name: /Blank/ }).check();
@@ -844,11 +843,11 @@ test('a first-time user completes a modelling task with the guided workflow alon
 	const limit = page.getByRole('dialog', { name: 'Set a limit' });
 	await expect(limit).toBeVisible();
 	await expect(limit.getByLabel('Requirement').locator('option:checked')).toHaveText(
-		'Light enough to carry'
+		'REQ-002 Light enough to carry'
 	);
 	await expect(limit.getByLabel('Requirement').locator('option')).toHaveText([
 		'REQ-001 First requirement',
-		'Light enough to carry'
+		'REQ-002 Light enough to carry'
 	]);
 	measure('limit form says', (await limit.innerText()).replace(/\s+/g, ' ').slice(0, 400));
 	const value = limit.getByLabel(/^Limit|value|At most/i).last();
@@ -863,7 +862,7 @@ test('a first-time user completes a modelling task with the guided workflow alon
 
 	// The check can't say yet: the steps say which value to give, and open it.
 	await expect(step('numbers')).toContainText(
-		'Give system’s mass a value (a number and its unit, such as 5 [kg]), so the checks can say whether Light enough to carry is met.',
+		'Give system’s mass a value (a number and its unit, such as 5 [kg]), so the checks can say whether REQ-002 Light enough to carry is met.',
 		{ timeout: 20_000 }
 	);
 	await step('numbers').getByRole('button', { name: 'Give mass a value' }).click();

@@ -87,7 +87,7 @@ export function missingValue(
 		return {
 			attribute,
 			part,
-			requirement: c.requirement?.id ?? c.requirement?.name ?? '',
+			requirement: [c.requirement?.id, c.requirement?.name].filter(Boolean).join(' '),
 			unit: c.limit?.unit ?? null
 		};
 	}
