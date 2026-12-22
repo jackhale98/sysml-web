@@ -130,6 +130,15 @@ test('a document shows the diagrams of the model, and takes another as a chapter
 }) => {
 	test.setTimeout(120_000);
 	const report = await openDocument(page);
+	// A table's columns are wide enough for its names, whole.
+	const parts = report.getByRole('table').filter({ hasText: 'powerDistribution' }).first();
+	const split = await parts.locator('td .rd-ref').evaluateAll((names) =>
+		names
+			.filter((e) => /^\w+$/.test(e.textContent!.trim()))
+			.filter((e) => e.getClientRects().length > 1 || e.getBoundingClientRect().height > 30)
+			.map((e) => e.textContent)
+	);
+	expect(split).toEqual([]);
 	// Beside what it shows; its name opens it.
 	const modes = report.getByRole('figure').filter({ hasText: 'Flight mode states' });
 	await expect(modes.getByRole('img').first()).toHaveAccessibleName(/idle.*returningHome/);

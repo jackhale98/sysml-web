@@ -6,6 +6,7 @@
 import type { Engine } from '#lib/engine/client.ts';
 import type { ViewInfo } from '#lib/engine/types.ts';
 import { gateColors } from '#lib/diagram/export/faultTree.ts';
+import { matrixColors } from '#lib/diagram/export/matrix.ts';
 import { KEYWORD } from '#lib/diagram/export/sequence.ts';
 import { familyColors, mixOklab, TOKENS } from '#lib/diagram/export/palette.ts';
 import type { BuiltSvg, SvgOptions } from '#lib/diagram/export/svg.ts';
@@ -13,6 +14,14 @@ import { layoutFaultTrees, summaryOf } from '#lib/diagram/faultTreeLayout.ts';
 import { diagramKey, parseLayout, parseShown } from '#lib/diagram/positions.ts';
 import type { ModelElement } from '#lib/project/elements.ts';
 import type { Family } from '#lib/ui/kinds.ts';
+import {
+	arrange,
+	ELEMENT_WORDS,
+	KIND_WORDS,
+	linkSentence,
+	matrixExport,
+	matrixSummary
+} from '#lib/workbench/dsm.ts';
 import { isDrawn, presentationOf, savedViews, viewTitle } from '#lib/workbench/views.ts';
 import type { Block } from './document.ts';
 import { cleanDoc } from './document.ts';
@@ -20,6 +29,8 @@ import { parseExpose, pathInScope, type ModelIndex } from './model.ts';
 
 /** More boxes than this are not readable on a page. */
 export const MAX_BOXES = 120;
+/** And more rows than this, of marks or of names. */
+const MAX_ROWS = { marks: 60, names: 25 };
 
 export type Figure = Extract<Block, { type: 'diagram' }>;
 
@@ -39,18 +50,22 @@ export async function figureOf(
 	const id = view.qualifiedName ?? view.name;
 	const title = viewTitle(view.name);
 	const doc = cleanDoc(view.doc).join(' ');
-	const once = async (from: unknown, draw: () => Promise<{ picture: BuiltSvg; alt: string }>) => {
+	const once = async (
+		from: unknown,
+		draw: () => Promise<{ picture: BuiltSvg; alt: string; table?: Figure['table'] }>
+	) => {
 		const key = JSON.stringify([from, doc]);
 		const before = drawn.get(id);
 		if (before?.key === key) return before.figure;
-		const { picture, alt } = await draw();
+		const { picture, alt, table } = await draw();
 		const figure: Figure = {
 			type: 'diagram',
 			...picture,
 			caption: title,
 			...(doc ? { detail: doc } : {}),
 			view: id,
-			alt: `${title}, ${alt}`
+			alt: `${title}, ${alt}`,
+			...(table ? { table } : {})
 		};
 		drawn.set(id, { key, figure });
 		return figure;
@@ -69,6 +84,41 @@ export async function figureOf(
 				return {
 					picture: faultTreeSvg(layout, title, await options()),
 					alt: `a fault tree. ${trees.map(summaryOf).join('. ')}. Its events: ${listed(events)}`
+				};
+			});
+		}
+		if (presentation.kind === 'matrix') {
+			const matrix = await engine.dependencyMatrix(files, id, within);
+			const count = matrix.items.length;
+			const what = ELEMENT_WORDS[matrix.elements][1];
+			if (!count) return { error: `There are no ${what} in it to compare yet.` };
+			if (count > MAX_ROWS[matrix.cells]) return { error: tooMany(count, what) };
+			return await once(matrix, async () => {
+				const { matrixSvg } = await import('#lib/diagram/export/matrix.ts');
+				const { kinds } = matrix;
+				const { header, rows } = matrixExport(matrix, kinds, arrange(matrix, kinds).order, {
+					title,
+					project: ''
+				});
+				const links = matrix.links.filter((l) => kinds.includes(l.kind));
+				return {
+					picture: matrixSvg(matrix, title, await options()),
+					alt: `a dependency matrix. ${matrixSummary(matrix, kinds)}. ${listed(
+						links.map((l) => linkSentence(matrix, l, l.from)),
+						'. '
+					)}`,
+					table: {
+						columns: header,
+						rows,
+						key: `From the row to the column.${
+							matrix.cells === 'names'
+								? ''
+								: ` ${kinds
+										.filter((k) => links.some((l) => l.kind === k))
+										.map((k) => `${KIND_WORDS[k].mark}: ${KIND_WORDS[k].legend}`)
+										.join('; ')}.`
+						}`
+					}
 				};
 			});
 		}
@@ -102,8 +152,8 @@ export async function figureOf(
 
 const tooMany = (count: number, what: string) => `It has ${count} ${what}, too many for a page.`;
 
-const listed = (names: string[]) =>
-	names.slice(0, 20).join(', ') + (names.length > 20 ? ` and ${names.length - 20} more` : '');
+const listed = (names: string[], between = ', ') =>
+	names.slice(0, 20).join(between) + (names.length > 20 ? ` and ${names.length - 20} more` : '');
 
 /** Drawn on the page, its text measured in the fonts it is shown in. */
 async function options(): Promise<SvgOptions> {
@@ -169,6 +219,7 @@ function sectionFor(e: ModelElement, index: ModelIndex): ModelElement {
  */
 export function darkFigures(): string {
 	const { light, dark } = TOKENS;
+	const [grid, darkGrid] = [matrixColors(light), matrixColors(dark)];
 	const pairs = new Map<string, string>([
 		[light.surface, dark.surface],
 		[light.border, dark.border],
@@ -180,6 +231,19 @@ export function darkFigures(): string {
 		[light.warn, dark.warn],
 		[light.danger, dark.danger],
 		[light.dangerWeak, dark.dangerWeak],
+		[light.accent, dark.accent],
+		[grid.diagonal, darkGrid.diagonal],
+		[grid.self, darkGrid.self],
+		[grid.untyped, darkGrid.untyped],
+		[grid.module, darkGrid.module],
+		[grid.band, darkGrid.band],
+		...Object.values(grid.marks).flatMap(({ line, fill }, i): [string, string][] => {
+			const to = Object.values(darkGrid.marks)[i]!;
+			return [
+				[line, to.line],
+				[fill, to.fill]
+			];
+		}),
 		[gateColors(light).fill, gateColors(dark).fill],
 		[gateColors(light).stroke, gateColors(dark).stroke],
 		[KEYWORD.light, KEYWORD.dark],

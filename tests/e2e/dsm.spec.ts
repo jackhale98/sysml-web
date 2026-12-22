@@ -7,6 +7,7 @@
  * library; and on a phone, a list of the parts that open to their links, the
  * settings in a sheet and the grid sideways. Each is accessible.
  */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { analyze } from './axe';
 
@@ -74,6 +75,39 @@ test.describe('on a desktop', () => {
 			'passes an item to'
 		);
 		await expectAccessible(page);
+	});
+
+	test('a document shows a matrix beside what it compares, and takes one as a chapter', async ({
+		page
+	}) => {
+		await openDemo(page);
+		await page.getByRole('button', { name: 'Read as a document' }).click();
+		const report = page.getByRole('article', { name: 'Drone UAV system description' });
+		const dsm = report.getByRole('figure').filter({ hasText: 'Drone DSM' });
+		await expect(dsm.getByRole('img').first()).toHaveAccessibleName(
+			/^Drone DSM, a dependency matrix\. 12 parts of drone, 14 links\. .* is connected to /,
+			{ timeout: 20_000 }
+		);
+		await dsm.getByRole('button', { name: 'Drone DSM' }).click();
+		await expect(page.getByRole('region', { name: 'Drone DSM view' })).toBeVisible();
+
+		await views(page).getByRole('button', { name: 'Delivery operations' }).click();
+		const operations = page.getByRole('article', { name: 'Delivery operations' });
+		await expect(operations.getByRole('figure')).toHaveCount(4, { timeout: 20_000 });
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		const choice = page.getByRole('combobox', { name: 'Diagram to add as a chapter' });
+		await choice.selectOption({ label: 'Drone N2' });
+		await page.getByRole('button', { name: 'Add as a chapter' }).click();
+		await expect(operations.getByRole('heading', { name: '6 Drone N2' })).toBeVisible({
+			timeout: 20_000
+		});
+		await expect(operations.getByRole('figure')).toHaveCount(5);
+		await expectAccessible(page);
+		const [md] = await Promise.all([
+			page.waitForEvent('download'),
+			page.getByRole('button', { name: 'Markdown' }).click()
+		]);
+		expect(readFileSync((await md.path())!, 'utf8')).toMatch(/\| 2 \| Battery \| +\| ■ \| Power/);
 	});
 
 	test('what counts and the order are saved in the view, and undone', async ({ page }) => {

@@ -2,8 +2,7 @@
 	import { tick } from 'svelte';
 	import { Plus, TriangleAlert, Zap } from '@lucide/svelte';
 	import type { DependencyMatrix, MatrixLink } from '#lib/engine/types.ts';
-	import { KIND_WORDS, cellMarks, itemLabel, itemPathLabel, kindCount, passes } from './dsm.ts';
-	import { humanize } from './traceGrid.ts';
+	import { KIND_WORDS, cellMarks, cellNames, itemLabel, itemPathLabel, kindCount } from './dsm.ts';
 
 	/**
 	 * The square grid of a dependency matrix: the elements down the side,
@@ -96,22 +95,12 @@
 		const to = itemLabel(matrix.items[c]!);
 		if (r === c)
 			return names ? `${from}, itself: its details` : `${k + 1} ${from}, itself: its details`;
-		if (links.length && names) return `From ${from} to ${to}: ${namesIn(r, links).join(', ')}`;
+		if (links.length && names) return `From ${from} to ${to}: ${cellNames(links, r).join(', ')}`;
 		if (!links.length) return `No link from ${from} to ${to}`;
 		const what = cellMarks(links)
 			.map((m) => kindCount(m.kind, m.count))
 			.join(', ');
 		return `From ${from} to ${to}: ${what}`;
-	}
-
-	/** An N² cell's text: the interfaces, then the items that pass. */
-	function namesIn(r: number, links: MatrixLink[]): string[] {
-		const out = links.flatMap((l) => [
-			...(l.kind === 'connection' && l.definition ? [humanize(l.definition)] : []),
-			...passes(l, r),
-			...(l.kind !== 'connection' && l.kind !== 'flow' ? [KIND_WORDS[l.kind].label] : [])
-		]);
-		return [...new Set(out)];
 	}
 
 	// --- The crosshair, and moving between cells with the keyboard ----------------------
@@ -300,7 +289,7 @@
 									{:else if r === c}
 										<span class="self">{k + 1}</span>
 									{:else if links.length && names}
-										<span class="n2">{namesIn(r, links).join(', ')}</span>
+										<span class="n2">{cellNames(links, r).join(', ')}</span>
 									{:else if links.length}
 										<span class="marks">
 											{#each cellMarks(links) as m (m.kind)}

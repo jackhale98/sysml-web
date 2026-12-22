@@ -59,6 +59,16 @@ function block(b: Block): string {
 		case 'note':
 			return `**${escape(b.label)}:** ${inline(b.text)}`;
 		case 'diagram':
+			if (b.table)
+				return [
+					`**${escape(b.caption)}**`,
+					block({
+						type: 'table',
+						columns: b.table.columns,
+						rows: b.table.rows.map((r) => r.map((cell) => [{ text: cell }]))
+					}),
+					escape(b.table.key)
+				].join('\n\n');
 			return `*${escape(b.caption)}${b.detail ? ` (${escape(b.detail)})` : ''}: the diagram is in the HTML and printed versions.*`;
 	}
 }

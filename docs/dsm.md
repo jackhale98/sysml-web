@@ -171,3 +171,12 @@ change affects** and **Add a connection**; the settings are a sheet, and
 The matrix is read once per analysis of the model; the order, the modules
 and the change impact are worked out as they are chosen, so switching kinds
 or order shows at once.
+
+## In a document
+
+A saved matrix is drawn beside what it compares when the model is read as a
+document, and a matrix view inside a `render asDocument` view is a chapter
+(`src/lib/diagram/export/matrix.ts`). A chapter with no `expose` of its own
+compares what the document covers. An N² chart has its parts on the diagonal
+alone, so its text can be read on a page. Markdown has the matrix as a table.
+One of more than 60 rows, or 25 for an N² chart, is not drawn.

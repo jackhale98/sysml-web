@@ -414,7 +414,8 @@ the whole-model document puts each saved diagram beside the element it exposes,
 arranged as on its canvas (`src/lib/diagram/export/picture.ts`, the drawing the
 SVG export makes). A document of one's own is any view rendered `asDocument`
 with the chapters as views inside it. A fault tree is drawn the same way
-(`src/lib/diagram/export/faultTree.ts`). Next: dependency matrices as chapters.
+(`src/lib/diagram/export/faultTree.ts`), and so is a dependency matrix
+(`src/lib/diagram/export/matrix.ts`), which Markdown has as a table.
 
 ---
 

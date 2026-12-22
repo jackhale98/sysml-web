@@ -67,8 +67,11 @@ export interface EngineApi {
 	move(files: SourceFile[], request: MoveRequest): MoveResult;
 	listViews(files: SourceFile[]): ViewInfo[];
 	renderView(files: SourceFile[], name: string): RenderedTable;
-	/** A view with `@MatrixRendering` as a dependency matrix: its elements and the links between them. */
-	dependencyMatrix(files: SourceFile[], name: string): DependencyMatrix;
+	/**
+	 * A view with `@MatrixRendering` as a dependency matrix: its elements and
+	 * the links between them. `within` is the view whose `expose` to use instead.
+	 */
+	dependencyMatrix(files: SourceFile[], name: string, within?: string): DependencyMatrix;
 	/** The view libraries the engine bundles (`Reporting`, `ModelViews`). */
 	viewLibraries(): SourceFile[];
 	/** The risk policy the project's risk library states: zones, RPN bands, what worksheets lead with. */

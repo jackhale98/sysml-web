@@ -11,15 +11,20 @@ export type ExportTheme = 'light' | 'dark';
 export interface Tokens {
 	bg: string;
 	surface: string;
+	surface2: string;
 	border: string;
 	borderStrong: string;
 	text: string;
 	text2: string;
 	text3: string;
+	accent: string;
+	accentWeak: string;
 	ok: string;
 	warn: string;
+	warnWeak: string;
 	danger: string;
 	dangerWeak: string;
+	info: string;
 	kinds: Record<Family, string>;
 }
 
@@ -27,15 +32,20 @@ export const TOKENS: Record<ExportTheme, Tokens> = {
 	light: {
 		bg: '#f6f6f3',
 		surface: '#ffffff',
+		surface2: '#f2f2ee',
 		border: '#e5e4de',
 		borderStrong: '#d2d1c9',
 		text: '#1a1b1e',
 		text2: '#50535a',
 		text3: '#686b72',
+		accent: '#1f6f60',
+		accentWeak: '#e2f1ed',
 		ok: '#18794e',
 		warn: '#9a5b00',
+		warnWeak: '#fdf0d7',
 		danger: '#b42318',
 		dangerWeak: '#fdebe8',
+		info: '#2f55d4',
 		kinds: {
 			structure: '#3b5bdb',
 			interface: '#0b7285',
@@ -49,15 +59,20 @@ export const TOKENS: Record<ExportTheme, Tokens> = {
 	dark: {
 		bg: '#0f1012',
 		surface: '#16171a',
+		surface2: '#1c1d21',
 		border: '#2a2c31',
 		borderStrong: '#3a3d43',
 		text: '#ecedef',
 		text2: '#a9acb3',
 		text3: '#8f939b',
+		accent: '#5fb3a1',
+		accentWeak: '#15302b',
 		ok: '#4cc38a',
 		warn: '#e2a33d',
+		warnWeak: '#2c2110',
 		danger: '#f07a6a',
 		dangerWeak: '#2e1613',
+		info: '#7d95ff',
 		kinds: {
 			structure: '#91a7ff',
 			interface: '#66d9e8',

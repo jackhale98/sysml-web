@@ -70,6 +70,8 @@ export type Block =
 			/** The saved view it is, to open it. */
 			view?: string;
 			alt: string;
+			/** The same as a table, where a picture can't go. */
+			table?: { columns: string[]; rows: string[][]; key: string };
 	  };
 
 export interface Section {

@@ -43,6 +43,8 @@ copy you are running.
   a page on its side.
 - **Fault trees in documents**: beside their top event, or as a chapter, with
   the probability worked out. A fault tree also has **Export**, as SVG or PNG.
+- **Dependency matrices in documents**: DSMs and N² charts appear beside what
+  they compare, or as a chapter, and as tables in the Markdown.
 - **Swimlanes**: an action flow can show a lane for each part, from the model's
   `allocate` and `perform`. Drag a step to another lane, or use **Who does it**
   in its menu, to give it to another part.
@@ -134,6 +136,7 @@ copy you are running.
 
 ### Fixes
 
+- Names in a document's tables are no longer split in the middle of a word.
 - A chapter of a document shows only what its own `expose` names, when it has
   one, and is called what its view is.
 - Adding states or steps quickly: the machine starts where you said, not at the

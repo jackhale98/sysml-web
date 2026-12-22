@@ -33,6 +33,7 @@
 	import DsmGrid from './DsmGrid.svelte';
 	import DsmList from './DsmList.svelte';
 	import {
+		ELEMENT_WORDS,
 		KIND_WORDS,
 		cellsOf,
 		cluster,
@@ -119,13 +120,7 @@
 	let settledFrom = Infinity;
 	const kinds = $derived(chosenKinds ?? matrix?.kinds ?? []);
 	const order = $derived(chosenOrder ?? matrix?.order ?? 'model');
-	const noun = $derived(
-		matrix?.elements === 'actions'
-			? ['step', 'steps']
-			: matrix?.elements === 'requirements'
-				? ['requirement', 'requirements']
-				: ['part', 'parts']
-	);
+	const noun = $derived(ELEMENT_WORDS[matrix?.elements ?? 'parts']);
 	const listWords = (words: string[]) =>
 		words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 

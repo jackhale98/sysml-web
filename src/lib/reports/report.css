@@ -658,7 +658,7 @@
 
 	.rd-table td {
 		display: grid;
-		grid-template-columns: minmax(6.5rem, 34%) 1fr;
+		grid-template-columns: minmax(6.5rem, 34%) minmax(0, 1fr);
 		gap: 0.75rem;
 		padding: 0.15rem 0;
 		border: 0;

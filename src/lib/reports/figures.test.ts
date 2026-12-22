@@ -57,12 +57,16 @@ describe('diagrams in documents', () => {
 		);
 		expect(placed.toSorted()).toEqual([
 			'DeliverParcel: Delivery use cases',
+			'DeliveryFlight: Delivery flight DSM',
 			'DeliveryFlight: Delivery flight flow',
 			'Drone components: Component catalogue',
 			'FlightModes: Flight mode states',
 			'ParcelDelivery: Delivery sequence',
+			'Stakeholder needs: Requirement DSM',
 			'Stakeholder needs: Requirement tree',
 			'deliveryService: Service context',
+			'drone: Drone DSM',
+			'drone: Drone N2',
 			'drone: Drone breakdown',
 			'drone: Drone interconnection',
 			'droneFalls: Drone falls tree'
@@ -110,6 +114,33 @@ describe('diagrams in documents', () => {
 			label: 'Not drawn',
 			text: [{ text: 'There is no top event in it to draw yet.' }]
 		});
+	}, 120_000);
+
+	it('draws a dependency matrix as a chapter, and writes it as a table in Markdown', async () => {
+		const chapter = async (own: string, document = '') => {
+			const files = edited('views/Views.sysml', (t) =>
+				t.replace(
+					'        view messages : SequenceView {',
+					`${document}        view links : DependencyMatrix { ${own} }\n$&`
+				)
+			);
+			const doc = await documentOf('deliveryOperations', files);
+			return { doc, section: doc.sections.find((s) => s.title === 'Links')! };
+		};
+		const { doc, section } = await chapter('expose DroneArchitecture::drone::*;');
+		const [matrix] = figures(section);
+		expect(matrix!.alt).toMatch(
+			/^Links, a dependency matrix\. 12 parts of drone, 14 links\. .* is connected to /
+		);
+		expect(matrix!.svg).toContain('>Power distribution<');
+		const text = toMarkdown(doc);
+		expect(text).toMatch(/\*\*Links\*\*\n\n\| # \| Element \| 1 \| 2 \|/);
+		expect(text).toContain('C: connected (a connection or interface); F: passes an item to');
+		// Without an `expose` of its own, what the document covers.
+		const covered = await chapter('', '        expose DroneArchitecture::drone::*;\n');
+		expect(figures(covered.section)[0]!.alt).toContain('12 parts of drone');
+		const none = await chapter('', '        expose StakeholderNeeds::*;\n');
+		expect(none.section.blocks.at(-1)).toMatchObject({ type: 'note', label: 'Not drawn' });
 	}, 120_000);
 
 	it('shows in a chapter what the chapter itself exposes', async () => {

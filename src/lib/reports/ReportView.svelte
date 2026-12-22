@@ -193,7 +193,7 @@
 	/** A tall diagram is drawn smaller, to see more of it at once. */
 	const TALL = 900;
 	/** Printed on a page of its own, on its side. */
-	const isWide = ({ width = 0, height = 0 }: Figure) => width > 1200 && width > 1.25 * height;
+	const isWide = ({ width = 0, height = 0 }: Figure) => width > 1000 && width > 1.25 * height;
 	function figureSize({ width, height }: Figure): string | undefined {
 		if (!width || !height) return undefined;
 		const scale = Math.max(LEAST_SCALE, Math.min(1, TALL / height));
@@ -432,9 +432,18 @@
 </script>
 
 {#snippet runs(text: Text)}{#each text as run, i (i)}{#if run.ref}<span class="rd-tie"
-				><button type="button" class="rd-ref" onclick={() => select(run.ref!)}>{run.text}</button
+				><button type="button" class="rd-ref" onclick={() => select(run.ref!)}
+					>{@render path(run.text)}</button
 				>{trailing(text, i)}</span
-			>{:else if run.code}<code>{run.text}</code>{:else}{rest(text, i)}{/if}{/each}{/snippet}
+			>{:else if run.code}<code>{run.text}</code>{:else}{@render path(
+				rest(text, i)
+			)}{/if}{/each}{/snippet}
+
+<!-- A long name goes on to the next line after a `.` or `::`, not in the middle of a word. -->
+{#snippet path(
+	name: string
+)}{#each name.split(/(?<=\w\.|::)(?=[A-Za-z_])/) as part, i (i)}{#if i}<wbr
+			/>{/if}{part}{/each}{/snippet}
 
 {#snippet tree(items: TreeItem[])}
 	{#each items as item, i (i)}
@@ -818,7 +827,6 @@
 	}
 	.rd-tie :global(.rd-ref) {
 		white-space: normal;
-		overflow-wrap: anywhere;
 	}
 	.report-screen {
 		container: report / inline-size;

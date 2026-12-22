@@ -496,7 +496,7 @@ In the app: **New sequence diagram**.
 
 **Edit** lets you change it there: the pencil beside a text, or a value such as a priority. **Add to …** at the end of a section adds an element to that package. Every change is written into the SysML, and **Undo** takes it back.
 
-The diagrams and fault trees you save appear beside the element they show, as you arranged them. Choose a diagram’s name to open it.
+The diagrams, fault trees and dependency matrices you save appear beside the element they show, diagrams as you arranged them. Choose a name under one to open it.
 
 **Save to model** keeps the document as a view, `view systemDescription : SystemDescription`. Its `expose` lines choose the packages and their order.
 
@@ -506,7 +506,7 @@ In the app: **Read as a document**.
 
 **New view** › **Specification** makes a document of the requirements with their trace, test results and gaps; **Interface control document** does the same for interfaces. **Print / PDF** prints it or saves it as a PDF; it also downloads as one HTML file or as Markdown. Tables export to Excel or CSV from their **Export** menu, and diagrams to SVG or PNG (or copy to the clipboard) from theirs.
 
-To put a diagram in a document you have saved, open it, choose **Edit**, and pick the diagram at the end. For a document of your own, write a view with `render asDocument;` in it: each view inside is a chapter, in order. The demo’s `deliveryOperations` is one.
+To put a diagram or a matrix in a document you have saved, open it, choose **Edit**, and pick it at the end. For a document of your own, write a view with `render asDocument;` in it: each view inside is a chapter, in order. The demo’s `deliveryOperations` is one.
 
 A report names the version of the model it was made from: the commit on GitHub (with “changes not committed” when the model has changed since), or **Not committed** for a project that isn’t on GitHub. To make a report for review or audit, save to GitHub first.
 

@@ -335,15 +335,20 @@ describe('palette', () => {
 			const pairs: [string, string][] = [
 				['bg', t.bg],
 				['surface', t.surface],
+				['surface-2', t.surface2],
 				['border', t.border],
 				['border-strong', t.borderStrong],
 				['text', t.text],
 				['text-2', t.text2],
 				['text-3', t.text3],
+				['accent', t.accent],
+				['accent-weak', t.accentWeak],
 				['ok', t.ok],
 				['warn', t.warn],
+				['warn-weak', t.warnWeak],
 				['danger', t.danger],
 				['danger-weak', t.dangerWeak],
+				['info', t.info],
 				...Object.entries(t.kinds).map(([k, v]) => [`kind-${k}`, v] as [string, string])
 			];
 			for (const [name, hex] of pairs) expect(value(text, name), `${theme} --${name}`).toBe(hex);

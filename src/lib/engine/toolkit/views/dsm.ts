@@ -65,19 +65,24 @@ const ELEMENTS: Record<MatrixElements, (r: ElementRecord) => boolean> = {
 
 const cache = new WeakMap<ViewContext, Map<string, DependencyMatrix>>();
 
-/** The view `name` as a dependency matrix. */
-export function dependencyMatrix(ctx: ViewContext, name: string): DependencyMatrix {
+/** The view `name` as a dependency matrix: of what it exposes, or of what the view `within` does. */
+export function dependencyMatrix(
+	ctx: ViewContext,
+	name: string,
+	within?: string
+): DependencyMatrix {
 	let views = cache.get(ctx);
 	if (!views) cache.set(ctx, (views = new Map()));
-	let matrix = views.get(name);
+	const key = JSON.stringify([name, within]);
+	let matrix = views.get(key);
 	if (!matrix) {
-		matrix = build(ctx, name);
-		views.set(name, matrix);
+		matrix = build(ctx, name, within);
+		views.set(key, matrix);
 	}
 	return matrix;
 }
 
-function build(ctx: ViewContext, name: string): DependencyMatrix {
+function build(ctx: ViewContext, name: string, within?: string): DependencyMatrix {
 	const view = findView(ctx, name);
 	if (!view) {
 		const names = listViews(ctx).map((v) => v.name);
@@ -96,7 +101,7 @@ function build(ctx: ViewContext, name: string): DependencyMatrix {
 	const kinds = readKinds(spec.get('dependencies') ?? '', available, warnings);
 	const levels = Number.parseInt(spec.get('levels') ?? '', 10);
 	const reader = new MatrixReader(ctx, elements, Number.isFinite(levels) ? levels : DEEPEST);
-	reader.collect(view, warnings);
+	reader.collect((within && findView(ctx, within)) || view, warnings);
 	reader.connectors();
 	if (available.includes('succession')) reader.successions();
 	reader.traces();

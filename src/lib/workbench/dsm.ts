@@ -18,6 +18,7 @@ import type { ExportTable } from '#lib/dataio/export.ts';
 import type {
 	DependencyKind,
 	DependencyMatrix,
+	MatrixElements,
 	MatrixItem,
 	MatrixLink
 } from '#lib/engine/types.ts';
@@ -109,6 +110,30 @@ export function passes(link: MatrixLink, row: number): string[] {
 	return (link.carries ?? []).filter((c) => c.forward === forward).map((c) => humanize(c.item));
 }
 
+/** An N² cell's text: the interfaces, what passes, and any other kind of link by its name. */
+export function cellNames(links: readonly MatrixLink[], row: number): string[] {
+	const out = links.flatMap((l) => [
+		...(l.kind === 'connection' && l.definition ? [humanize(l.definition)] : []),
+		...passes(l, row),
+		...(l.kind !== 'connection' && l.kind !== 'flow' ? [KIND_WORDS[l.kind].label] : [])
+	]);
+	return [...new Set(out)];
+}
+
+/** What the rows and columns are, one and more. */
+export const ELEMENT_WORDS: Record<MatrixElements, [string, string]> = {
+	parts: ['part', 'parts'],
+	actions: ['step', 'steps'],
+	requirements: ['requirement', 'requirements']
+};
+
+/** "12 parts of drone, 14 links". */
+export function matrixSummary(m: DependencyMatrix, kinds: readonly DependencyKind[]): string {
+	const [one, more] = ELEMENT_WORDS[m.elements];
+	const links = m.links.filter((l) => kinds.includes(l.kind)).length;
+	return `${m.items.length} ${m.items.length === 1 ? one : more}${m.scope ? ` of ${m.scope}` : ''}, ${links} ${links === 1 ? 'link' : 'links'}`;
+}
+
 /** The matrix's links of the counted kinds, by cell: `row:column` → links (mutual ones in both cells). */
 export function cellsOf(
 	m: DependencyMatrix,
@@ -185,6 +210,10 @@ export interface Clustering {
 export function modelOrder(m: DependencyMatrix): Clustering {
 	return { order: m.items.map((_, i) => i), modules: [] };
 }
+
+/** The items as the view orders them. */
+export const arrange = (m: DependencyMatrix, kinds: readonly DependencyKind[]): Clustering =>
+	m.order === 'clustered' ? cluster(m, kinds) : modelOrder(m);
 
 /** The suggested order and modules (see the top of this file). Deterministic. */
 export function cluster(m: DependencyMatrix, kinds: readonly DependencyKind[]): Clustering {
@@ -293,13 +322,7 @@ export function matrixExport(
 			...order.map((c) => {
 				if (r === c) return '■';
 				const links = cells.get(`${r}:${c}`) ?? [];
-				if (m.cells === 'names') {
-					const names = links.flatMap((l) => [
-						...(l.kind === 'connection' && l.definition ? [humanize(l.definition)] : []),
-						...passes(l, r)
-					]);
-					return [...new Set(names)].join('; ');
-				}
+				if (m.cells === 'names') return cellNames(links, r).join('; ');
 				return cellMarks(links)
 					.map((x) => `${KIND_WORDS[x.kind].mark}${x.count > 1 ? ` ${x.count}` : ''}`)
 					.join(' ');

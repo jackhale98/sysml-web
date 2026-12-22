@@ -434,8 +434,8 @@ export class ToolkitHost {
 	}
 
 	/** A view as a dependency matrix (`views/dsm.ts`), made once per analysis. */
-	dependencyMatrix(files: SourceFile[], name: string): DependencyMatrix {
-		return views.dependencyMatrix(this.viewContext(files), name);
+	dependencyMatrix(files: SourceFile[], name: string, within?: string): DependencyMatrix {
+		return views.dependencyMatrix(this.viewContext(files), name, within);
 	}
 
 	/** The project's risk policy, as its risk library states it (`views/riskLines.ts`). */

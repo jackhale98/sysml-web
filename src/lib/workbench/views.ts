@@ -74,10 +74,10 @@ export function presentationOf(view: ViewInfo): Presentation {
 	}
 }
 
-/** Whether a view is a picture: a diagram or a fault tree. */
+/** Whether a view is a picture: a diagram, a fault tree or a dependency matrix. */
 export function isDrawn(view: ViewInfo): boolean {
 	const { kind } = presentationOf(view);
-	return kind === 'diagram' || kind === 'faultTree';
+	return kind === 'diagram' || kind === 'faultTree' || kind === 'matrix';
 }
 
 /** "requirementCoverage" → "Requirement coverage"; "RequirementGaps" → "Requirement gaps". */
