@@ -90,7 +90,7 @@
 					const result = await createElement(workspace, owner, element);
 					if (result.error !== null) return result.error;
 					if (!another) ui.addSheet = false;
-					const show = result.created.then((e) => e && ui.select(e.key, 'explorer'));
+					const show = result.created.then((e) => e && ui.reveal(e.key));
 					// The next one's ID follows this one's, once the model has read it.
 					if (another) await show;
 					return null;

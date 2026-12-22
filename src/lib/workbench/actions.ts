@@ -152,7 +152,7 @@ export async function duplicateAndSelect(
 ): Promise<void> {
 	const { error, copy } = await duplicateElement(workspace, element);
 	if (error) toasts.show(error, { tone: 'error' });
-	else if (copy) ui.select(copy.key, source);
+	else if (copy) ui.reveal(copy.key, source);
 }
 
 /** What else a delete affects, in a line for its confirmation. */

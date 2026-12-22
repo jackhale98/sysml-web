@@ -63,11 +63,11 @@ export type CreateRequest =
  * folder), or renaming, moving or deleting one of the project's files.
  */
 export type FileRequest =
-	{ kind: 'new'; folder?: string } | { kind: 'rename' | 'move' | 'delete'; path: string };
+	{ kind: 'new'; folder?: string } | { kind: 'rename' | 'delete'; path: string };
 
 /** An element form to open (`ElementHost.svelte`): renaming it, or deleting it from the model. */
 export interface ElementRequest {
-	kind: 'rename' | 'delete';
+	kind: 'rename' | 'move' | 'delete';
 	/** `ModelElement.key`. */
 	key: string;
 }
@@ -358,6 +358,19 @@ export class WorkbenchUi {
 
 	filterTable(view: string, query: string) {
 		this.tableRequest = { view, query, nonce: (this.tableRequest?.nonce ?? 0) + 1 };
+	}
+
+	/** An element for the explorer to open the way to and scroll to, until it has (`reveal`). */
+	revealRequest = $state.raw<string | null>(null);
+
+	/**
+	 * Select an element just made, and show where it is: the explorer opens what
+	 * holds it. On a phone its details only peek, so the model stays in view.
+	 */
+	reveal(key: string, source: SelectionSource = 'explorer') {
+		this.select(key, source);
+		if (this.phone) this.details = 'peek';
+		this.revealRequest = key;
 	}
 
 	select(key: string | null, source: SelectionSource) {

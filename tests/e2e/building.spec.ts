@@ -72,7 +72,7 @@ test.describe('on a desktop', () => {
 		await adding(page).getByLabel('Kind').selectOption('part');
 		await adding(page).getByLabel('Name', { exact: true }).fill('chassis');
 		await add(page).click();
-		await page.getByRole('button', { name: 'Expand Structure' }).click();
+		// What holds it opens, and it is selected.
 		await expect(row(page, 'chassis')).toBeVisible({ timeout: 10_000 });
 		await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('chassis');
 
@@ -81,6 +81,7 @@ test.describe('on a desktop', () => {
 		await expect(place(page)).toHaveText('chassis (part)');
 		await adding(page).getByLabel('Name', { exact: true }).fill('wheel');
 		await add(page).click();
+		await expect(row(page, 'wheel')).toBeInViewport({ timeout: 10_000 });
 		await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('wheel');
 
 		// The search box: a kind, and inside the selection.
@@ -154,6 +155,7 @@ test.describe('on a desktop', () => {
 		await adding(page).getByRole('option', { name: /Wheel/ }).first().click();
 		await adding(page).getByLabel('How many').fill('4');
 		await add(page).click();
+		await expect(row(page, 'wheel')).toBeVisible({ timeout: 10_000 });
 		await noProblems(page);
 		// The inspector's own type field does the same.
 		await inspector(page).getByLabel(/^Type/).fill('');
@@ -186,7 +188,10 @@ test.describe('on a phone', () => {
 		await adding(page).getByLabel('Kind').selectOption('part');
 		await adding(page).getByLabel('Name', { exact: true }).fill('chassis');
 		await add(page).tap();
-		await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('chassis');
+		await expect(row(page, 'chassis')).toBeVisible({ timeout: 10_000 });
+
+		// It is selected: its details peek over the model, where its row stays in view.
+		await expect(row(page, 'chassis')).toBeInViewport();
 		const inside = inspector(page).getByRole('button', { name: 'Add inside' });
 		await expect(inside).toBeInViewport();
 		expect((await inside.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -213,7 +218,7 @@ test.describe('on a phone', () => {
 		await form.getByLabel('Title').fill('Range');
 		await form.getByLabel('Statement').fill('The rover shall drive 12 km.');
 		await add(page).tap();
-		await expect(tree(page).getByRole('button', { name: /REQ-002 Range/ })).toBeVisible({
+		await expect(tree(page).getByRole('button', { name: /REQ-002 Range/ })).toBeInViewport({
 			timeout: 10_000
 		});
 	});

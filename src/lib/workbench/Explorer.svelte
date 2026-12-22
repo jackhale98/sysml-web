@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick, untrack } from 'svelte';
 	import {
 		BookLock,
 		ChevronRight,
@@ -34,6 +35,7 @@
 	import { groupViews, presentationOf, viewTitle } from './views.ts';
 	import { reportEntries, reportKindOf } from '#lib/reports/kinds.ts';
 	import FilesPanel from './files/FilesPanel.svelte';
+	import { pathTo } from '#lib/create/model.ts';
 	import { duplicateAndSelect } from './actions.ts';
 	import { addableIn, optionsFor, type AddKind } from './templates.ts';
 
@@ -78,7 +80,9 @@
 
 	let mode = $state<'model' | 'files'>('model');
 	let query = $state('');
+	/** What is open, by its place (file and names): keys change with the text before them. */
 	let expanded = $state<Record<string, boolean>>({});
+	let pane = $state<HTMLElement>();
 	let librariesOpen = $state(false);
 	const ready = $derived(workspace.state.phase === 'ready');
 
@@ -158,9 +162,10 @@
 		);
 	}
 
-	function isOpen(node: TreeNode, depth: number): boolean {
-		return needle ? true : (expanded[node.element.key] ?? (depth < 1 && openRoots));
+	function isOpen(place: string, depth: number): boolean {
+		return needle ? true : (expanded[place] ?? (depth < 1 && openRoots));
 	}
+	const placeIn = (owner: string, e: ModelElement) => `${owner || e.file}::${e.name}`;
 
 	/**
 	 * Large models: top-level packages start closed when there are many, and a
@@ -170,8 +175,45 @@
 	const OPEN_ROOTS = 30;
 	const PAGE = 200;
 	const openRoots = $derived(userRoots.length <= OPEN_ROOTS);
-	/** How many entries each list shows, by its owner's key ('' for the top level). */
+	/** How many entries each list shows, by its owner's place ('' for the top level). */
 	let shownCount = $state<Record<string, number>>({});
+
+	// An element just added: open what holds it, and scroll to its row.
+	$effect(() => {
+		const key = ui.revealRequest;
+		if (!key || !ready) return;
+		const path = pathTo(workspace.tree, key);
+		if (!path.length) return;
+		untrack(() => {
+			mode = 'model';
+			query = '';
+			const library = isLibraryFile(path[0]!.element.file);
+			if (library) librariesOpen = true;
+			let siblings = library ? libraryRoots : userRoots;
+			let list = library ? 'libraries/' : '';
+			let place = list;
+			for (const node of path) {
+				const index = siblings.indexOf(node);
+				if (index >= (shownCount[list] ?? PAGE)) shownCount[list] = index + PAGE;
+				place = list = placeIn(place, node.element);
+				if (node !== path.at(-1)) expanded[place] = true;
+				siblings = node.children;
+			}
+			ui.revealRequest = null;
+			void tick().then(() => scrollTo(key));
+		});
+	});
+
+	/** Bring an element's row into view, in the upper part of a phone, clear of its details. */
+	function scrollTo(key: string) {
+		const row = document.getElementById(labelId(key))?.closest('.row');
+		if (!row || !pane) return;
+		const box = pane.getBoundingClientRect();
+		const at = row.getBoundingClientRect();
+		const bottom = box.top + box.height * (ui.phone ? 0.6 : 1);
+		if (at.top < box.top + 60 || at.bottom > bottom)
+			pane.scrollTop += at.top - box.top - box.height * 0.35;
+	}
 
 	// ── An element's menu: ⋯, a right click, a long press, or Shift+F10 ──────────
 	/** The element whose menu is open, and how far below its row's top the menu goes. */
@@ -264,7 +306,8 @@
 	{@const limit = shownCount[owner] ?? PAGE}
 	<ul role={depth === 0 ? 'tree' : 'group'} aria-label={depth === 0 ? 'Model' : undefined}>
 		{#each listed.length > limit ? listed.slice(0, limit) : listed as node (node.element.key)}
-			{@const open = isOpen(node, depth)}
+			{@const place = placeIn(owner, node.element)}
+			{@const open = isOpen(place, depth)}
 			{@const hasChildren = node.children.length > 0}
 			<li
 				role="treeitem"
@@ -278,7 +321,7 @@
 							class="twisty"
 							class:open
 							aria-label="{open ? 'Collapse' : 'Expand'} {node.element.label}"
-							onclick={() => (expanded[node.element.key] = !open)}
+							onclick={() => (expanded[place] = !open)}
 						>
 							<ChevronRight size={14} />
 						</button>
@@ -340,7 +383,7 @@
 					{/if}
 				</div>
 				{#if hasChildren && open}
-					{@render tree(node.children, depth + 1, node.element.key)}
+					{@render tree(node.children, depth + 1, place)}
 				{/if}
 			</li>
 		{/each}
@@ -362,7 +405,7 @@
 	</ul>
 {/snippet}
 
-<nav class="explorer" class:phone={ui.phone} aria-label="Explorer">
+<nav bind:this={pane} class="explorer" class:phone={ui.phone} aria-label="Explorer">
 	<div class="head">
 		<div class="tabs" role="tablist" aria-label="Explorer mode">
 			<button role="tab" aria-selected={mode === 'model'} onclick={() => (mode = 'model')}
