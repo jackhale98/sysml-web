@@ -1368,12 +1368,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		padding: 2px var(--space-2);
-		border-radius: var(--radius-pill);
-		background: var(--ok-weak);
-		color: var(--ok);
+		color: var(--text-2);
 		font-size: var(--text-xs);
-		font-weight: 600;
 	}
 	.brand {
 		display: flex;

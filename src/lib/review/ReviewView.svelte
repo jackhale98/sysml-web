@@ -553,21 +553,16 @@
 		gap: var(--space-2);
 	}
 	.count {
-		padding: 1px var(--space-2);
-		border-radius: var(--radius-pill);
 		font-size: var(--text-xs);
 		font-weight: 600;
 	}
 	.count.added {
-		background: var(--ok-weak);
 		color: var(--ok);
 	}
 	.count.removed {
-		background: var(--danger-weak);
 		color: var(--danger);
 	}
 	.count.changed {
-		background: var(--warn-weak);
 		color: var(--warn);
 	}
 	.switch {
@@ -693,9 +688,8 @@
 		width: 4rem;
 		height: 4rem;
 		border-radius: 1.25rem;
-		background: linear-gradient(145deg, var(--ok-weak), var(--surface));
+		background: var(--ok-weak);
 		color: var(--ok);
-		box-shadow: var(--shadow-md);
 	}
 	.jump {
 		display: flex;
@@ -731,23 +725,14 @@
 		align-items: center;
 		gap: var(--space-2);
 		margin-bottom: var(--space-2);
-		color: var(--text-2);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
+		font-size: var(--text-sm);
+		font-weight: 650;
 	}
 	.n {
-		display: inline-grid;
-		place-items: center;
-		min-width: 1.4rem;
-		height: 1.15rem;
-		padding: 0 5px;
-		border-radius: var(--radius-pill);
-		background: var(--surface-2);
 		color: var(--text-2);
-		font-size: 11px;
-		letter-spacing: 0;
+		font-size: var(--text-xs);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 	.items {
 		display: grid;
@@ -797,28 +782,25 @@
 	}
 	.badge {
 		flex: none;
-		padding: 1px 7px;
-		border-radius: var(--radius-pill);
 		font-size: 11px;
 		font-weight: 700;
 		white-space: nowrap;
 	}
 	.badge.added,
 	.badge.meets {
-		background: var(--ok-weak);
 		color: var(--ok);
 	}
 	.badge.removed,
 	.badge.fails {
+		padding: 0 6px;
+		border-radius: var(--radius-pill);
 		background: var(--danger-weak);
 		color: var(--danger);
 	}
 	.badge.changed {
-		background: var(--warn-weak);
 		color: var(--warn);
 	}
 	.badge.impact {
-		background: var(--accent-weak);
 		color: var(--accent);
 	}
 	.sentence {

@@ -87,11 +87,10 @@
 		font-size: var(--text-sm);
 	}
 	.count {
-		padding: 0 7px;
-		border-radius: 999px;
-		background: var(--surface-2);
 		color: var(--text-2);
 		font-size: var(--text-xs);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 	.files {
 		display: flex;

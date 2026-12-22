@@ -1082,9 +1082,8 @@
 		width: 4rem;
 		height: 4rem;
 		border-radius: 1.25rem;
-		background: linear-gradient(145deg, var(--accent-weak), var(--surface));
+		background: var(--accent-weak);
 		color: var(--accent);
-		box-shadow: var(--shadow-md);
 	}
 	.banner {
 		display: flex;
@@ -1110,15 +1109,10 @@
 		margin-bottom: var(--space-2);
 	}
 	.count {
-		display: inline-grid;
-		place-items: center;
-		min-width: 1.5rem;
-		height: 1.25rem;
-		padding: 0 6px;
-		border-radius: var(--radius-pill);
-		background: var(--accent-weak);
-		color: var(--accent);
+		color: var(--text-2);
 		font-size: var(--text-xs);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 	.calm {
 		display: flex;

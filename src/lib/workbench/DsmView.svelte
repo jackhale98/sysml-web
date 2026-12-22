@@ -443,8 +443,6 @@
 								? `view ${info.name} : ${info.definition ?? ''}`
 								: `view def ${info?.name ?? name}`}</code
 						>
-						<span class="badge">{matrix?.cells === 'names' ? 'N² chart' : 'Dependency matrix'}</span
-						>
 					</p>
 				</div>
 				{#if info && !info.builtin}
@@ -718,12 +716,6 @@
 		color: var(--syntax-keyword);
 		font-family: var(--font-mono);
 	}
-	.badge {
-		padding: 0 6px;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		color: var(--text-2);
-	}
 	.source {
 		display: inline-flex;
 		align-items: center;
@@ -761,8 +753,6 @@
 		color: var(--text-2);
 		font-size: var(--text-xs);
 		font-weight: 650;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
 	}
 	.chip {
 		display: inline-flex;

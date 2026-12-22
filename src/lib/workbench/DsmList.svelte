@@ -240,8 +240,6 @@
 		color: var(--text-2);
 		font-size: var(--text-xs);
 		font-weight: 650;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
 	}
 	.card {
 		min-width: 0;
@@ -337,8 +335,6 @@
 		color: var(--text-2);
 		font-size: var(--text-xs);
 		font-weight: 650;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
 	}
 	.kind {
 		display: flex;

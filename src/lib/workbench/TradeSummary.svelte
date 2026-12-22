@@ -119,10 +119,8 @@
 	/* As the inspector's other headings. */
 	h3 {
 		margin: 0;
-		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--text-3);
+		font-size: var(--text-sm);
+		font-weight: 650;
 	}
 	.pick {
 		display: flex;

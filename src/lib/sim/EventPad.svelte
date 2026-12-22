@@ -422,11 +422,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		color: var(--text-2);
-		font-size: var(--text-xs);
+		font-size: var(--text-sm);
 		font-weight: 650;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
 	}
 	.hint,
 	.pending {

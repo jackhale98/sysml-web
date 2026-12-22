@@ -1031,8 +1031,6 @@
 		gap: var(--space-3);
 		color: var(--text-3);
 		font-size: var(--text-xs);
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
 	}
 	.or::before,
 	.or::after {

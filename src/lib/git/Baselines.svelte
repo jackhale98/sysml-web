@@ -126,7 +126,7 @@
 						<strong>{b.name}</strong>
 						{#if b.date}<span class="date">{longDay(b.date)}</span>{/if}
 						{#if current && status?.exact}
-							<span class="pill ok">The model is this baseline</span>
+							<span class="pill">The model is this baseline</span>
 						{:else if current}
 							<span class="pill">Changed since</span>
 						{/if}
@@ -363,16 +363,8 @@
 		white-space: pre-line;
 	}
 	.pill {
-		padding: 0 var(--space-2);
-		border-radius: var(--radius-pill);
-		background: var(--warn-weak);
-		color: var(--warn);
+		color: var(--text-2);
 		font-size: var(--text-xs);
-		font-weight: 600;
-	}
-	.pill.ok {
-		background: var(--ok-weak);
-		color: var(--ok);
 	}
 	.confirm {
 		display: grid;

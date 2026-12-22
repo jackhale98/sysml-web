@@ -443,8 +443,6 @@
 		color: var(--text-3);
 		font-size: var(--text-xs);
 		font-weight: 600;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
 	}
 	.option {
 		display: flex;

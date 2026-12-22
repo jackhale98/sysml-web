@@ -1157,20 +1157,13 @@
 	}
 	.section-title {
 		flex: 1;
-		font-size: var(--text-xs);
+		font-size: var(--text-sm);
 		font-weight: 650;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
 	}
 	.count-badge {
-		min-width: 20px;
-		padding: 0 6px;
 		color: var(--text-2);
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-pill);
-		font-size: 11px;
-		text-align: center;
+		font-size: var(--text-xs);
+		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 	}
 	.section :global(.chev) {

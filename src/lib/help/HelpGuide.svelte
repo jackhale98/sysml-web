@@ -311,8 +311,6 @@
 		color: var(--text-2);
 		font-size: var(--text-xs);
 		font-weight: 650;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
 	}
 	.analogy {
 		color: var(--text-2);

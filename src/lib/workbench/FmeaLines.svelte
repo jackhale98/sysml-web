@@ -352,8 +352,6 @@
 		color: var(--text-2);
 		font-size: var(--text-xs);
 		font-weight: 650;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
 	}
 	.figures {
 		display: flex;

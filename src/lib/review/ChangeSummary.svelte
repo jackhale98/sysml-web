@@ -116,11 +116,8 @@
 		background: var(--surface);
 	}
 	h4 {
-		color: var(--text-2);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
+		font-size: var(--text-sm);
+		font-weight: 650;
 	}
 	ul {
 		display: grid;
@@ -150,26 +147,23 @@
 	}
 	.badge {
 		flex: none;
-		padding: 0 6px;
-		border-radius: var(--radius-pill);
 		font-size: 10.5px;
 		font-weight: 700;
 		white-space: nowrap;
 	}
 	.badge.added {
-		background: var(--ok-weak);
 		color: var(--ok);
 	}
 	.badge.removed {
+		padding: 0 6px;
+		border-radius: var(--radius-pill);
 		background: var(--danger-weak);
 		color: var(--danger);
 	}
 	.badge.changed {
-		background: var(--warn-weak);
 		color: var(--warn);
 	}
 	.badge.impact {
-		background: var(--accent-weak);
 		color: var(--accent);
 	}
 	.muted {
