@@ -337,7 +337,7 @@ test('saving after someone else saved merges: theirs comes in, a conflict is dec
 	await expect(conflict).toContainText('Yours');
 	await expect(conflict).toContainText('name: “myCar”');
 	await expect(conflict).toContainText('name: “familyCar”');
-	await expect(review.getByTestId('merge-limits')).toContainText('Notes written with //');
+	await expect(review.getByTestId('merge-limits')).toContainText('notes written with //');
 	const save = dialog.getByRole('button', { name: 'Save', exact: true });
 	await expect(save).toBeDisabled();
 	await expectAccessible(page);

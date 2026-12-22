@@ -62,6 +62,8 @@ test('library search finds definitions and opens them at their line', async ({ p
 });
 
 test('go to definition opens a library type in the library file', async ({ page }) => {
+	// Room for the line that is clicked.
+	await page.setViewportSize({ width: 1280, height: 1000 });
 	await openDemo(page);
 	await page.getByRole('tab', { name: 'Files' }).click();
 	// Exact: the overview may list the file too (among the files with most elements).

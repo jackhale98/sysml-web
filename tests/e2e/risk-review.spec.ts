@@ -121,7 +121,7 @@ test.describe('on a desktop', () => {
 		await expect(sheet.getByText('9 rows')).toBeVisible();
 
 		// A filter of a column: the lines the policy says to reduce.
-		await sheet.getByRole('button', { name: /^Sort and filter/ }).click();
+		await sheet.getByRole('button', { name: /^Filter/ }).click();
 		const panel = page.getByRole('dialog', { name: 'Filter rows' });
 		await panel.getByLabel('Add a filter').selectOption('acceptability');
 		await panel.getByRole('checkbox', { name: 'reduce' }).check();

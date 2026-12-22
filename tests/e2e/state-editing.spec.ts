@@ -341,7 +341,9 @@ test.describe('on a phone', () => {
 		await expect(diagram.getByText('after 10 [SI::s]')).toBeVisible();
 
 		// Its label opens the same sheet to change it.
-		await diagram.getByRole('button', { name: 'Change transition: after 10 [SI::s]' }).tap();
+		const label = diagram.getByRole('button', { name: 'Change transition: after 10 [SI::s]' });
+		await expect(label).toBeInViewport();
+		await label.tap();
 		await expect(page.getByRole('dialog', { name: 'Transition from idle to landing' })).toHaveClass(
 			/sheet/
 		);

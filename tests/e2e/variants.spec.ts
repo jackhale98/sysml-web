@@ -41,7 +41,7 @@ test('choosing a configuration shows its mass budget, and As written the model',
 	await expect(row('drone.battery')).toContainText('1000 g');
 	await expect(row('drone.radio')).toContainText('75 g');
 	await expect(table.getByRole('status')).toContainText(
-		'Showing the configuration longRangeDrone (battery: longRangePack, radio: longRangeRadio)'
+		'longRangeDrone: battery: longRangePack, radio: longRangeRadio'
 	);
 	expect((await analyze(page)).violations.map((v) => v.id)).toEqual([]);
 

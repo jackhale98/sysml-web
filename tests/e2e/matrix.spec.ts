@@ -238,7 +238,8 @@ test.describe('in a narrow pane', () => {
 		// A page of columns at a time, until the last is in view.
 		await expect
 			.poll(async () => {
-				if (!(await inView()) && (await more.isVisible())) await more.click();
+				// It goes when the last column shows, maybe between looking and clicking.
+				if (!(await inView())) await more.click({ timeout: 500 }).catch(() => undefined);
 				return inView();
 			})
 			.toBe(true);

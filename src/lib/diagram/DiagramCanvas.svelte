@@ -564,13 +564,13 @@
 
 	/**
 	 * What the drawing covers: its nodes, and the routes and labels ELK placed
-	 * beside them (or only those of `focus`).
+	 * beside them (or only those of `focus`, or just the labels of its lines).
 	 */
-	function drawingBounds(focus?: Focus) {
+	function drawingBounds(focus?: Focus, labelsOnly = false) {
 		const xs: number[] = [];
 		const ys: number[] = [];
 		for (const n of nodes) {
-			if (focus && !focus.nodes.has(n.id)) continue;
+			if (labelsOnly || (focus && !focus.nodes.has(n.id))) continue;
 			xs.push(n.position.x, n.position.x + (n.width ?? 0));
 			ys.push(n.position.y, n.position.y + (n.height ?? 0));
 		}
@@ -581,7 +581,7 @@
 		for (const e of edges) {
 			const route = e.data?.route;
 			if (!route || (focus && !focus.lines.has(`${e.source}>${e.target}`))) continue;
-			for (const p of route.points) {
+			for (const p of labelsOnly ? [] : route.points) {
 				xs.push(p.x);
 				ys.push(p.y);
 			}
@@ -643,7 +643,10 @@
 				viewport = { ...viewport, y: viewport.y + top };
 				if (narrow && viewport.zoom < READABLE_ZOOM) {
 					const zoom = READABLE_ZOOM;
-					const at = changed ?? bounds;
+					// A new line longer than the screen: its label, where it can be changed.
+					const long =
+						changed && (changed.width * zoom > width || changed.height * zoom > height - top);
+					const at = (long && drawingBounds(focus, true)) || changed || bounds;
 					const spareX = width - at.width * zoom;
 					const spareY = height - top - at.height * zoom;
 					viewport = {
