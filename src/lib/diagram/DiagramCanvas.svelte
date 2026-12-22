@@ -6,7 +6,6 @@
 		Panel,
 		SvelteFlow,
 		ViewportPortal,
-		getViewportForBounds,
 		type Edge,
 		type Node,
 		type NodeTypes,
@@ -61,23 +60,31 @@
 	import { shownElement } from '#lib/workbench/addPlaces.ts';
 	import { addableIn, canOwnMembers, formatName } from '#lib/workbench/templates.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
+	import {
+		addedTo,
+		allPlaces,
+		ariaOf,
+		directionOf,
+		drawingBounds,
+		drawnEdges,
+		drawnNodes,
+		FIT,
+		keptPlaces,
+		layouts,
+		sameShape,
+		shapeOf,
+		viewportFor,
+		type Focus,
+		type Shape
+	} from './drawing.ts';
 	import ConnectPicker, { type ConnectTarget } from './ConnectPicker.svelte';
 	import ConnectedForm from './ConnectedForm.svelte';
 	import { planDuplicate } from './duplicate.ts';
 	import DiagramExport from './DiagramExport.svelte';
 	import { DiagramEditing, provideEditing } from './editing.svelte.ts';
 	import FlowBridge, { type FlowApi } from './FlowBridge.svelte';
-	import { LABEL_HEIGHT, labelWidth, provideLabels } from './labels.svelte.ts';
-	import {
-		edgeText,
-		layout,
-		MAX_NODES,
-		nodeSize,
-		portAnchors,
-		UPWARD,
-		type Direction,
-		type Layout
-	} from './layout.ts';
+	import { provideLabels } from './labels.svelte.ts';
+	import { MAX_NODES, nodeSize } from './layout.ts';
 	import { ownersOf, qualifiedName, resolveNode } from './model.ts';
 	import BehaviorAddForm, { type BehaviorAddChoice } from './BehaviorAddForm.svelte';
 	import BranchForm from './BranchForm.svelte';
@@ -126,10 +133,8 @@
 		LAYOUT_FILE,
 		NOTHING_CHANGED,
 		diagramKey,
-		freeSpot,
 		parseLayout,
 		parseShown,
-		placeAround,
 		renamedNode,
 		withPositions,
 		withShown,
@@ -163,7 +168,7 @@
 	import UseCaseAddForm, { type UseCaseAddKind } from './UseCaseAddForm.svelte';
 	import { isUseCase, planAddActor, planAddUseCase, useCaseHost } from './useCaseEdits.ts';
 	import { boundaries } from './useCaseLayout.ts';
-	import { MARK_WORDS, reviewMarks, type ReviewMark } from '#lib/review/marks.svelte.ts';
+	import { MARK_WORDS, reviewMarks } from '#lib/review/marks.svelte.ts';
 
 	let {
 		view,
@@ -190,16 +195,6 @@
 		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 	const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-	const FIT = { padding: 0.15, maxZoom: 1.1 };
-	/**
-	 * On a narrow screen, the least zoom a whole diagram is fitted at: below it
-	 * the labels are too small to read, so the diagram opens at this zoom from
-	 * its top (and its left, when wider than the screen) and is panned instead.
-	 * After an edit it opens on what the edit drew.
-	 */
-	const READABLE_ZOOM = 0.65;
-	const NARROW = 640;
-
 	let nodes = $state.raw<Node<SysmlNodeData>[]>([]);
 	let edges = $state.raw<Edge<SysmlEdgeData>[]>([]);
 	let status = $state<'loading' | 'ready' | 'error' | 'too-large'>('loading');
@@ -271,20 +266,7 @@
 		);
 	});
 
-	/** The last automatic layout, reused while the graph and its node sizes stay the same. */
-	let lastLayout: { key: string; result: Layout } | null = null;
-	async function autoLayout(graph: DiagramGraph, direction: Direction): Promise<Layout> {
-		const key = JSON.stringify([
-			direction,
-			view,
-			graph.nodes.map((n) => [n.id, nodeSize(n, view)]),
-			graph.edges
-		]);
-		if (lastLayout?.key === key) return lastLayout.result;
-		const result = await layout(graph, direction, view);
-		lastLayout = { key, result };
-		return result;
-	}
+	const autoLayout = layouts();
 
 	const editing = provideEditing(
 		new DiagramEditing({
@@ -471,24 +453,6 @@
 
 	const isLibrary = (e: ModelElement) => e.file.startsWith('libraries/');
 
-	/**
-	 * Interconnection views read left to right. Trees go top-down unless a
-	 * node has many children (parts, or specializations under a supertype),
-	 * which would make one very wide row.
-	 */
-	function directionFor(graph: DiagramGraph): Direction {
-		if (view === 'interconnection') return 'RIGHT';
-		const children: Record<string, number> = {};
-		for (const e of graph.edges) {
-			if (e.kind === 'composition' || e.kind === 'containment') {
-				children[e.source] = (children[e.source] ?? 0) + 1;
-			} else if (UPWARD.has(e.kind)) {
-				children[e.target] = (children[e.target] ?? 0) + 1;
-			}
-		}
-		return Math.max(0, ...Object.values(children)) > 5 ? 'RIGHT' : 'DOWN';
-	}
-
 	// ---- Positions, remembered per diagram in layout/diagrams.json ----
 
 	function storedPositions() {
@@ -560,46 +524,8 @@
 		savePositions(Object.fromEntries(nodes.map((n) => [n.id, n.position])));
 	}
 
-	/** What a part of the drawing changed by an edit: new boxes, and new lines (`source>target`). */
-	interface Focus {
-		nodes: Set<string>;
-		lines: Set<string>;
-	}
-
-	/**
-	 * What the drawing covers: its nodes, and the routes and labels ELK placed
-	 * beside them (or only those of `focus`, or just the labels of its lines).
-	 */
-	function drawingBounds(focus?: Focus, labelsOnly = false) {
-		const xs: number[] = [];
-		const ys: number[] = [];
-		for (const n of nodes) {
-			if (labelsOnly || (focus && !focus.nodes.has(n.id))) continue;
-			xs.push(n.position.x, n.position.x + (n.width ?? 0));
-			ys.push(n.position.y, n.position.y + (n.height ?? 0));
-		}
-		for (const b of focus ? [] : drawnBoundaries) {
-			xs.push(b.x, b.x + b.width);
-			ys.push(b.y, b.y + b.height);
-		}
-		for (const e of edges) {
-			const route = e.data?.route;
-			if (!route || (focus && !focus.lines.has(`${e.source}>${e.target}`))) continue;
-			for (const p of labelsOnly ? [] : route.points) {
-				xs.push(p.x);
-				ys.push(p.y);
-			}
-			if (route.label) {
-				const half = labelWidth(edgeText(e.data!.kind, e.data!.label)) / 2;
-				xs.push(route.label.x - half, route.label.x + half);
-				ys.push(route.label.y - LABEL_HEIGHT / 2, route.label.y + LABEL_HEIGHT / 2);
-			}
-		}
-		if (!xs.length) return null;
-		const x = Math.min(...xs);
-		const y = Math.min(...ys);
-		return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
-	}
+	const boundsOf = (focus?: Focus, labelsOnly = false) =>
+		drawingBounds(nodes, edges, drawnBoundaries, focus, labelsOnly);
 
 	/**
 	 * Whether the drawing has been placed once. Until then it is hidden: the
@@ -626,39 +552,19 @@
 	function fit(focus?: Focus) {
 		requestAnimationFrame(() =>
 			requestAnimationFrame(() => {
-				const bounds = drawingBounds();
-				const changed = focus && drawingBounds(focus);
+				const bounds = boundsOf();
 				const duration = reducedMotion || !placed ? 0 : 280;
 				placed = true;
 				if (!flow || !bounds || !host) return void flow?.fitView({ ...FIT, duration });
-				const { clientWidth: width, clientHeight: height } = host;
 				// The toolbar (and the frame's title, when it is below it) cover the canvas's
 				// top: fit the diagram into the room beneath them.
-				const narrow = width < NARROW;
 				const top = toolbarHeight + (frameTitle && frameBelow ? 44 : 12);
-				let viewport = getViewportForBounds(
+				const viewport = viewportFor(
 					bounds,
-					width,
-					height - top,
-					0.15,
-					FIT.maxZoom,
-					narrow ? FIT.padding : 0.08
+					{ width: host.clientWidth, height: host.clientHeight, top },
+					focus ? boundsOf(focus) : null,
+					focus ? boundsOf(focus, true) : null
 				);
-				viewport = { ...viewport, y: viewport.y + top };
-				if (narrow && viewport.zoom < READABLE_ZOOM) {
-					const zoom = READABLE_ZOOM;
-					// A new line longer than the screen: its label, where it can be changed.
-					const long =
-						changed && (changed.width * zoom > width || changed.height * zoom > height - top);
-					const at = (long && drawingBounds(focus, true)) || changed || bounds;
-					const spareX = width - at.width * zoom;
-					const spareY = height - top - at.height * zoom;
-					viewport = {
-						zoom,
-						x: (spareX > 0 ? spareX / 2 : 12) - at.x * zoom,
-						y: top + (changed && spareY > 0 ? spareY / 2 : 8) - at.y * zoom
-					};
-				}
 				fittedAt = null;
 				const target = (fitting = viewport);
 				void flow.setViewport(viewport, { duration }).then(() => {
@@ -669,7 +575,7 @@
 	}
 
 	/** The nodes and lines last drawn, to tell a new state or line from a changed label. */
-	let lastShape = '';
+	let lastShape: Shape | null = null;
 
 	/** The texts the diagram was last drawn from. */
 	let drawnTexts: string[] = [];
@@ -687,6 +593,9 @@
 	const configuration = $derived(
 		offersConfiguration ? chosenConfiguration(workspace.variability, ui.configuration) : null
 	);
+
+	/** Nodes that stand for no element: a machine's start and end, a flow's control nodes. */
+	const PSEUDO = new Set(['initial_state', 'final_state', 'fork', 'join', 'decision']);
 
 	/** While text is typed, only the newest is worked out. */
 	const newest = latestOnly();
@@ -718,29 +627,17 @@
 				status = 'too-large';
 				return;
 			}
-			const direction = directionFor(graph);
+			const direction = directionOf(graph, view);
 			const hadNodes = nodes.length > 0;
 			const previous = new Map(nodes.map((n) => [n.id, n]));
 			const stored = relayout ? {} : { ...storedPositions() };
 			// A state machine or flow nobody has arranged by hand is laid out afresh as it
 			// grows, so each new state or line lands where the layout reads best.
 			// Only when what is drawn changed: a new label alone moves nothing.
-			const drawn = {
-				nodes: graph.nodes.map((n) => n.id),
-				lines: graph.edges.map((e) => `${e.source}>${e.target}`)
-			};
-			const shape = JSON.stringify(drawn);
+			const shape = shapeOf(graph);
 			const settle =
-				(behavior || useCaseView) && !Object.keys(stored).length && shape !== lastShape;
-			// What this drawing adds to the last one: where to look after an edit.
-			const before = lastShape ? (JSON.parse(lastShape) as typeof drawn) : null;
-			const newOf = (now: string[], then: string[]) => {
-				const had = new Set(then);
-				return new Set(now.filter((id) => !had.has(id)));
-			};
-			const focus: Focus | undefined = before
-				? { nodes: newOf(drawn.nodes, before.nodes), lines: newOf(drawn.lines, before.lines) }
-				: undefined;
+				(behavior || useCaseView) && !Object.keys(stored).length && !sameShape(lastShape, shape);
+			const focus = addedTo(lastShape, shape);
 			lastShape = shape;
 			const sizes = new Map(graph.nodes.map((n) => [n.id, nodeSize(n, view)]));
 
@@ -752,137 +649,58 @@
 						graph.nodes.map((n) => n.id)
 					);
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, not state
-			const carried = new Map<string, XY>();
+			const before = new Map<string, XY>(
+				relayout || settle ? [] : [...previous].map(([id, n]) => [id, n.position])
+			);
 			if (renamed) {
 				const [from, to] = renamed;
 				const was = previous.get(from)?.position;
-				if (was) carried.set(to, was);
+				if (was && !settle) before.set(to, was);
 				if (stored[from]) {
 					stored[to] = stored[from];
 					savePositions({ [to]: { x: stored[from][0], y: stored[from][1] } }, [from]);
 				}
 			}
 
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, not state
-			const fixed = new Map<string, XY>();
-			let dropped: string | null = null;
 			if (pendingPlace && pendingPlace.until < Date.now()) pendingPlace = null;
-			for (const n of graph.nodes) {
-				const pinned = stored[n.id];
-				const before =
-					relayout || settle ? undefined : (carried.get(n.id) ?? previous.get(n.id)?.position);
-				if (pinned) fixed.set(n.id, { x: pinned[0], y: pinned[1] });
-				else if (before) fixed.set(n.id, before);
-				else if (pendingPlace && hadNodes && nameOf(n.id) === pendingPlace.name) dropped = n.id;
-			}
-			if (dropped && pendingPlace) {
-				// Where it was added, or the nearest free spot: never on top of another node.
-				const size = sizes.get(dropped)!;
-				const others = [...fixed].map(([id, p]) => ({ id, ...p, ...sizes.get(id)! }));
-				const spot = freeSpot(
-					{
-						id: dropped,
-						x: Math.round(pendingPlace.at.x - size.width / 2),
-						y: Math.round(pendingPlace.at.y - size.height / 2),
-						...size
-					},
-					others
-				);
-				fixed.set(dropped, { x: spot.x, y: spot.y });
-			}
+			const { name: adding, at } = pendingPlace ?? {};
+			const { fixed, dropped } = keptPlaces(
+				graph,
+				sizes,
+				stored,
+				before,
+				at && hadNodes ? { is: (id) => nameOf(id) === adding, at } : null
+			);
 			// Laid out every time, also when every node has its place: edges between
 			// nodes that are still where ELK put them follow its routes.
-			const auto = await autoLayout(graph, direction);
+			const auto = await autoLayout(graph, direction, view);
 			if (current !== generation) return;
-			const autoAt = new Map(auto.nodes.map((p) => [p.node.id, { x: p.x, y: p.y }]));
-			let positions: Map<string, XY> = fixed;
-			if (!graph.nodes.every((n) => fixed.has(n.id))) {
-				positions = placeAround(
-					auto.nodes.map((p) => ({
-						id: p.node.id,
-						x: p.x,
-						y: p.y,
-						width: p.width,
-						height: p.height
-					})),
-					fixed
-				);
-			}
-
-			const selectedKey = untrack(() => selected?.key);
+			const places = allPlaces(graph, auto, fixed);
 			const byKey = new Map(workspace.elements.map((e) => [e.key, e]));
-			const pseudo = ['initial_state', 'final_state', 'fork', 'join', 'decision'];
-			nodes = graph.nodes.map((node) => {
-				// The engine says where the element is declared; ids are only names.
-				const declared = node.element
-					? byKey.get(`${node.element.file}@${node.element.start_byte}`)
-					: undefined;
-				const element =
-					declared ??
-					(node.element || !pseudo.includes(node.kind)
-						? resolveNode(node.id, node.is_definition, scope, workspace.elements, owners)
-						: undefined);
-				return {
-					id: node.id,
-					type: 'sysml',
-					position: positions.get(node.id) ?? { x: 0, y: 0 },
-					...sizes.get(node.id)!,
-					selected: previous.get(node.id)?.selected ?? false,
-					data: {
-						node,
-						selected: !!element && element.key === selectedKey,
-						direction,
-						view,
-						editable: !configured && !!element && !isLibrary(element),
-						elementKey: element?.key ?? null,
-						name: element?.label ?? null,
-						elementId: element?.id ?? null,
-						review: untrack(() => reviewMarks.markOf(element?.id))
-					},
-					ariaLabel: ariaOf(
-						node,
-						untrack(() => reviewMarks.markOf(element?.id))
-					)
-				};
+			nodes = drawnNodes({
+				graph,
+				view,
+				direction,
+				sizes,
+				places,
+				elementOf: (node) => {
+					// The engine says where the element is declared; ids are only names.
+					const declared = node.element
+						? byKey.get(`${node.element.file}@${node.element.start_byte}`)
+						: undefined;
+					return (
+						declared ??
+						(node.element || !PSEUDO.has(node.kind)
+							? resolveNode(node.id, node.is_definition, scope, workspace.elements, owners)
+							: undefined)
+					);
+				},
+				editable: (element) => !configured && !isLibrary(element),
+				selectedKey: untrack(() => selected?.key),
+				selected: new Set([...previous.values()].flatMap((n) => (n.selected ? [n.id] : []))),
+				markOf: (id) => untrack(() => reviewMarks.markOf(id))
 			});
-			const ids = new Set(graph.nodes.map((n) => n.id));
-			const labelOf = (id: string) => graph.nodes.find((n) => n.id === id)?.label ?? id;
-			// Border ports a line can end on (interconnection views), by node.
-			const portsOf = new Map(graph.nodes.map((n) => [n.id, portAnchors(n, view)]));
-			const handleOf = (node: string, key: string | undefined) =>
-				key && portsOf.get(node)?.has(key) ? `port:${key}` : undefined;
-			edges = graph.edges
-				.map((e, index) => ({ e, index }))
-				.filter(({ e }) => ids.has(e.source) && ids.has(e.target))
-				.map(({ e, index }, i) => {
-					// Drawn from the general end (laid out above), so the line leaves its bottom.
-					const reversed = UPWARD.has(e.kind);
-					const route = auto.routes.get(index);
-					const from = autoAt.get(reversed ? e.target : e.source);
-					const to = autoAt.get(reversed ? e.source : e.target);
-					const ends = [handleOf(e.source, e.source_port), handleOf(e.target, e.target_port)];
-					const [sourceHandle, targetHandle] = reversed ? ends.reverse() : ends;
-					return {
-						id: `${e.kind}:${e.source}:${e.target}:${i}`,
-						source: reversed ? e.target : e.source,
-						target: reversed ? e.source : e.target,
-						...(sourceHandle ? { sourceHandle } : {}),
-						...(targetHandle ? { targetHandle } : {}),
-						type: 'sysml',
-						ariaLabel: `${e.kind.replace(/_/g, ' ')} from ${labelOf(e.source)} to ${labelOf(e.target)}`,
-						data: {
-							kind: e.kind,
-							label: e.label,
-							reversed,
-							...(e.element ? { element: e.element } : {}),
-							editable: !configured && canEditEdge(e, graph),
-							sourcePort: !!sourceHandle,
-							targetPort: !!targetHandle,
-							straight: useCaseView,
-							route: route && from && to ? { ...route, from, to } : undefined
-						}
-					};
-				});
+			edges = drawnEdges(graph, view, auto, !configured);
 			frameTitle = graph.title;
 			frames = useCaseView ? graph.subgraphs : [];
 			status = 'ready';
@@ -890,7 +708,7 @@
 
 			if (dropped) {
 				pendingPlace = null;
-				const p = positions.get(dropped)!;
+				const p = places.get(dropped)!;
 				if (Object.keys(stored).length) savePositions({ [dropped]: p });
 				else pinAll();
 			}
@@ -993,12 +811,6 @@
 			n.data.selected === isSelected(n) ? n : { ...n, data: { ...n.data, selected: isSelected(n) } }
 		);
 	});
-
-	/** A node as screen readers hear it, with its review mark (never colour alone). */
-	function ariaOf(node: SysmlNodeData['node'], mark: ReviewMark | null): string {
-		const base = `${node.stereotype?.replace(/^<<|>>$/g, '') ?? node.kind} ${node.label}`;
-		return mark ? `${base}, ${MARK_WORDS[mark].said}` : base;
-	}
 
 	// Review mode: mark what is new or changed, without relaying out.
 	$effect(() => {
@@ -1367,16 +1179,6 @@
 		if (choice.kind !== 'value') pendingSelect = { name: formatName(choice.name), owner: o.name };
 		lastClick = null;
 		return null;
-	}
-
-	/** Which edges' labels open a form: transitions (not the initial one) and decision branches. */
-	function canEditEdge(e: DiagramGraph['edges'][number], graph: DiagramGraph): boolean {
-		if (!behavior || !e.element || e.element.end_byte === undefined) return false;
-		if (view === 'states') {
-			const from = graph.nodes.find((n) => n.id === e.source);
-			return e.kind === 'transition' && from?.kind !== 'initial_state';
-		}
-		return !!e.label && /^\[.*\]$/.test(e.label);
 	}
 
 	/** The end of a drawn line as a flow end: an element, or the flow's start or done. */
