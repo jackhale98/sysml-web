@@ -211,9 +211,9 @@ export class ProjectSession {
 		return Object.entries(this.workspace.files).map(([path, text]) => ({ path, text }));
 	}
 
-	/** Save now if a change is still waiting to be saved (before the page reloads). */
+	/** Save now if a change is still waiting to be saved, and wait for a save under way (before the page reloads). */
 	async flush() {
-		if (this.timer !== undefined) await this.save();
+		await (this.timer !== undefined ? this.save() : this.saving);
 	}
 
 	/** The save in progress: saves go one at a time, so each knows when the one before it saved. */
