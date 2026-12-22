@@ -153,15 +153,21 @@
 		}
 	}
 
+	/** The engine takes seconds to load on a phone: started while the form is filled in. */
+	const warmUp = () =>
+		void getEngine()
+			.version()
+			.catch(() => {});
+
 	async function create(event: SubmitEvent) {
 		event.preventDefault();
 		if (!name.trim()) return;
 		busy = 'Creating…';
-		const [libraries, { make }] = await Promise.all([
-			getEngine().viewLibraries(),
+		const [{ viewLibraries }, { make }] = await Promise.all([
+			import('#lib/engine/toolkit/views/libraries.ts'),
 			loadTemplate(template)
 		]);
-		const starter = make(name.trim(), description, libraries);
+		const starter = make(name.trim(), description, viewLibraries());
 		await keep({ ...starter, origin: 'new', template }, 'Creating…');
 	}
 
@@ -536,7 +542,7 @@
 		<InstallCard />
 
 		{#if formOpen}
-			<form class="new" onsubmit={create} id="new" aria-label="New project">
+			<form class="new" onsubmit={create} oninput={warmUp} id="new" aria-label="New project">
 				<div class="fields">
 					<label>
 						<span>Name</span>
