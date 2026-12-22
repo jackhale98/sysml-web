@@ -100,7 +100,11 @@ class Behavior {
 				this.g.edge(
 					source,
 					target,
-					'flow',
+					e.kind !== 'flow'
+						? 'succession'
+						: record?.metaclass === 'SuccessionFlowUsage'
+							? 'succession_flow'
+							: 'flow',
 					e.kind === 'flow' ? payload || null : e.label || null,
 					record
 				);
@@ -251,7 +255,7 @@ class Behavior {
 			if (!source) continue;
 			const name = squash(branch[2]!);
 			const target = owner && this.g.has(`${owner}.${name}`) ? `${owner}.${name}` : name;
-			this.g.edge(source, target, 'flow', `[${branch[1] ?? 'else'}]`, t);
+			this.g.edge(source, target, 'succession', `[${branch[1] ?? 'else'}]`, t);
 		}
 	}
 }

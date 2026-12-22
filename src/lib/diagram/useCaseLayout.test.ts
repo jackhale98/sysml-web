@@ -3,7 +3,7 @@
  * use cases, laid out as the canvas lays them out: the use cases in a column
  * inside the drone's boundary, the actors outside it on the left and the
  * right, level with their use cases; a long list in more columns; and where
- * a straight line meets an ellipse or a stick figure.
+ * a straight line meets a use case or a stick figure.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ToolkitHost } from '#lib/engine/toolkit/host.ts';
@@ -91,7 +91,7 @@ describe('use case layout', () => {
 			expect(overlaps(p, frame!), p.node.id).toBe(false);
 	});
 
-	it('sizes an ellipse to its name and objective, and a figure to its name', () => {
+	it('sizes a use case to its name and objective, and a figure to its name', () => {
 		const useCase = (objective?: string) => ({
 			id: 'U',
 			label: 'DeliverParcel',
@@ -114,20 +114,14 @@ describe('use case layout', () => {
 		);
 	});
 
-	it('ends a straight line on the ellipse and beside the figure', () => {
+	it('ends a straight line on the use case and beside the figure', () => {
 		const actor: Outline = { x: 0, y: 0, width: 80, height: 84, shape: 'actor' };
-		const ellipse: Outline = { x: 200, y: 0, width: 200, height: FIGURE.height, shape: 'ellipse' };
-		const [from, to] = straightLine(actor, ellipse);
+		const useCase: Outline = { x: 200, y: 0, width: 200, height: FIGURE.height, shape: 'box' };
+		const [from, to] = straightLine(actor, useCase);
 		expect(from.x).toBeCloseTo(40 + FIGURE.width / 2 + 4);
 		expect(from.y).toBeCloseTo(FIGURE.height / 2);
-		// The ellipse's leftmost point, on the same level.
+		// The box's left side, on the same level.
 		expect(to.x).toBeCloseTo(200);
 		expect(to.y).toBeCloseTo(FIGURE.height / 2);
-		// At an angle, the end is on the ellipse: (dx/a)² + (dy/b)² = 1.
-		const below: Outline = { ...ellipse, x: 100, y: 200 };
-		const [, end] = straightLine(actor, below);
-		const [a, b] = [below.width / 2, below.height / 2];
-		const [cx, cy] = [below.x + a, below.y + b];
-		expect(((end.x - cx) / a) ** 2 + ((end.y - cy) / b) ** 2).toBeCloseTo(1);
 	});
 });

@@ -109,7 +109,11 @@ export function interconnectionView(ctx: DiagramContext, scope: string): Diagram
 
 	const drawnConnectors = new Set<string>();
 	for (const e of graph.edges) {
-		const kind = EDGE_KINDS[e.kind];
+		const drawn = EDGE_KINDS[e.kind];
+		const kind =
+			drawn === 'flow' && ctx.byId.get(e.id ?? '')?.metaclass === 'SuccessionFlowUsage'
+				? 'succession_flow'
+				: drawn;
 		if (!kind) continue;
 		if (e.id) drawnConnectors.add(e.id);
 		const source = ends.get(e.source);
@@ -185,7 +189,7 @@ const EDGE_KINDS: Record<string, EdgeKind> = {
  */
 function edgeLabel(kind: string, label: string | null | undefined, a: End, b: End): string | null {
 	if (kind === 'binding') return null;
-	if (kind === 'flow') {
+	if (kind === 'flow' || kind === 'succession_flow') {
 		const [name, payload] = (label ?? '').split(/\s*:\s*/);
 		return name?.trim() || payload?.trim() || null;
 	}
@@ -196,7 +200,8 @@ function edgeLabel(kind: string, label: string | null | undefined, a: End, b: En
 
 function kindOfConnector(c: ElementRecord): EdgeKind | null {
 	if (/^BindingConnector/.test(c.metaclass)) return 'binding';
-	if (/^(Flow|SuccessionFlow)Usage$/.test(c.metaclass)) return 'flow';
+	if (c.metaclass === 'SuccessionFlowUsage') return 'succession_flow';
+	if (c.metaclass === 'FlowUsage') return 'flow';
 	if (/^(Connection|Interface)Usage$/.test(c.metaclass)) return 'connection';
 	return null;
 }

@@ -11,15 +11,10 @@
 	import { useEditing } from './editing.svelte.ts';
 	import { useLabels } from './labels.svelte.ts';
 	import { edgeText } from './layout.ts';
+	import { edgeStyle } from './notation.ts';
 	import type { XY } from './layout.ts';
 	import type { SysmlEdgeData, SysmlNodeData } from './types.ts';
 	import { outlineOf, straightLine } from './useCaseLayout.ts';
-
-	interface EdgeStyle {
-		start?: string;
-		end?: string;
-		dashed?: boolean;
-	}
 
 	let {
 		id,
@@ -142,39 +137,17 @@
 	});
 	const path = $derived(straight ?? (points ? roundedPath(points, 6) : smooth[0]));
 	const kind = $derived(data?.kind ?? 'dependency');
-	/**
-	 * SysML v2 notation per relationship kind: specialization ends in a hollow
-	 * triangle at the general end, typing ("defined by") in a hollow triangle
-	 * after two dots; composition has a filled diamond at the
-	 * owner; membership a circled plus at the owner; satisfy, verify, allocate,
-	 * «include» and dependencies are dashed with an open arrow; flows and
-	 * transitions end in a filled arrow; connections (and an actor's line to
-	 * its use case) are plain lines, bindings plain lines marked `=`.
-	 */
-	const style = $derived.by((): EdgeStyle => {
-		switch (kind) {
-			case 'specialization':
-				return { end: 'url(#sysml-specialization)' };
-			case 'composition':
-				return { start: 'url(#sysml-composition)' };
-			case 'containment':
-				return { start: 'url(#sysml-membership)' };
-			case 'satisfy':
-			case 'verify':
-			case 'allocate':
-				return { end: 'url(#sysml-open-arrow)', dashed: true };
-			case 'dependency':
-			case 'include':
-				return { end: 'url(#sysml-open-arrow)', dashed: true };
-			case 'flow':
-			case 'transition':
-			case 'message':
-				return { end: 'url(#sysml-arrow)' };
-			case 'typing':
-				return { end: 'url(#sysml-typing)' };
-			default:
-				return {};
-		}
+	const MARKERS = {
+		specialization: 'url(#sysml-specialization)',
+		typing: 'url(#sysml-typing)',
+		composition: 'url(#sysml-composition)',
+		membership: 'url(#sysml-membership)',
+		open: 'url(#sysml-open-arrow)',
+		arrow: 'url(#sysml-arrow)'
+	} as const;
+	const style = $derived.by(() => {
+		const { start, end, dashed } = edgeStyle(kind);
+		return { start: start && MARKERS[start], end: end && MARKERS[end], dashed };
 	});
 	const text = $derived(edgeText(kind, data?.label ?? null));
 

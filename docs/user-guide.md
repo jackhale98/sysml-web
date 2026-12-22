@@ -273,7 +273,7 @@ A use case is something the system does for the people or other systems around i
 
 > **Actor**: An actor is someone or something outside the system that interacts with it, like an operator or a ground station.
 
-A **use case diagram** draws them: each use case an ellipse with its objective, inside a box named after its subject; the actors as stick figures outside the box, one per part def, with a line to each use case they take part in. An actor who starts most of its use cases stands on the left, the others on the right. A dashed «include» arrow runs to an included use case, and a hollow triangle means one use case (or actor) specializes another.
+A **use case diagram** draws them: each use case with its objective, inside a box named after its subject; the actors as stick figures outside the box, one per part def, with a line to each use case they take part in. An actor who starts most of its use cases stands on the left, the others on the right. An «include» arrow runs to an included use case, and a hollow triangle means one use case (or actor) specializes another.
 
 On the diagram, **Add** writes a new use case beside the others, with the same subject, or an actor of one of the use cases (with a part def for it, if there is none of that name). **Connect** from an actor to a use case adds the actor to it; from one use case to another, it includes the other. Deleting a line takes that actor or include out of the text.
 

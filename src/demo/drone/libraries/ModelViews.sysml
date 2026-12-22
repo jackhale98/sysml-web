@@ -139,7 +139,7 @@ library package ModelViews {
         doc
         /*
          * A use case diagram: what a system does for the people and systems
-         * around it. Each use case is an ellipse inside the boundary of its
+         * around it. Each use case is inside the boundary of its
          * subject, its actors stand outside, joined to the use cases they
          * take part in, and an «include» arrow runs to a use case that is
          * part of another. SysML v2 has no view of its own for this: it is a

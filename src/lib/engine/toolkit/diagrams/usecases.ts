@@ -1,6 +1,6 @@
 /**
  * The use case view (`ModelViews::UseCaseView`, a general view kept to use
- * cases): each use case an ellipse inside the boundary of its subject, the
+ * cases): each use case inside the boundary of its subject, the
  * actors that take part in it outside, a line from each actor to its use
  * cases, an «include» arrow to a use case that is part of another, and
  * specialization between the use cases and between the actors drawn.
@@ -110,7 +110,7 @@ class UseCases {
 		}
 	}
 
-	/** A use case's ellipse, in its subject's boundary. */
+	/** A use case, in its subject's boundary. */
 	private useCase(u: ElementRecord): string {
 		const known = this.g.drawn.get(u.id);
 		if (known) return known;

@@ -16,7 +16,7 @@ export type Shape =
 	| 'bar'
 	| 'actor'
 	| 'note'
-	/** A use case's ellipse (use case views). */
+	/** A use case with its objective (use case views). */
 	| 'usecase';
 
 export interface Compartment {
@@ -30,7 +30,11 @@ export interface BorderPort {
 	side: 'left' | 'right';
 	/** The port's row text, which an edge's `source_port` or `target_port` names. */
 	key: string;
+	/** Drawn as an arrow in the port's square. */
+	direction: PortDirection | null;
 }
+
+export type PortDirection = 'in' | 'out' | 'inout';
 
 export interface Notation {
 	shape: Shape;
@@ -41,6 +45,8 @@ export interface Notation {
 	family: Family;
 	isDefinition: boolean;
 	isAbstract: boolean;
+	/** A referential usage (`ref part`), drawn with a dashed outline. */
+	isReference: boolean;
 	/** Documentation / requirement text, shown as prose. */
 	doc: string | null;
 	compartments: Compartment[];
@@ -58,10 +64,9 @@ const PLURAL: Record<string, string> = {
 	item: 'items',
 	action: 'actions',
 	state: 'states',
-	ref: 'references',
 	requirement: 'requirements',
 	constraint: 'constraints',
-	calc: 'calculations',
+	calc: 'calcs',
 	connection: 'connections',
 	interface: 'interfaces',
 	flow: 'flows',
@@ -74,9 +79,9 @@ const PLURAL: Record<string, string> = {
 	subject: 'subject',
 	objective: 'objective',
 	'use case': 'use cases',
-	entry: 'actions',
-	do: 'actions',
-	exit: 'actions',
+	entry: 'state actions',
+	do: 'state actions',
+	exit: 'state actions',
 	render: 'rendering'
 };
 
@@ -108,7 +113,7 @@ function shapeOf(node: DiagramNode, view: string): Shape {
 		case 'fork':
 		case 'join':
 			return 'bar';
-		// A use case diagram draws use cases as ellipses and actors as stick figures.
+		// A use case diagram shows a use case's objective, and actors as stick figures.
 		case 'use_case':
 			return view === 'usecases' ? 'usecase' : 'box';
 		case 'actor':
@@ -151,8 +156,11 @@ export function notationOf(node: DiagramNode, view: 'general' | 'interconnection
 		}
 		// Control nodes and successions belong to the flow, not to a compartment.
 		if (!text.trim() || HIDDEN.test(rawKeyword)) continue;
-		const { base: rowBase, direction } = splitKeyword(rawKeyword);
-		let row = direction ? `${direction} ${text}` : text;
+		const { base: written, direction } = splitKeyword(rawKeyword);
+		// `ref part x` is listed with the parts, its `ref` in front.
+		const isRef = /^ref ./.test(written);
+		const rowBase = isRef ? written.slice(4) : written;
+		let row = [direction, isRef && 'ref', text].filter(Boolean).join(' ');
 		// A state's entry, do and exit actions read as `entry / alertOperator`.
 		if (STATE_ACTIONS.has(rowBase)) row = `${rowBase} / ${text}`;
 		if (rowBase === 'port' && view === 'interconnection') {
@@ -162,7 +170,12 @@ export function notationOf(node: DiagramNode, view: 'general' | 'interconnection
 					: direction
 						? 'left'
 						: (node.port_sides?.[text] ?? (text.includes(': ~') ? 'left' : 'right'));
-			ports.push({ label: row, side, key: text });
+			ports.push({
+				label: text,
+				side,
+				key: text,
+				direction: direction as PortDirection | null
+			});
 			continue;
 		}
 		const title = PLURAL[rowBase] ?? (rowBase.endsWith('s') ? rowBase : `${rowBase}s`);
@@ -178,10 +191,62 @@ export function notationOf(node: DiagramNode, view: 'general' | 'interconnection
 		family: base === 'package' ? 'package' : familyOf(base.replace(/ /g, '_')),
 		isDefinition: isDefinition && base !== 'package',
 		isAbstract,
+		isReference: !isDefinition && /^ref\b/.test(base),
 		doc,
 		compartments: [...groups].map(([title, rows]) => ({ title, rows })),
 		ports
 	} satisfies Notation;
+}
+
+/** The arrow in a port's 10 × 10 square: into the box for `in`, out of it for `out`. */
+export function portArrow({ side, direction }: Pick<BorderPort, 'side' | 'direction'>): string {
+	const right = 'M2.2 5 H7.6 M5.6 3 L7.6 5 L5.6 7';
+	const left = 'M7.8 5 H2.4 M4.4 3 L2.4 5 L4.4 7';
+	if (direction === 'inout') return 'M2 5 H8 M3.6 3.2 L2 5 L3.6 6.8 M6.4 3.2 L8 5 L6.4 6.8';
+	return (direction === 'in') === (side === 'left') ? right : left;
+}
+
+export type MarkerKind =
+	'specialization' | 'typing' | 'composition' | 'membership' | 'open' | 'arrow';
+
+/**
+ * How a relationship is drawn (SysML v2, 8.2.3), on the canvas and in exports.
+ * Only successions, dependencies and succession flows are dashed; «satisfy»,
+ * «verify», «allocate» and «include» are solid. A filled arrow is a flow,
+ * every other arrow is open.
+ */
+export function edgeStyle(kind: string): {
+	start?: MarkerKind;
+	end?: MarkerKind;
+	dashed?: boolean;
+} {
+	switch (kind) {
+		case 'specialization':
+			return { end: 'specialization' };
+		case 'typing':
+			return { end: 'typing' };
+		case 'composition':
+			return { start: 'composition' };
+		case 'containment':
+			return { start: 'membership' };
+		case 'satisfy':
+		case 'verify':
+		case 'allocate':
+		case 'include':
+		case 'transition':
+		case 'message':
+			return { end: 'open' };
+		case 'dependency':
+		case 'succession':
+			return { end: 'open', dashed: true };
+		case 'flow':
+			return { end: 'arrow' };
+		case 'succession_flow':
+			return { end: 'arrow', dashed: true };
+		// Connections, bindings (marked `=`) and an actor's line: plain.
+		default:
+			return {};
+	}
 }
 
 /** "<<Power>>" edge labels carry an item type; show it plainly. */

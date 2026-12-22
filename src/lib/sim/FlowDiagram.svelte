@@ -294,7 +294,7 @@
 		<svg class="edges" width={layout.width} height={layout.height} aria-hidden="true">
 			<defs>
 				<marker
-					id="{uid}-arrow"
+					id="{uid}-flow"
 					viewBox="0 0 10 10"
 					refX="9"
 					refY="5"
@@ -304,14 +304,25 @@
 				>
 					<path d="M 0 0.5 L 10 5 L 0 9.5 z" fill="context-stroke" />
 				</marker>
+				<marker
+					id="{uid}-succession"
+					viewBox="0 0 10 10"
+					refX="9"
+					refY="5"
+					markerWidth="7"
+					markerHeight="7"
+					orient="auto-start-reverse"
+				>
+					<path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="context-stroke" stroke-width="1.4" />
+				</marker>
 			</defs>
 			{#each layout.edges as e (e.index)}
 				<path
 					class="edge"
-					class:flow={e.kind === 'flow'}
+					class:succession={e.kind === 'succession'}
 					class:last={lastEdges.has(e.index)}
 					d={e.path}
-					marker-end="url(#{uid}-arrow)"
+					marker-end="url(#{uid}-{e.kind})"
 				/>
 			{/each}
 		</svg>
@@ -638,8 +649,8 @@
 			stroke 300ms var(--ease),
 			stroke-width 300ms var(--ease);
 	}
-	.edge.flow {
-		stroke-dasharray: 6 4;
+	.edge.succession {
+		stroke-dasharray: 5 4;
 	}
 	.edge.last {
 		stroke: var(--fam);

@@ -436,9 +436,9 @@ describe('action flow view', () => {
 		);
 		expect(edges(tk)).toEqual(
 			expect.arrayContaining([
-				'decide#1 -flow-> releaseParcel ([checkDropZone.isClear])',
-				'decide#1 -flow-> keepParcel ([else])',
-				'land -flow-> __final__'
+				'decide#1 -succession-> releaseParcel ([checkDropZone.isClear])',
+				'decide#1 -succession-> keepParcel ([else])',
+				'land -succession-> __final__'
 			])
 		);
 		// Every node lies on a path from the start to the end.
@@ -617,8 +617,8 @@ describe('names that need quotes', () => {
 		const flow = host.diagram('actions', project, 'Do it');
 		expect(edges(flow)).toEqual(
 			expect.arrayContaining([
-				"decide#1 -flow-> 'step one' ([true])",
-				"decide#1 -flow-> 'step two' ([else])"
+				"decide#1 -succession-> 'step one' ([true])",
+				"decide#1 -succession-> 'step two' ([else])"
 			])
 		);
 		host.analyzeProject(files);

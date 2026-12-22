@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DiagramNode } from '#lib/engine/types.ts';
-import { edgeLabelText, notationOf } from './notation.ts';
+import { edgeLabelText, edgeStyle, notationOf, portArrow } from './notation.ts';
 import { nodeSize } from './layout.ts';
 
 const node = (over: Partial<DiagramNode>): DiagramNode => ({
@@ -52,7 +52,7 @@ describe('notationOf', () => {
 			'states'
 		);
 		expect(state.compartments).toEqual([
-			{ title: 'actions', rows: ['entry / alertOperator', 'do / followFlightPlan'] }
+			{ title: 'state actions', rows: ['entry / alertOperator', 'do / followFlightPlan'] }
 		]);
 		const view = notationOf(
 			node({
@@ -93,11 +93,11 @@ describe('notationOf', () => {
 		expect(n.compartments).toEqual([]);
 		// Without a direction: where its connections run, else conjugated (receiving) on the left.
 		expect(n.ports).toEqual([
-			{ label: 'out thrust : Thrust', side: 'right', key: 'thrust : Thrust' },
-			{ label: 'in fuel : Fuel', side: 'left', key: 'fuel : Fuel' },
-			{ label: 'data : Bus', side: 'right', key: 'data : Bus' },
-			{ label: 'power : ~Power', side: 'left', key: 'power : ~Power' },
-			{ label: 'link : Link', side: 'left', key: 'link : Link' }
+			{ label: 'thrust : Thrust', side: 'right', key: 'thrust : Thrust', direction: 'out' },
+			{ label: 'fuel : Fuel', side: 'left', key: 'fuel : Fuel', direction: 'in' },
+			{ label: 'data : Bus', side: 'right', key: 'data : Bus', direction: null },
+			{ label: 'power : ~Power', side: 'left', key: 'power : ~Power', direction: null },
+			{ label: 'link : Link', side: 'left', key: 'link : Link', direction: null }
 		]);
 	});
 
@@ -139,6 +139,63 @@ describe('notationOf', () => {
 		);
 		expect(n.doc).toBe('Fly.');
 		expect(n.compartments).toEqual([]);
+	});
+});
+
+describe('referential usages', () => {
+	it('are drawn as references, and listed with their kind', () => {
+		const ref = notationOf(node({ stereotype: '<<ref part>>' }), 'general');
+		expect(ref).toMatchObject({ keyword: 'ref part', isReference: true, isDefinition: false });
+		const owner = notationOf(
+			node({
+				stereotype: '<<part def>>',
+				attributes: [
+					['part', 'pump : Pump'],
+					['ref part', 'spare : Pump'],
+					['in ref item', 'fuel : Fuel']
+				]
+			}),
+			'general'
+		);
+		expect(owner.isReference).toBe(false);
+		expect(owner.compartments).toEqual([
+			{ title: 'parts', rows: ['pump : Pump', 'ref spare : Pump'] },
+			{ title: 'items', rows: ['in ref fuel : Fuel'] }
+		]);
+	});
+});
+
+// SysML v2, 8.2.3 (Graphical Notation).
+describe('edgeStyle', () => {
+	it.each(['satisfy', 'verify', 'allocate', 'include', 'transition', 'message'])(
+		'draws %s solid with an open arrow',
+		(kind) => expect(edgeStyle(kind)).toEqual({ end: 'open' })
+	);
+	it.each(['dependency', 'succession'])('draws %s dashed with an open arrow', (kind) =>
+		expect(edgeStyle(kind)).toEqual({ end: 'open', dashed: true })
+	);
+	it('fills the arrow of a flow, dashed when it is a succession flow', () => {
+		expect(edgeStyle('flow')).toEqual({ end: 'arrow' });
+		expect(edgeStyle('succession_flow')).toEqual({ end: 'arrow', dashed: true });
+	});
+	it('marks the owner, the general and the defining end', () => {
+		expect(edgeStyle('specialization')).toEqual({ end: 'specialization' });
+		expect(edgeStyle('typing')).toEqual({ end: 'typing' });
+		expect(edgeStyle('composition')).toEqual({ start: 'composition' });
+		expect(edgeStyle('containment')).toEqual({ start: 'membership' });
+	});
+	it.each(['connection', 'binding', 'actor'])('draws %s as a plain line', (kind) =>
+		expect(edgeStyle(kind)).toEqual({})
+	);
+});
+
+describe('portArrow', () => {
+	it('points into the box for in and out of it for out, on either side', () => {
+		const arrow = (side: 'left' | 'right', direction: 'in' | 'out') =>
+			portArrow({ side, direction });
+		expect(arrow('left', 'in')).toBe(arrow('right', 'out'));
+		expect(arrow('left', 'out')).toBe(arrow('right', 'in'));
+		expect(arrow('left', 'in')).not.toBe(arrow('left', 'out'));
 	});
 });
 

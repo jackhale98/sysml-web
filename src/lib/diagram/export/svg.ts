@@ -11,7 +11,15 @@
 import { escapeXml } from '#lib/dataio/xml.ts';
 import type { DiagramNode } from '#lib/engine/types.ts';
 import { METRICS, objectiveOf, OBJECTIVE_LINES } from '../layout.ts';
-import { MAX_ROWS, notationOf, type Notation } from '../notation.ts';
+import {
+	edgeStyle,
+	MAX_ROWS,
+	notationOf,
+	portArrow,
+	type BorderPort,
+	type MarkerKind,
+	type Notation
+} from '../notation.ts';
 import { FIGURE, type Boundary } from '../useCaseLayout.ts';
 import {
 	familyColors,
@@ -321,38 +329,7 @@ function middleOf(segments: XY[][]): XY | null {
 	return null;
 }
 
-// ---- Relationship notation (SysmlEdge.svelte) -----------------------------
-
-type MarkerKind = 'specialization' | 'typing' | 'composition' | 'membership' | 'open' | 'arrow';
-
-export function edgeStyle(kind: string): {
-	start?: MarkerKind;
-	end?: MarkerKind;
-	dashed?: boolean;
-} {
-	switch (kind) {
-		case 'specialization':
-			return { end: 'specialization' };
-		case 'composition':
-			return { start: 'composition' };
-		case 'containment':
-			return { start: 'membership' };
-		case 'satisfy':
-		case 'verify':
-		case 'allocate':
-		case 'dependency':
-		case 'include':
-			return { end: 'open', dashed: true };
-		case 'flow':
-		case 'transition':
-		case 'message':
-			return { end: 'arrow' };
-		case 'typing':
-			return { end: 'typing' };
-		default:
-			return {};
-	}
-}
+// ---- Markers -----------------------------------------------------------------
 
 /**
  * Each marker as DiagramCanvas defines it: its drawing in its own viewBox
@@ -652,11 +629,11 @@ class Drawing {
 		}
 	}
 
-	/** A use case's ellipse: its keyword, name and objective in the middle. */
+	/** A use case: its keyword, name and objective in the middle. */
 	private useCase(n: ExportNode, notation: Notation, colors: FamilyColors): string {
 		const t = this.t;
 		const { width: w, height: h } = n;
-		const room = w * 0.72;
+		const room = w - 31;
 		const keyword = `«${notation.isAbstract ? 'abstract ' : ''}${notation.keyword}»`;
 		const nameFont = { ...F.name, italic: notation.isAbstract };
 		const objective = objectiveOf(notation);
@@ -665,7 +642,7 @@ class Drawing {
 		const block = 14 + 1 + 17 + (lines.length ? 2 + lines.length * 15 : 0);
 		let y = h / 2 - block / 2;
 		const out = [
-			`<ellipse cx="${r1(w / 2)}" cy="${r1(h / 2)}" rx="${r1(w / 2 - 0.75)}" ry="${r1(h / 2 - 0.75)}" fill="${colors.tint}" stroke="${colors.line}" stroke-width="1.5"/>`,
+			`<rect x="0.75" y="0.75" width="${r1(w - 1.5)}" height="${r1(h - 1.5)}" rx="${notation.isDefinition ? 2 : 13.25}" fill="${colors.tint}" stroke="${colors.line}" stroke-width="1.5"/>`,
 			text(w / 2, y + 7, this.fit(keyword, F.keyword, room), F.keyword, t.text2, 'middle')
 		];
 		y += 15;
@@ -703,7 +680,10 @@ class Drawing {
 		let docLines: string[] = [];
 		if (notation.doc) {
 			docLines = this.wrap(notation.doc, F.doc, w - 2 * B - 24, m.docLines);
-			sections.push({ kind: 'doc', height: 1 + 12 + docLines.length * m.docLine });
+			sections.push({
+				kind: 'doc',
+				height: 1 + 12 + m.compartmentTitle + docLines.length * m.docLine
+			});
 		}
 		notation.compartments.forEach((c, index) => {
 			const shown = Math.min(c.rows.length, MAX_ROWS) + (c.rows.length > MAX_ROWS ? 1 : 0);
@@ -776,8 +756,10 @@ class Drawing {
 			out.push(rule(y));
 			const cTop = y + 1 + 6;
 			if (s.kind === 'doc') {
+				out.push(text(w / 2, cTop + 8, 'doc', F.title, t.text3, 'middle'));
+				const first = cTop + m.compartmentTitle + m.docLine / 2;
 				docLines.forEach((line, k) =>
-					out.push(text(x0 + 12, cTop + k * m.docLine + m.docLine / 2, line, F.doc, t.text2))
+					out.push(text(x0 + 12, first + k * m.docLine, line, F.doc, t.text2))
 				);
 			} else if (s.kind === 'rows') {
 				const c = notation.compartments[s.index!]!;
@@ -809,12 +791,12 @@ class Drawing {
 				portRows.forEach((row, k) => {
 					const cy = cTop + k * m.row + m.row / 2;
 					if (row.left) {
-						out.push(this.portSquare(x0 - 6.5, cy, colors));
-						out.push(text(x0 + 12, cy, row.left, F.row, t.text2));
+						out.push(this.portSquare(x0 - 6.5, cy, colors, row.left));
+						out.push(text(x0 + 12, cy, row.left.label, F.row, t.text2));
 					}
 					if (row.right) {
-						out.push(this.portSquare(x1 + 6.5 - 10, cy, colors));
-						out.push(text(x1 - 12, cy, row.right, F.row, t.text2, 'end'));
+						out.push(this.portSquare(x1 + 6.5 - 10, cy, colors, row.right));
+						out.push(text(x1 - 12, cy, row.right.label, F.row, t.text2, 'end'));
 					}
 				});
 			}
@@ -822,13 +804,15 @@ class Drawing {
 		}
 		// The border last, over the fills.
 		out.push(
-			`<rect x="0.75" y="${top + 0.75}" width="${r1(w - 1.5)}" height="${r1(h - 1.5)}" rx="${pkg ? 0 : radius - 0.75}" fill="none" stroke="${colors.line}" stroke-width="1.5"/>`
+			`<rect x="0.75" y="${top + 0.75}" width="${r1(w - 1.5)}" height="${r1(h - 1.5)}" rx="${pkg ? 0 : radius - 0.75}" fill="none" stroke="${colors.line}" stroke-width="1.5"${notation.isReference ? ' stroke-dasharray="5 4"' : ''}/>`
 		);
 		return out.join('');
 	}
 
-	private portSquare(x: number, cy: number, colors: FamilyColors) {
-		return `<rect x="${r1(x + 0.75)}" y="${r1(cy - 5 + 0.75)}" width="8.5" height="8.5" fill="${this.t.surface}" stroke="${colors.line}" stroke-width="1.5"/>`;
+	private portSquare(x: number, cy: number, colors: FamilyColors, port: BorderPort) {
+		const square = `<rect x="${r1(x + 0.75)}" y="${r1(cy - 5 + 0.75)}" width="8.5" height="8.5" rx="1.5" fill="${this.t.surface}" stroke="${colors.line}" stroke-width="1.5"/>`;
+		if (!port.direction) return square;
+		return `${square}<path transform="translate(${r1(x)} ${r1(cy - 5)})" d="${portArrow(port)}" fill="none" stroke="${this.t.text}" stroke-width="1.1"/>`;
 	}
 
 	/**
@@ -836,15 +820,16 @@ class Drawing {
 	 * side when both fit across the box, else the right list below (as the
 	 * node's wrapping flex row lays them out).
 	 */
-	private portRows(n: Notation, w: number): { left?: string; right?: string }[] {
+	private portRows(n: Notation, w: number): { left?: BorderPort; right?: BorderPort }[] {
 		if (!n.ports.length) return [];
-		const left = n.ports.filter((p) => p.side === 'left').map((p) => p.label);
-		const right = n.ports.filter((p) => p.side === 'right').map((p) => p.label);
-		const widthOf = (list: string[]) =>
-			list.length ? Math.max(...list.map((l) => this.measure(l, F.row))) + 12 : 0;
+		const left = n.ports.filter((p) => p.side === 'left');
+		const right = n.ports.filter((p) => p.side === 'right');
+		const widthOf = (list: BorderPort[]) =>
+			list.length ? Math.max(...list.map((p) => this.measure(p.label, F.row))) + 12 : 0;
 		const room = w - 3;
 		const together = widthOf(left) + 8 + widthOf(right) <= room;
-		const fitAll = (list: string[]) => list.map((l) => this.fit(l, F.row, room - 12));
+		const fitAll = (list: BorderPort[]) =>
+			list.map((p) => ({ ...p, label: this.fit(p.label, F.row, room - 12) }));
 		const [l, r] = [fitAll(left), fitAll(right)];
 		if (together) {
 			return Array.from({ length: Math.max(l.length, r.length) }, (_, k) => ({

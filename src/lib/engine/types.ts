@@ -1211,6 +1211,10 @@ export type EdgeKind =
 	| 'binding'
 	| 'typing'
 	| 'flow'
+	/** An item flow whose target waits for its source to end. */
+	| 'succession_flow'
+	/** One action after another (action flow views). */
+	| 'succession'
 	| 'transition'
 	| 'satisfy'
 	| 'verify'

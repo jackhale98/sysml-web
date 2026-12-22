@@ -11,7 +11,7 @@
  * Not ELK's layered layout: it puts an included use case beside the one
  * that includes it, where the lines from the actors on the right cross it.
  *
- * Lines are straight, from figure to ellipse; `straightLine` gives their
+ * Lines are straight, from figure to use case; `straightLine` gives their
  * ends wherever the nodes are dragged. A boundary is not a node: it is
  * drawn around its use cases where they are (`boundaries`), so it grows
  * when one is dragged out.
@@ -175,8 +175,7 @@ export interface Outline {
 	y: number;
 	width: number;
 	height: number;
-	/** `ellipse` for a use case, `actor` for a stick figure, else a box. */
-	shape: 'ellipse' | 'actor' | 'box';
+	shape: 'actor' | 'box';
 }
 
 /** Where an actor's figure is in its node: the head and body, above its name. */
@@ -194,12 +193,6 @@ function exit(o: Outline, to: XY): XY {
 	const dx = to.x - c.x;
 	const dy = to.y - c.y;
 	if (!dx && !dy) return c;
-	if (o.shape === 'ellipse') {
-		const a = o.width / 2;
-		const b = o.height / 2;
-		const t = 1 / Math.sqrt((dx * dx) / (a * a) + (dy * dy) / (b * b));
-		return { x: c.x + dx * t, y: c.y + dy * t };
-	}
 	const half =
 		o.shape === 'actor'
 			? { x: FIGURE.width / 2 + 4, y: FIGURE.height / 2 }
@@ -218,6 +211,5 @@ export function outlineOf(
 	node: Pick<DiagramNode, 'kind'>,
 	box: { x: number; y: number; width: number; height: number }
 ): Outline {
-	const shape = node.kind === 'use_case' ? 'ellipse' : node.kind === 'actor' ? 'actor' : 'box';
-	return { ...box, shape };
+	return { ...box, shape: node.kind === 'actor' ? 'actor' : 'box' };
 }

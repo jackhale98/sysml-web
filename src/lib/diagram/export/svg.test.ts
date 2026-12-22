@@ -5,7 +5,6 @@ import { nodeSize } from '../layout.ts';
 import { familyColors, mixOklab, TOKENS } from './palette.ts';
 import {
 	buildSvg,
-	edgeStyle,
 	exportFileName,
 	parsePath,
 	pngScale,
@@ -61,14 +60,16 @@ describe('buildSvg', () => {
 			'battery : Battery',
 			'board : PowerDistributionBoard',
 			'«part»',
-			'out powerOut : PowerPort',
-			'in powerIn : ~PowerPort',
+			'powerOut : PowerPort',
+			'powerIn : ~PowerPort',
 			'mass = 1100 [g]',
 			'attributes',
 			'batteryPower'
 		]) {
 			expect(svg).toContain(`>${text}</text>`);
 		}
+		// Each port's direction is an arrow in its square.
+		expect(count(svg, /M2\.2 5 H7\.6/g)).toBe(2);
 		// Nothing a document consumer would trip on.
 		expect(svg).not.toMatch(/foreignObject|<marker|url\(|var\(--|class=|<image|href=/);
 	});
@@ -94,7 +95,8 @@ describe('buildSvg', () => {
 				{ kind: 'specialization', path: 'M 0 0 L 0 100', text: '' },
 				{ kind: 'composition', path: 'M 100 0 L 100 100', text: '' },
 				{ kind: 'satisfy', path: 'M 200 0 L 200 100', text: '«satisfy»' },
-				{ kind: 'connection', path: 'M 300 0 L 300 100', text: '' }
+				{ kind: 'connection', path: 'M 300 0 L 300 100', text: '' },
+				{ kind: 'dependency', path: 'M 400 0 L 400 100', text: '' }
 			]
 		};
 		const { svg } = buildSvg(general);
@@ -103,10 +105,10 @@ describe('buildSvg', () => {
 		expect(svg).toContain('translate(100 0) rotate(-90)');
 		expect(svg).toContain('d="M1 5 L8 1 L15 5 L8 9 Z"');
 		expect(svg).toContain('d="M1 1 L11 6 L1 11 Z" fill="#ffffff"');
-		// Dashed with an open arrow; plain connections have neither.
+		// «satisfy» and a dependency have an open arrow; only the dependency is dashed.
 		expect(count(svg, /stroke-dasharray="5 4"/g)).toBe(1);
-		expect(svg).toContain('d="M1 1 L11 6 L1 11" fill="none"');
-		expect(count(svg, /rotate\(/g)).toBe(3);
+		expect(count(svg, /d="M1 1 L11 6 L1 11" fill="none"/g)).toBe(2);
+		expect(count(svg, /rotate\(/g)).toBe(4);
 		expect(svg).toContain('>«satisfy»</text>');
 	});
 
@@ -211,7 +213,7 @@ describe('buildSvg', () => {
 		expect(svg).toContain('<rect width="72" height="8" rx="1"');
 	});
 
-	it('draws a use case diagram: ellipses, stick figures, the boundary and «include»', () => {
+	it('draws a use case diagram: rounded boxes, stick figures, the boundary and «include»', () => {
 		const deliver = graphNode({
 			id: 'DeliverParcel',
 			label: 'DeliverParcel',
@@ -242,7 +244,7 @@ describe('buildSvg', () => {
 				{ kind: 'include', path: 'M 430 50 L 520 36', text: '«include»' }
 			]
 		});
-		expect(count(svg, /<ellipse /g)).toBe(2);
+		expect(svg).not.toContain('<ellipse ');
 		// The figure's head and body, its name below.
 		expect(svg).toContain('<path d="M15 16.5 V37 M3 25 H27 M15 37 L4 58 M15 37 L26 58"');
 		for (const text of [
@@ -255,9 +257,9 @@ describe('buildSvg', () => {
 			'uc [deliveryUseCases]'
 		])
 			expect(svg).toContain(`>${text}</text>`);
-		// The boundary is drawn first, under the rest; the include is dashed, the actor's line not.
-		expect(svg.indexOf('>DeliveryDrone</text>')).toBeLessThan(svg.indexOf('<ellipse'));
-		expect(count(svg, /stroke-dasharray="5 4"/g)).toBe(1);
+		// The boundary is drawn first, under the rest; no line is dashed.
+		expect(svg.indexOf('>DeliveryDrone</text>')).toBeLessThan(svg.indexOf('>DeliverParcel</text>'));
+		expect(svg).not.toContain('stroke-dasharray');
 	});
 
 	it('paints a background unless asked not to, and can match the dark theme', () => {
@@ -297,20 +299,6 @@ describe('parsePath', () => {
 	it('finds the middle of a route for an unplaced label', () => {
 		expect(parsePath('M 0 0 L 100 0').middle).toEqual({ x: 50, y: 0 });
 		expect(parsePath('M 0 0 L 0 50 L 50 50').middle).toEqual({ x: 0, y: 50 });
-	});
-});
-
-describe('edgeStyle', () => {
-	it('follows SysmlEdge.svelte', () => {
-		expect(edgeStyle('specialization')).toEqual({ end: 'specialization' });
-		expect(edgeStyle('composition')).toEqual({ start: 'composition' });
-		expect(edgeStyle('containment')).toEqual({ start: 'membership' });
-		expect(edgeStyle('verify')).toEqual({ end: 'open', dashed: true });
-		expect(edgeStyle('transition')).toEqual({ end: 'arrow' });
-		expect(edgeStyle('typing')).toEqual({ end: 'typing' });
-		expect(edgeStyle('binding')).toEqual({});
-		expect(edgeStyle('include')).toEqual({ end: 'open', dashed: true });
-		expect(edgeStyle('actor')).toEqual({});
 	});
 });
 

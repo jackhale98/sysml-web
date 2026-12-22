@@ -103,7 +103,7 @@ export function nodeSize(node: DiagramNode, view = 'general'): { width: number; 
 	if (n.doc) {
 		const perLine = Math.max(10, Math.floor((width - 24) / DOC_CHAR));
 		const lines = Math.min(m.docLines, Math.ceil(n.doc.length / perLine));
-		height += m.compartmentPad + lines * m.docLine;
+		height += m.compartmentPad + m.compartmentTitle + lines * m.docLine;
 	}
 	for (const c of n.compartments) {
 		const shown = Math.min(c.rows.length, MAX_ROWS) + (c.rows.length > MAX_ROWS ? 1 : 0);
@@ -117,32 +117,29 @@ export function nodeSize(node: DiagramNode, view = 'general'): { width: number; 
 	return { width, height: Math.round(height) };
 }
 
-/** The text of a use case's objective, which its ellipse shows under its name. */
+/** The text of a use case's objective, shown under its name in a use case diagram. */
 export function objectiveOf(n: {
 	compartments: { title: string; rows: string[] }[];
 }): string | null {
 	return n.compartments.find((c) => c.title === 'objective')?.rows[0] ?? null;
 }
 
-/** Lines of objective a use case's ellipse shows at most. */
+/** Lines of objective a use case shows at most. */
 export const OBJECTIVE_LINES = 3;
 const OBJECTIVE_CHAR = 6.1;
 
-/**
- * A use case's ellipse: wide enough that its keyword, name and objective
- * fit in the box inscribed in it (about 70% of its width and height).
- */
+/** A use case's box: its keyword, name and objective fit inside its padding. */
 export function useCaseSize(
 	label: string,
 	keyword: string,
 	objective: string | null
 ): { width: number; height: number } {
 	const text = Math.max(label.length * NAME_CHAR, (keyword.length + 2) * 6.4);
-	const width = Math.round(Math.min(300, Math.max(objective ? 230 : 160, text / 0.72 + 16)));
-	if (!objective) return { width, height: 72 };
-	const perLine = Math.max(10, Math.floor((width * 0.68) / OBJECTIVE_CHAR));
+	const width = Math.round(Math.min(300, Math.max(objective ? 220 : 150, text + 32)));
+	if (!objective) return { width, height: 56 };
+	const perLine = Math.max(10, Math.floor((width - 32) / OBJECTIVE_CHAR));
 	const lines = Math.min(OBJECTIVE_LINES, Math.ceil(objective.length / perLine));
-	return { width, height: 76 + lines * 15 };
+	return { width, height: 58 + lines * 15 };
 }
 
 /** Ports on both borders sit side by side on a row, when that fits; else the right ones go below. */

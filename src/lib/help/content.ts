@@ -283,12 +283,12 @@ export const HELP: HelpSection[] = [
 			{
 				id: 'concept-use-case',
 				title: 'Use case',
-				keywords: 'use case actor subject include objective goal user diagram ellipse stick figure',
+				keywords: 'use case actor subject include objective goal user diagram stick figure',
 				blocks: [
 					'A use case is something the system does for the people or other systems around it, such as delivering a parcel. Its **subject** is the system (`subject drone : DeliveryDrone`), its **actors** are who take part (`actor operator : Operator`, each typed by a part def), and its **objective** says what success means. `include use case` makes one use case part of another, every time it happens.',
 					concept('use case def'),
 					concept('actor'),
-					'A **use case diagram** draws them: each use case an ellipse with its objective, inside a box named after its subject; the actors as stick figures outside the box, one per part def, with a line to each use case they take part in. An actor who starts most of its use cases stands on the left, the others on the right. A dashed «include» arrow runs to an included use case, and a hollow triangle means one use case (or actor) specializes another.',
+					'A **use case diagram** draws them: each use case with its objective, inside a box named after its subject; the actors as stick figures outside the box, one per part def, with a line to each use case they take part in. An actor who starts most of its use cases stands on the left, the others on the right. An «include» arrow runs to an included use case, and a hollow triangle means one use case (or actor) specializes another.',
 					'On the diagram, **Add** writes a new use case beside the others, with the same subject, or an actor of one of the use cases (with a part def for it, if there is none of that name). **Connect** from an actor to a use case adds the actor to it; from one use case to another, it includes the other. Deleting a line takes that actor or include out of the text.',
 					'SysML v2 has no use case view of its own: a use case diagram is a general view that keeps the use cases, written `view myUseCases : UseCaseView { expose MyUseCases::*; }` with `UseCaseView` from the project’s `ModelViews` library. Other SysML v2 tools read it as the general view it specializes. `extend` is not part of SysML v2, so there is no «extend».'
 				],

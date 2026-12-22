@@ -42,8 +42,8 @@ test('a use case view draws the use cases in the subject’s boundary, the actor
 	await expect(diagram.getByText('uc [deliveryUseCases]')).toBeVisible();
 	const names = ['DeliverParcel', 'VerifyDropZone', 'PlanRoute', 'ChargeBattery'];
 	for (const name of names) await expect(useCase(diagram, name)).toBeVisible();
-	// Use cases are ellipses, with their objective; actors stick figures.
-	await expect(useCase(diagram, 'ChargeBattery').locator('.ellipse')).toContainText(
+	// Use cases show their objective; actors are stick figures.
+	await expect(useCase(diagram, 'ChargeBattery').locator('.usecase')).toContainText(
 		'A full battery before the next flight.'
 	);
 	await expect(actor(diagram, 'Operator').locator('svg.figure')).toBeVisible();
@@ -74,7 +74,7 @@ test('a use case view draws the use cases in the subject’s boundary, the actor
 	await expect(diagram.locator('.svelte-flow__edge-labels')).toContainText('«include»');
 	await expectAccessible(page);
 
-	// The export draws the boundary, the ellipses and the figures too.
+	// The export draws the boundary, the use cases and the figures too.
 	await diagram.getByRole('button', { name: 'Export' }).click();
 	const menu = page.getByRole('menu', { name: 'Export diagram' });
 	const [file] = await Promise.all([
@@ -83,7 +83,7 @@ test('a use case view draws the use cases in the subject’s boundary, the actor
 	]);
 	expect(file.suggestedFilename()).toBe('delivery-use-cases.svg');
 	const svg = (await readFile((await file.path())!)).toString('utf8');
-	expect(svg.match(/<ellipse /g)).toHaveLength(4);
+	expect(svg).not.toContain('<ellipse ');
 	for (const text of ['DeliveryDrone', 'Operator', '«include»', 'uc [deliveryUseCases]'])
 		expect(svg).toContain(`>${text}</text>`);
 });

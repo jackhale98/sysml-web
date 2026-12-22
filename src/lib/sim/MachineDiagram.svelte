@@ -382,7 +382,7 @@
 					markerHeight="7"
 					orient="auto-start-reverse"
 				>
-					<path d="M 0 0.5 L 10 5 L 0 9.5 z" fill="context-stroke" />
+					<path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="context-stroke" stroke-width="1.4" />
 				</marker>
 			</defs>
 			{#each layout.separators as sep, i (i)}

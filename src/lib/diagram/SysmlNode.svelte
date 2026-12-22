@@ -4,7 +4,7 @@
 	import { MARK_WORDS } from '#lib/review/marks.svelte.ts';
 	import { useEditing } from './editing.svelte.ts';
 	import { objectiveOf } from './layout.ts';
-	import { MAX_ROWS, notationOf } from './notation.ts';
+	import { MAX_ROWS, notationOf, portArrow, type BorderPort } from './notation.ts';
 	import type { SysmlNodeData } from './types.ts';
 
 	let { id, data }: { id: string; data: SysmlNodeData } = $props();
@@ -107,8 +107,7 @@
 		</svg>
 		<div class="actor-name">{@render name()}</div>
 	{:else if n.shape === 'usecase'}
-		<!-- A use case: an ellipse with its keyword, name and objective. -->
-		<div class="ellipse">
+		<div class="usecase" class:definition={n.isDefinition}>
 			<span class="keyword">«{n.isAbstract ? 'abstract ' : ''}{n.keyword}»</span>
 			{@render name()}
 			{#if objective}<p class="objective" title="Objective: {objective}">{objective}</p>{/if}
@@ -120,6 +119,7 @@
 			class:definition={n.isDefinition || n.shape === 'package'}
 			class:usage={!n.isDefinition && n.shape !== 'package'}
 			class:package={n.shape === 'package'}
+			class:reference={n.isReference}
 		>
 			<div class="head">
 				<span class="keyword">
@@ -129,7 +129,10 @@
 				{@render name()}
 			</div>
 			{#if n.doc}
-				<div class="compartment doc"><p>{n.doc}</p></div>
+				<div class="compartment doc">
+					<div class="title">doc</div>
+					<p>{n.doc}</p>
+				</div>
 			{/if}
 			{#each n.compartments as c (c.title)}
 				<div class="compartment">
@@ -149,7 +152,7 @@
 					<!-- Each port's square anchors the lines that connect it. -->
 					<ul class="side left">
 						{#each left as p, i (i)}<li>
-								{p.label}<Handle
+								{@render port(p)}<Handle
 									type="target"
 									id="port:{p.key}"
 									position={Position.Left}
@@ -166,7 +169,7 @@
 					</ul>
 					<ul class="side right">
 						{#each right as p, i (i)}<li>
-								{p.label}<Handle
+								{@render port(p)}<Handle
 									type="target"
 									id="port:{p.key}"
 									position={Position.Right}
@@ -186,6 +189,15 @@
 		</div>
 	{/if}
 </div>
+{#snippet port(p: BorderPort)}
+	<svg class="square" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+		<rect x="0.75" y="0.75" width="8.5" height="8.5" rx="1.5" />
+		{#if p.direction}<path d={portArrow(p)} />{/if}
+	</svg>
+	{#if p.direction}<span class="visually-hidden">{p.direction}</span>{/if}
+	{p.label}
+{/snippet}
+
 {#snippet name()}
 	{#if renaming}
 		<input
@@ -246,12 +258,15 @@
 	.usage {
 		--radius: 14px;
 	}
+	.reference {
+		border-style: dashed;
+	}
 	.node:hover .box {
 		box-shadow: var(--shadow-md);
 	}
 	/* Connected to the selected node. */
 	.linked .box,
-	.linked .ellipse,
+	.linked .usecase,
 	.linked .port-node,
 	.linked .pseudo,
 	.linked .decision {
@@ -260,7 +275,7 @@
 		outline-offset: 2px;
 	}
 	.selected .box,
-	.selected .ellipse,
+	.selected .usecase,
 	.selected .port-node,
 	.selected .pseudo,
 	.selected .decision {
@@ -286,8 +301,8 @@
 	}
 	.review-added .box,
 	.review-changed .box,
-	.review-added .ellipse,
-	.review-changed .ellipse {
+	.review-added .usecase,
+	.review-changed .usecase {
 		border-color: var(--review);
 	}
 	.review-badge {
@@ -421,19 +436,22 @@
 		padding-right: 12px;
 		text-align: right;
 	}
-	.side li::before {
-		content: '';
+	.square {
 		position: absolute;
 		top: 4px;
-		width: 10px;
-		height: 10px;
-		background: var(--surface);
-		border: 1.5px solid var(--line);
+		fill: var(--surface);
+		stroke: var(--line);
+		stroke-width: 1.5;
 	}
-	.side.left li::before {
+	.square path {
+		fill: none;
+		stroke: var(--text);
+		stroke-width: 1.1;
+	}
+	.side.left .square {
 		left: -6.5px;
 	}
-	.side.right li::before {
+	.side.right .square {
 		right: -6.5px;
 	}
 	/* A line ends on the outer side of the port's square, at its middle. */
@@ -497,8 +515,8 @@
 		white-space: nowrap;
 	}
 
-	/* Use case diagrams: a use case is an ellipse, an actor a stick figure. */
-	.ellipse {
+	/* Use case diagrams: a use case with its objective; an actor is a stick figure. */
+	.usecase {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -506,18 +524,21 @@
 		gap: 1px;
 		width: 100%;
 		height: 100%;
-		padding: 0 14%;
+		padding: 0 14px;
 		background: var(--tint);
 		border: 1.5px solid var(--line);
-		border-radius: 50%;
+		border-radius: 14px;
 		box-shadow: var(--shadow-sm);
 		text-align: center;
 		transition: box-shadow var(--duration) var(--ease);
 	}
-	.node:hover .ellipse {
+	.usecase.definition {
+		border-radius: 2px;
+	}
+	.node:hover .usecase {
 		box-shadow: var(--shadow-md);
 	}
-	.ellipse .name {
+	.usecase .name {
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
@@ -635,7 +656,7 @@
 
 	/* Connecting: the source glows, possible targets answer the pointer. */
 	.source .box,
-	.source .ellipse,
+	.source .usecase,
 	.source .port-node,
 	.source .pseudo,
 	.source .decision {
@@ -647,9 +668,9 @@
 		cursor: crosshair;
 	}
 	.pickable:hover .box,
-	.pickable:hover .ellipse,
+	.pickable:hover .usecase,
 	:global(.svelte-flow.connecting) .node:hover .box,
-	:global(.svelte-flow.connecting) .node:hover .ellipse {
+	:global(.svelte-flow.connecting) .node:hover .usecase {
 		outline: 2px dashed var(--accent);
 		outline-offset: 3px;
 		box-shadow: var(--shadow-md);
@@ -661,7 +682,7 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.source .box,
-		.source .ellipse,
+		.source .usecase,
 		.source .port-node,
 		.source .pseudo,
 		.source .decision {
