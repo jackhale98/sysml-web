@@ -155,6 +155,14 @@ test.describe('on a desktop', () => {
 		await adding(page).getByLabel('How many').fill('4');
 		await add(page).click();
 		await noProblems(page);
+		// The inspector's own type field does the same.
+		await inspector(page).getByLabel(/^Type/).fill('');
+		await page.keyboard.press('Enter');
+		await expect(inspector(page).getByRole('button', { name: 'Go to Wheel' })).toBeHidden();
+		await inspector(page).getByLabel(/^Type/).fill('Wheel');
+		await page.keyboard.press('Enter');
+		await expect(inspector(page).getByRole('button', { name: 'Go to Wheel' })).toBeVisible();
+		await noProblems(page);
 	});
 });
 
