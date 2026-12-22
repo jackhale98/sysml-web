@@ -3,7 +3,7 @@ import type { ToolkitHost } from '#lib/engine/toolkit/host.ts';
 import { loadHost } from '#lib/engine/toolkit/testing.ts';
 import { openWorkspace } from '#lib/create/testing.ts';
 import type { Workspace } from '#lib/project/workspace.svelte.ts';
-import { addPlaces, homeOfRows, type AddRequest } from './addPlaces';
+import { addPlaces, homeOfRows, shownElement, type AddRequest } from './addPlaces';
 
 let host: ToolkitHost;
 let ws: Workspace;
@@ -80,8 +80,24 @@ describe('where a new element goes', () => {
 	});
 });
 
-describe('where a table adds to', () => {
-	it('is the package its rows are in, else the one it exposes', () => {
+describe('what a view shows, to add to', () => {
+	const shown = (scope: string | null) => shownElement(ws, scope)?.label;
+
+	it('is the package or element a diagram is of', () => {
+		expect(shown('Design')).toBe('Design');
+		expect(shown('Rover')).toBe('Rover');
+		expect(shown('Design::Rover::chassis')).toBe('chassis');
+		expect(shown(null)).toBe('Design');
+		expect(shown('Gone')).toBeUndefined();
+	});
+
+	it('is what a saved view exposes, a package before one of its elements', () => {
+		expect(shown('Views::structure')).toBe('Design');
+		expect(shown('Views::inside')).toBe('chassis');
+		expect(shown('Views::needs')).toBe('Empty');
+	});
+
+	it('for a table, is the package its rows are in, else the one it exposes', () => {
 		const view = (name: string) => ws.views.find((v) => v.name === name);
 		const rows = [el('Range'), el('Mass'), undefined];
 		expect(homeOfRows(ws, rows, view('structure'))?.label).toBe('Needs');

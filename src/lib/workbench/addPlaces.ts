@@ -84,10 +84,11 @@ function requirementsPackage(
 	);
 }
 
-/** What `homeOfRows` reads of the workspace. */
+/** What `shownElement` and `homeOfRows` read of the workspace. */
 interface Model {
 	elements: readonly ModelElement[];
 	tree: readonly TreeNode[];
+	views: readonly ViewInfo[];
 }
 
 /** The elements a view exposes, by the names it writes them with (`Design::rover::**`). */
@@ -101,6 +102,23 @@ function exposed(model: Model, view: ViewInfo): ModelElement[] {
 			all.find((n) => plain(n.qualifiedName).endsWith(`::${path}`));
 		return found ? [found.node.element] : [];
 	});
+}
+
+/**
+ * What a diagram shows, to add to when nothing is selected: the element it
+ * is of (by name or qualified name), what a saved view exposes, else the
+ * project's first package.
+ */
+export function shownElement(model: Model, scope: string | null): ModelElement | null {
+	const own = flatten(model.tree, (e) => isOwn(e) && takes(e));
+	if (!scope) return own.find((n) => n.node.element.kind === 'package')?.node.element ?? null;
+	const view = model.views.find((v) => !v.builtin && (v.qualifiedName ?? v.name) === scope);
+	if (view) {
+		const shown = exposed(model, view).filter((e) => takes(e));
+		return shown.find((e) => e.kind === 'package') ?? shown[0] ?? null;
+	}
+	const named = own.filter((n) => n.qualifiedName === scope || n.node.element.name === scope);
+	return (named.find((n) => n.node.element.isDefinition) ?? named[0])?.node.element ?? null;
 }
 
 /** Where a table's rows are: the package most of them are in, else the one its view exposes. */

@@ -132,7 +132,7 @@ test.describe('on a desktop', () => {
 		await noProblems(page);
 	});
 
-	test('a requirements table adds to its rows', async ({ page }) => {
+	test('a requirements table and a diagram add to what they show', async ({ page }) => {
 		await newProject(page, 'Build bench');
 		const explorer = page.getByRole('navigation', { name: 'Explorer' });
 		await explorer
@@ -147,6 +147,18 @@ test.describe('on a desktop', () => {
 		await add(page).click();
 		await expect(table).toContainText('Range', { timeout: 20_000 });
 		await expect(inspector(page).getByRole('heading', { level: 2 })).toContainText('Range');
+
+		// A diagram, with nothing in it selected.
+		await page.reload();
+		await explorer.getByRole('button', { name: 'Structure', exact: true }).click();
+		const diagram = page.getByRole('region', { name: /diagram$/ });
+		await expect(diagram.locator('.svelte-flow__node').first()).toBeVisible({ timeout: 20_000 });
+		await diagram.getByRole('button', { name: 'Add', exact: true }).click();
+		const form = page.getByRole('form', { name: 'Add to BuildBench' });
+		await form.getByLabel('Kind').selectOption('part def');
+		await form.getByLabel('Name', { exact: true }).fill('Payload');
+		await form.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(diagram.getByText('Payload', { exact: true })).toBeVisible({ timeout: 20_000 });
 	});
 
 	test('a type is picked from another package, and imported', async ({ page }) => {

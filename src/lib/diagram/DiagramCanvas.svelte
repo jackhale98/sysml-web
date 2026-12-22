@@ -37,7 +37,7 @@
 	import type { Engine } from '#lib/engine/client.ts';
 	import type { DiagramGraph, DiagramView } from '#lib/engine/types.ts';
 	import type { ModelElement } from '#lib/project/elements.ts';
-	import type { Workspace } from '#lib/project/workspace.svelte.ts';
+	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import { theme } from '#lib/ui/theme.svelte.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import {
@@ -51,6 +51,7 @@
 	import AddForm from '#lib/workbench/AddForm.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { createElement } from '#lib/create/element.ts';
+	import { shownElement } from '#lib/workbench/addPlaces.ts';
 	import { addableIn, canOwnMembers, formatName } from '#lib/workbench/templates.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
 	import ConnectPicker, { type ConnectTarget } from './ConnectPicker.svelte';
@@ -302,13 +303,11 @@
 	const selected: ModelElement | undefined = $derived(
 		workspace.elements.find((e) => e.key === ui.selection?.key)
 	);
-	/** The element the diagram is about (its scope), when it is in the model. */
-	const scopeElement = $derived(
-		scope ? workspace.elements.find((e) => e.name === scope && e.isDefinition) : undefined
-	);
-	/** Where "Add" puts new elements: the selection if it can own them, else the scope. */
+	/** Where "Add" puts new elements: the selection if it can own them, else what is shown. */
 	const owner = $derived(
-		selected && canOwnMembers(selected.kind, selected.isDefinition) ? selected : scopeElement
+		selected && !isLibraryFile(selected.file) && canOwnMembers(selected.kind, selected.isDefinition)
+			? selected
+			: (shownElement(workspace, scope) ?? undefined)
 	);
 	const ownerKinds = $derived(owner ? addableIn(owner) : []);
 	/** The node that draws the selected element, if this diagram shows it. */
