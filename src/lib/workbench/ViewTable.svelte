@@ -2572,8 +2572,14 @@
 			width: auto;
 			height: 2.75rem;
 		}
-		.source {
+		.source,
+		.add-line {
 			height: 2.75rem;
+		}
+		.add-line {
+			flex: none;
+			justify-content: center;
+			min-width: 2.75rem;
 		}
 		.scroll {
 			margin: 0 var(--space-3) var(--space-3);

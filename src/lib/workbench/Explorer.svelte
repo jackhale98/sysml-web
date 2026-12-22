@@ -30,6 +30,7 @@
 	import type { ModelElement, TreeNode } from '#lib/project/elements.ts';
 	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import { ownersOf } from '#lib/diagram/model.ts';
 	import KindGlyph from '#lib/ui/KindGlyph.svelte';
 	import type { LibraryEntry, LibraryHit } from '#lib/engine/types.ts';
 	import { libraryIndex, librarySearch } from '#lib/library/library.ts';
@@ -164,6 +165,11 @@
 			.sort((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0))
 			.slice(0, RESULT_LIMIT);
 	});
+
+	/** What each result is part of, so two of one name can be told apart. */
+	const owners = $derived(needle ? ownersOf(workspace.tree) : null);
+	const whereOf = ({ action, keyword }: PaletteItem) =>
+		(action.type === 'element' && owners?.get(action.key)?.label) || keyword;
 
 	function openResult(item: PaletteItem) {
 		const action = item.action;
@@ -509,7 +515,7 @@
 								<KindGlyph kind={item.kind ?? 'part'} isDefinition={!!item.isDefinition} />
 								{#if item.shortId}<span class="id">{item.shortId}</span>{/if}
 								<span class="label">{item.label}</span>
-								<span class="where">{item.keyword}</span>
+								<span class="where" title={item.keyword}>{whereOf(item)}</span>
 							</button>
 						</li>
 					{/each}
@@ -1067,6 +1073,15 @@
 		color: var(--text-3);
 		font-size: var(--text-xs);
 		white-space: nowrap;
+	}
+	.result .label {
+		flex-shrink: 0;
+		max-width: 75%;
+	}
+	.result .where {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	h3 {
 		margin: var(--space-3) var(--space-2) var(--space-1);

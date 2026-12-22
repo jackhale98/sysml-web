@@ -66,10 +66,10 @@
 	const outgoing = $derived(groups.filter((g) => g.direction === 'out'));
 	const incoming = $derived(groups.filter((g) => g.direction === 'in'));
 	/** Its owners, outermost first. */
+	const ownerOf = $derived(ownersOf(workspace.tree));
 	const owners = $derived.by(() => {
-		const map = ownersOf(workspace.tree);
 		const chain: ModelElement[] = [];
-		for (let at = map.get(element.key); at; at = map.get(at.key)) chain.unshift(at);
+		for (let at = ownerOf.get(element.key); at; at = ownerOf.get(at.key)) chain.unshift(at);
 		return chain;
 	});
 
@@ -100,7 +100,11 @@
 								>
 									<KindGlyph kind={row.kind} isDefinition={row.isDefinition} size={16} />
 									<span class="name">{row.name}</span>
-									{#if row.via}<span class="via">by {row.via}</span>{/if}
+									{#if row.via}<span class="via">by {row.via}</span>
+									{:else if group.rows.some((r) => r !== row && r.name === row.name)}
+										<!-- Several of one name: told apart by what they are part of. -->
+										<span class="via">in {ownerOf.get(target.key)?.label}</span>
+									{/if}
 									<ChevronRight size={14} aria-hidden="true" class="go" />
 								</button>
 							{:else}

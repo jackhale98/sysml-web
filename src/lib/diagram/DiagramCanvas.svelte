@@ -10,7 +10,8 @@
 		type Edge,
 		type Node,
 		type NodeTypes,
-		type EdgeTypes
+		type EdgeTypes,
+		type Viewport
 	} from '@xyflow/svelte';
 	import '@xyflow/svelte/dist/style.css';
 	import { untrack } from 'svelte';
@@ -602,6 +603,21 @@
 	 */
 	let placed = $state(false);
 
+	/** Where the last fit put the drawing (null while it slides there). */
+	let fittedAt: Viewport | null = null;
+	let fitting: Viewport | null = null;
+	/** Whether someone has zoomed or panned since. */
+	function movedSinceFit(): boolean {
+		const at = flow?.getViewport();
+		return (
+			!!at &&
+			!!fittedAt &&
+			(Math.abs(at.zoom - fittedAt.zoom) > 0.001 ||
+				Math.abs(at.x - fittedAt.x) > 1 ||
+				Math.abs(at.y - fittedAt.y) > 1)
+		);
+	}
+
 	function fit(focus?: Focus) {
 		requestAnimationFrame(() =>
 			requestAnimationFrame(() => {
@@ -635,7 +651,11 @@
 						y: top + (changed && spareY > 0 ? spareY / 2 : 8) - at.y * zoom
 					};
 				}
-				void flow.setViewport(viewport, { duration });
+				fittedAt = null;
+				const target = (fitting = viewport);
+				void flow.setViewport(viewport, { duration }).then(() => {
+					if (fitting === target) fittedAt = target;
+				});
 			})
 		);
 	}
@@ -889,7 +909,7 @@
 	}
 
 	// Fit the drawing again when the pane changes size a lot (layout switch,
-	// window resize), so it never sits tiny in a corner.
+	// window resize), so it never sits tiny in a corner. A zoom someone chose stays.
 	$effect(() => {
 		let width = 0;
 		let resizeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -898,7 +918,7 @@
 			hostWidth = next;
 			if (width && Math.abs(next - width) / width > 0.2) {
 				clearTimeout(resizeTimer);
-				resizeTimer = setTimeout(fit, 120);
+				resizeTimer = setTimeout(() => movedSinceFit() || fit(), 120);
 			}
 			width = next;
 		});

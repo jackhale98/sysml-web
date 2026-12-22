@@ -194,6 +194,14 @@
 	function onbackdrop(event: MouseEvent) {
 		if (event.target === dialog && !busy) open = false;
 	}
+
+	/**
+	 * The close event comes a moment after the dialog closed: one opened again in that
+	 * moment stays open.
+	 */
+	function onclose() {
+		if (!dialog?.open) open = false;
+	}
 </script>
 
 {#snippet chooseLink(label: string)}
@@ -208,7 +216,7 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="{uid}-title"
-	onclose={() => (open = false)}
+	{onclose}
 	onclick={onbackdrop}
 	oncancel={(e) => busy && e.preventDefault()}
 >

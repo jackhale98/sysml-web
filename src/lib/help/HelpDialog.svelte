@@ -35,6 +35,14 @@
 	function onbackdrop(event: MouseEvent) {
 		if (event.target === dialog) ui.helpOpen = false;
 	}
+
+	/**
+	 * The close event comes a moment after the dialog closed: one opened again in that
+	 * moment stays open.
+	 */
+	function onclose() {
+		if (!dialog?.open) ui.helpOpen = false;
+	}
 </script>
 
 <!-- The backdrop click is a pointer shortcut; Escape closes the dialog for everyone else. -->
@@ -42,7 +50,7 @@
 	bind:this={dialog}
 	class="help"
 	aria-labelledby="{uid}-title"
-	onclose={() => (ui.helpOpen = false)}
+	{onclose}
 	onclick={onbackdrop}
 >
 	{#if ui.helpOpen}

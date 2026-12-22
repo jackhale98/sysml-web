@@ -137,3 +137,23 @@ test('a report shows where its chapters come from: the view def and each chapter
 		{ timeout: 10_000 }
 	);
 });
+
+test('a requirements table sorts and groups, and keeps the order as a view', async ({ page }) => {
+	await openDemo(page);
+	await views(page).getByRole('button', { name: 'System requirements', exact: true }).click();
+	const table = page.getByRole('region', { name: 'System requirements view' });
+	await expect(table.locator('tbody tr').first()).toBeVisible({ timeout: 15_000 });
+	await table.getByRole('button', { name: 'Sort', exact: true }).click();
+	const panel = page.getByRole('dialog', { name: 'Sort and group' });
+	await panel.getByLabel('Sort by').selectOption('priority');
+	await panel.getByLabel('Group by').selectOption('status');
+	await expectAccessible(page);
+
+	// Every group folds.
+	const groups = table.locator('.group-toggle');
+	await expect(groups.first()).toHaveAttribute('aria-expanded', 'true');
+	const rows = await table.locator('tbody tr').count();
+	await groups.first().click({ force: true });
+	await expect(groups.first()).toHaveAttribute('aria-expanded', 'false');
+	expect(await table.locator('tbody tr').count()).toBeLessThan(rows);
+});

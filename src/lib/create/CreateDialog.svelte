@@ -97,6 +97,14 @@
 	function onbackdrop(event: MouseEvent) {
 		if (event.target === dialog) open = false;
 	}
+
+	/**
+	 * The close event comes a moment after the dialog closed: one opened again in that
+	 * moment stays open.
+	 */
+	function onclose() {
+		if (!dialog?.open) open = false;
+	}
 </script>
 
 <!-- A backdrop click closes it; so do Escape and the close button. -->
@@ -105,7 +113,7 @@
 	class="create"
 	aria-labelledby="{uid}-title"
 	aria-describedby="{uid}-question"
-	onclose={() => (open = false)}
+	{onclose}
 	onclick={onbackdrop}
 >
 	{#if open && current}

@@ -248,6 +248,14 @@
 		showNotice = !showNotice;
 		if (showNotice && !license) license = (await import('#lib/library/license.ts')).libraryLicense;
 	}
+
+	/**
+	 * The close event comes a moment after the dialog closed: one opened again in that
+	 * moment stays open.
+	 */
+	function onclose() {
+		if (!dialog?.open) open = false;
+	}
 </script>
 
 <!-- A backdrop click closes it; so does Escape. -->
@@ -255,7 +263,7 @@
 	bind:this={dialog}
 	class="settings"
 	aria-labelledby="{uid}-title"
-	onclose={() => (open = false)}
+	{onclose}
 	onclick={onbackdrop}
 >
 	{#if open}

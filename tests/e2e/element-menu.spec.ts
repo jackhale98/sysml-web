@@ -51,7 +51,7 @@ test('the tree’s element menu duplicates, renames, shows in text and deletes',
 		/^\s*Move up\s*Alt\+↑$/,
 		/^\s*Move down\s*Alt\+↓$/,
 		/^\s*Show in text\s*$/,
-		/^\s*Delete from model… Takes it out of the text\s*$/
+		/^\s*Delete from model…\s*$/
 	]);
 	await expect(menu.getByRole('menuitem').first()).toBeFocused();
 	await expectAccessible(page, 'the element menu');

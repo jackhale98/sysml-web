@@ -623,6 +623,8 @@
 	bind:this={dialog}
 	aria-labelledby="{uid}-title"
 	onclose={() => {
+		// The close event comes a moment after: a dialog opened again in that moment stays open.
+		if (dialog?.open) return;
 		open = false;
 		reset();
 	}}

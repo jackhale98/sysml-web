@@ -80,21 +80,25 @@ test('selecting an element explains it in the inspector', async ({ page }) => {
 		.first()
 		.click();
 	const inspector = page.getByRole('complementary', { name: 'Inspector' });
-	await expect(inspector).toContainText('Part definition');
+	await expect(inspector).toContainText('part def');
+	await expect(inspector.getByRole('button', { name: 'What is a part definition?' })).toBeVisible();
 	await expect(inspector.getByRole('heading', { level: 2 })).toContainText('DeliveryDrone');
 	await expectAccessible(page);
 });
 
 test('requirements view lists requirements with their trace status', async ({ page }) => {
 	await openDemo(page);
-	await page.getByRole('button', { name: /^Requirements/ }).click();
+	await page
+		.getByRole('navigation', { name: 'Explorer' })
+		.getByRole('button', { name: /^Requirements \d/ })
+		.click();
 	const rows = page.locator('tbody tr');
 	await expect(rows.first()).toContainText(/STK|SYS|RC/);
 	expect(await rows.count()).toBeGreaterThanOrEqual(15);
 	await page.getByRole('searchbox', { name: 'Search requirements' }).fill('SYS-001');
 	await expect(rows).toHaveCount(1);
 	await rows.first().getByRole('button').first().click();
-	await expect(page.getByRole('complementary', { name: 'Inspector' })).toContainText('Requirement');
+	await expect(page.getByRole('complementary', { name: 'Inspector' })).toContainText('requirement');
 	await expectAccessible(page);
 });
 

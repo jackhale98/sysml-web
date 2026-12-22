@@ -542,6 +542,8 @@ describe('the delivery flight', () => {
 		);
 		expect(ended).toEqual([
 			'prepareFlight',
+			// Included, and not placed in the sequence: it runs alongside.
+			'verifyDropZone',
 			'perform#1.takeOff',
 			'perform#1.flyToDropPoint',
 			'perform#1.descend',

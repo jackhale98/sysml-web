@@ -326,6 +326,14 @@
 		const minutes = Math.round((Date.now() - at) / 60000);
 		return minutes < 1 ? 'just now' : `${minutes} min ago`;
 	});
+
+	/**
+	 * The close event comes a moment after the dialog closed: one opened again in that
+	 * moment stays open.
+	 */
+	function onclose() {
+		if (!dialog?.open) open = false;
+	}
 </script>
 
 {#snippet term(text: string)}<small class="term">{text}</small>{/snippet}
@@ -348,7 +356,7 @@
 	bind:this={dialog}
 	class="sheet"
 	aria-labelledby="{uid}-title"
-	onclose={() => (open = false)}
+	{onclose}
 	onclick={onbackdrop}
 >
 	{#if open}

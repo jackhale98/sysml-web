@@ -225,6 +225,14 @@
 	function onbackdrop(event: MouseEvent) {
 		if (event.target === dialog) close();
 	}
+
+	/**
+	 * The close event comes a moment after the dialog closed: one opened again in that
+	 * moment stays open.
+	 */
+	function onclose() {
+		if (!dialog?.open) ui.paletteOpen = false;
+	}
 </script>
 
 {#snippet highlight(text: string, ranges: Range[] | undefined)}
@@ -235,12 +243,7 @@
 
 <!-- The backdrop click is a pointer shortcut; Escape closes the dialog for everyone else. -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<dialog
-	bind:this={dialog}
-	aria-label="Command palette"
-	onclose={() => (ui.paletteOpen = false)}
-	onclick={onbackdrop}
->
+<dialog bind:this={dialog} aria-label="Command palette" {onclose} onclick={onbackdrop}>
 	{#if ui.paletteOpen}
 		<div class="field">
 			<Search size={18} aria-hidden="true" />

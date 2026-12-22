@@ -54,6 +54,14 @@
 	function onclick(event: MouseEvent) {
 		if (event.target === dialog && dismissible) cancel();
 	}
+
+	/**
+	 * The close event comes a moment after the dialog closed: one opened again in that
+	 * moment stays open.
+	 */
+	function onclose() {
+		if (!dialog?.open) open = false;
+	}
 </script>
 
 <!-- A backdrop click is a pointer shortcut; Escape and the close button do the same. -->
@@ -63,7 +71,7 @@
 	aria-labelledby="{uid}-title"
 	aria-describedby={description ? `${uid}-description` : undefined}
 	data-testid={testid}
-	onclose={() => (open = false)}
+	{onclose}
 	oncancel={(event) => {
 		event.preventDefault();
 		cancel();
