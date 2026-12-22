@@ -134,6 +134,8 @@ copy you are running.
 
 - A chapter of a document shows only what its own `expose` names, when it has
   one, and is called what its view is.
+- On a phone, a diagram too large to read whole opens at its first box, not at an
+  empty corner.
 - Editing a document: a value opened while the text before it is being saved
   stays open.
 - A transition from a state to itself is drawn as a loop with its label beside

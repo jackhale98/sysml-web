@@ -201,6 +201,12 @@ describe('where to look', () => {
 		expect(desk.y).toBeGreaterThanOrEqual(60);
 		const phone = { width: 390, height: 700, top: 60 };
 		expect(viewportFor(big, phone, null, null)).toEqual({ zoom: 0.65, x: 12, y: 68 });
+		// With an empty corner, from its first box; one in sight changes nothing.
+		const first = { x: 1000, y: 60, width: 100, height: 40 };
+		const start = viewportFor(big, phone, null, null, first);
+		expect(start.x + 1050 * 0.65).toBeCloseTo(195);
+		expect(start.y).toBe(68);
+		expect(viewportFor(big, phone, null, null, { ...first, x: 40 }).x).toBe(12);
 		// After an edit, on what it drew; a line longer than the screen, on its label.
 		const changed = { x: 1000, y: 1000, width: 100, height: 40 };
 		const at = viewportFor(big, phone, changed, null);

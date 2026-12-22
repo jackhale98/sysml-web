@@ -318,14 +318,15 @@ export function drawingBounds(
 /**
  * The zoom and place that show the drawing in a canvas whose top `top`
  * pixels are covered. On a narrow screen a drawing too small to read whole
- * is shown from its top, or at what an edit `changed` (`changedLabel` when
- * that doesn't fit either).
+ * is shown from its `first` box, or at what an edit `changed` (`changedLabel`
+ * when that doesn't fit either).
  */
 export function viewportFor(
 	bounds: Bounds,
 	canvas: { width: number; height: number; top: number },
 	changed: Bounds | null,
-	changedLabel: Bounds | null
+	changedLabel: Bounds | null,
+	first: Bounds | null = null
 ): Viewport {
 	const { width, height, top } = canvas;
 	const narrow = width < NARROW;
@@ -344,9 +345,16 @@ export function viewportFor(
 	const at = (long && changedLabel) || changed || bounds;
 	const spareX = width - at.width * zoom;
 	const spareY = height - top - at.height * zoom;
-	return {
+	const view = {
 		zoom,
 		x: (spareX > 0 ? spareX / 2 : 12) - at.x * zoom,
 		y: top + (changed && spareY > 0 ? spareY / 2 : 8) - at.y * zoom
 	};
+	// Its corner may be empty: then the first box, in the middle.
+	if (first && !changed) {
+		if (view.x + (first.x + first.width) * zoom > width - 12)
+			view.x = width / 2 - (first.x + first.width / 2) * zoom;
+		if (view.y + (first.y + first.height) * zoom > height - 12) view.y = top + 8 - first.y * zoom;
+	}
+	return view;
 }

@@ -62,6 +62,8 @@ export type Block =
 			/** Its size as drawn; without one it fills the text's width. */
 			width?: number;
 			height?: number;
+			/** The middle of the box it is read from, across: one that scrolls starts there. */
+			startX?: number;
 			caption: string;
 			/** What it shows, after its name. */
 			detail?: string;

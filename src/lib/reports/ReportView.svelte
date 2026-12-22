@@ -200,15 +200,24 @@
 		const least = Math.round(width * LEAST_SCALE);
 		return `width: ${Math.round(width * scale)}px; max-width: max(100%, ${least}px)`;
 	}
-	/** A diagram that scrolls can be scrolled with the keyboard too. */
-	function scrollable(node: HTMLElement) {
-		const observer = new ResizeObserver(() => {
-			if (node.scrollWidth > node.clientWidth + 1) node.tabIndex = 0;
-			else node.removeAttribute('tabindex');
-		});
-		observer.observe(node);
-		return () => observer.disconnect();
-	}
+	/** A diagram that scrolls starts at its first box, and scrolls with the keyboard too. */
+	const scrollable =
+		({ startX, width }: Figure) =>
+		(node: HTMLElement) => {
+			// One already scrolled stays where it is when the document is made again.
+			let started = node.scrollLeft > 0;
+			const observer = new ResizeObserver(() => {
+				const scrolls = node.scrollWidth > node.clientWidth + 1;
+				if (scrolls) node.tabIndex = 0;
+				else node.removeAttribute('tabindex');
+				if (!scrolls || started) return;
+				started = true;
+				const at = startX && width ? (startX / width) * node.scrollWidth : 0;
+				if (at > node.clientWidth * 0.8) node.scrollLeft = at - node.clientWidth / 2;
+			});
+			observer.observe(node);
+			return () => observer.disconnect();
+		};
 
 	/** In-page links scroll the report rather than change the address. */
 	function onclick(event: MouseEvent) {
@@ -519,7 +528,7 @@
 		<p class="rd-note {b.tone}"><strong>{b.label}</strong>{@render runs(b.text)}</p>
 	{:else if b.type === 'diagram'}
 		<figure class="rd-figure" class:rd-sideways={isWide(b)}>
-			<div class="rd-diagram" role="img" aria-label={b.alt} {@attach scrollable}>
+			<div class="rd-diagram" role="img" aria-label={b.alt} {@attach scrollable(b)}>
 				<div class="rd-picture" style={figureSize(b)}>
 					<!-- Built by diagram.ts and export/svg.ts with every name escaped. -->
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -->

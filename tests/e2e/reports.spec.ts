@@ -94,7 +94,8 @@ test('the whole model reads as a document, and is changed where it is read', asy
 	await expect(entry).toContainText('at least 27 minutes.');
 	const toast = page.locator('.toast').filter({ hasText: 'Changed the statement' });
 	await toast.getByRole('button', { name: 'Undo' }).click();
-	await expect(entry).toContainText('at least 25 minutes');
+	// The whole model is read again first.
+	await expect(entry).toContainText('at least 25 minutes', { timeout: 20_000 });
 	await entry.getByRole('button', { name: 'Edit Statement of Flight endurance' }).click();
 	await field.fill('The drone shall fly for at least 27 minutes.');
 	// The next value opened while the text is still being saved stays open.

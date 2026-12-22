@@ -24,6 +24,12 @@ export type Direction = 'DOWN' | 'RIGHT';
  */
 export const MAX_NODES = 500;
 
+/** The box a diagram is read from: the one nearest its top left corner. */
+export function firstBox<T extends { x: number; y: number }>(boxes: readonly T[]): T | null {
+	if (!boxes.length) return null;
+	return boxes.reduce((a, b) => (b.x + b.y < a.x + a.y ? b : a));
+}
+
 export interface XY {
 	x: number;
 	y: number;

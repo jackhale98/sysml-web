@@ -92,7 +92,7 @@
 	import { DiagramEditing, provideEditing } from './editing.svelte.ts';
 	import FlowBridge, { type FlowApi } from './FlowBridge.svelte';
 	import { provideLabels } from './labels.svelte.ts';
-	import { MAX_NODES, nodeSize } from './layout.ts';
+	import { firstBox, MAX_NODES, nodeSize } from './layout.ts';
 	import { ownersOf, qualifiedName, resolveNode } from './model.ts';
 	import BehaviorAddForm, { type AddPlace, type BehaviorAddChoice } from './BehaviorAddForm.svelte';
 	import { Behavior, refOf, type Canvas } from './behavior.svelte.ts';
@@ -522,7 +522,10 @@
 					bounds,
 					{ width: host.clientWidth, height: host.clientHeight, top },
 					focus ? boundsOf(focus) : null,
-					focus ? boundsOf(focus, true) : null
+					focus ? boundsOf(focus, true) : null,
+					firstBox(
+						nodes.map((n) => ({ ...n.position, width: n.width ?? 0, height: n.height ?? 0 }))
+					)
 				);
 				fittedAt = null;
 				const target = (fitting = viewport);

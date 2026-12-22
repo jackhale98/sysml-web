@@ -10,7 +10,7 @@
  */
 import { escapeXml } from '#lib/dataio/xml.ts';
 import type { DiagramNode } from '#lib/engine/types.ts';
-import { METRICS, objectiveOf, OBJECTIVE_LINES } from '../layout.ts';
+import { firstBox, METRICS, objectiveOf, OBJECTIVE_LINES } from '../layout.ts';
 import {
 	edgeStyle,
 	MAX_ROWS,
@@ -93,6 +93,8 @@ export interface BuiltSvg {
 	svg: string;
 	width: number;
 	height: number;
+	/** The middle of the box it is read from, across. */
+	startX?: number;
 }
 
 export const UI_FONT =
@@ -176,7 +178,13 @@ export function buildSvg(diagram: ExportDiagram, options: SvgOptions = {}): Buil
 	}
 	out.push(draw.frame(diagram.title, MARGIN, MARGIN, frameWidth, frameHeight, tagWidth));
 	out.push(`<g transform="translate(${r1(dx)} ${r1(dy)})">`, ...body, '</g>', '</svg>');
-	return { svg: out.join('\n'), width, height };
+	const first = firstBox(diagram.nodes);
+	return {
+		svg: out.join('\n'),
+		width,
+		height,
+		...(first ? { startX: Math.round(first.x + first.width / 2 + dx) } : {})
+	};
 }
 
 /** A file name from a view's title: `Drone interconnection` → `drone-interconnection.svg`. */
