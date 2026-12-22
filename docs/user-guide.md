@@ -473,6 +473,19 @@ In the app: **Show problems**.
 
 In the app: **New state diagram**.
 
+### Draw a sequence diagram
+
+1. Choose **Add** › **Interaction** in a package and give it a name.
+2. Open its sequence diagram (**New view** › **Sequence diagram**, or right-click it on a diagram).
+3. **Lifeline** adds who or what takes part: a new part, or one of a type the project has.
+4. Drag from one lifeline to another, at the height where it happens, and say what the message is called and what it carries. **Message** does the same with a form.
+
+Select a message to edit, move or delete it with the toolbar, or right-click it (press and hold on a phone). With the keyboard: F2 edits, Alt+↑ and Alt+↓ move it earlier or later, Delete deletes it.
+
+It is all SysML: `then message arm of ArmCommand from groundStation to drone;`. When events or `first … then …` lines in the text set the order, change it there.
+
+In the app: **New sequence diagram**.
+
 ### Make a report
 
 **New view** › **Specification** makes a document of the requirements with their trace, test results and gaps; **Interface control document** does the same for interfaces. **Print / PDF** prints it or saves it as a PDF; it also downloads as one HTML file or as Markdown. Tables export to Excel or CSV from their **Export** menu, and diagrams to SVG or PNG (or copy to the clipboard) from theirs.

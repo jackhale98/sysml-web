@@ -377,6 +377,25 @@ function hostOf(
 	return host ?? topOf(fallback, ctx.owners);
 }
 
+/** The last statement between two offsets that starts with `keyword`. */
+export function lastStatement(
+	text: string,
+	from: number,
+	end: number,
+	keyword: string
+): [number, number] | null {
+	const pattern = new RegExp(`(^|\\n)[ \\t]*${keyword}\\s[^;{}]*;`);
+	let last: [number, number] | null = null;
+	for (
+		let at = findStatement(text, pattern, from, end);
+		at;
+		at = findStatement(text, pattern, at[1], end)
+	) {
+		last = at;
+	}
+	return last;
+}
+
 /**
  * Write `statement` right after the last statement starting with `keyword`
  * in `host`, so it joins its siblings; otherwise at the end of the body.
@@ -389,16 +408,8 @@ export function besideStep(
 ): EditStep | string {
 	const text = ctx.textOf(host.file);
 	if (text === undefined) return `${host.file} is not in the project.`;
-	const end = byteToUtf16(text, host.span.end_byte);
-	const pattern = new RegExp(`(^|\\n)[ \\t]*${keyword}\\s[^;{}]*;`);
-	let last: [number, number] | null = null;
-	for (
-		let at = findStatement(text, pattern, byteToUtf16(text, host.span.start_byte), end);
-		at;
-		at = findStatement(text, pattern, at[1], end)
-	) {
-		last = at;
-	}
+	const from = byteToUtf16(text, host.span.start_byte);
+	const last = lastStatement(text, from, byteToUtf16(text, host.span.end_byte), keyword);
 	if (!last) return memberStep(host, statement, ctx);
 	const patched = insertLineAfter(text, last[1] - 1, statement);
 	return { kind: 'patch', path: host.file, before: text, after: patched.text };

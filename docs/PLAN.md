@@ -92,7 +92,6 @@ is under **Next** and **Not doing, or later** below.
 - **Per-element merge assist** for git: a pull's conflicts are chosen per
   file today; Save to server already merges per element.
 - **Document perspective** (§8.1): the model read as a living specification.
-- **Editing sequence diagrams** on the canvas.
 - More starting points (product architecture, safety-critical).
 - Requirement quality checks and quality gates as SysML libraries; the
   `@Convention` views checked in CI, failing a pull request.
@@ -272,7 +271,7 @@ Missing entries fall back to automatic layout, so a diagram always renders.
 | Grid View | Built: tables (`@TableRendering`), trace and verification matrices, dependency matrices (`@MatrixRendering`) |
 | Action Flow View | Built, read and edit: start/done, decide/merge, fork/join, successions |
 | State Transition View | Built, read and edit: states, transitions with trigger, guard and effect; run in the simulator |
-| Sequence View | Built, read: lifelines and messages in time order |
+| Sequence View | Built, read and edit: lifelines and messages in time order; draw, change, reorder and delete messages |
 | Use case view (`ModelViews::UseCaseView`, a General View kept to use cases) | Built, read and edit: use cases as ellipses in their subject's boundary, actors as stick figures outside, «include», specialization; add a use case or an actor, connect an actor or an include |
 | Geometry View | Not planned |
 

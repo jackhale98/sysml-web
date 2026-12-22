@@ -1846,6 +1846,10 @@
 			display: none;
 		}
 	}
+	/* The details, which only peek then, and the add button step aside for it too. */
+	.workbench:has(:global([data-form-sheet])) :is(.sheet-host, .fab) {
+		display: none;
+	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.fab {

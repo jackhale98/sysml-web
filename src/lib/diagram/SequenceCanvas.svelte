@@ -5,10 +5,22 @@
 	 * arrows in time order. Drawn as SVG and buttons over a pannable,
 	 * zoomable world (drag, pinch, Ctrl/⌘+wheel, arrow keys, + − 0); no
 	 * automatic layout library is needed. A lifeline or message selects its
-	 * element, and a selection elsewhere is highlighted here.
+	 * element, and a selection elsewhere is highlighted here. Drag from one
+	 * lifeline to another to draw a message; the toolbar, a right-click and the
+	 * keyboard add, change, move and delete them (`sequenceEditing.svelte.ts`).
 	 */
-	import { FileCode, Maximize, Minus, Plus } from '@lucide/svelte';
-	import { untrack } from 'svelte';
+	import {
+		ArrowDown,
+		ArrowRight,
+		ArrowUp,
+		FileCode,
+		Maximize,
+		Minus,
+		Pencil,
+		Plus,
+		Trash2
+	} from '@lucide/svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import type { Engine } from '#lib/engine/client.ts';
 	import { latestOnly } from '#lib/engine/latest.ts';
 	import type { DiagramGraph, DiagramView } from '#lib/engine/types.ts';
@@ -18,7 +30,12 @@
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
 	import { MARK_WORDS, reviewMarks } from '#lib/review/marks.svelte.ts';
 	import DiagramExport from './DiagramExport.svelte';
+	import DiagramToolbar, { type Tool } from './DiagramToolbar.svelte';
 	import type { IconShape } from './export/svg.ts';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import SequenceEditor from './SequenceEditor.svelte';
+	import { SequenceEditing, type SequenceStage } from './sequenceEditing.svelte.ts';
+	import { messageId } from './sequenceEdits.ts';
 	import {
 		SEQUENCE,
 		estimate,
@@ -156,20 +173,35 @@
 
 	// ---- Loading ----
 
+	/** The texts the diagram is drawn from. */
+	let drawnTexts: string[] = [];
 	/** While text is typed, only the newest is worked out. */
 	const newest = latestOnly();
 	async function refresh() {
 		const current = ++generation;
 		try {
-			const next = await engine.diagram(diagramView, workspace.sourceFiles(), scope);
+			const files = workspace.sourceFiles();
+			const next = await engine.diagram(diagramView, files, scope);
 			if (current !== generation) return;
 			graph = next;
+			drawnTexts = files.map((f) => f.text);
 			status = 'ready';
 		} catch (error) {
 			if (current !== generation) return;
 			status = 'error';
 			message = error instanceof Error ? error.message : String(error);
 		}
+	}
+
+	/** Wait until the model, and the diagram, are of the text as it is now. */
+	async function settle() {
+		await workspace.whenSettled();
+		const now = workspace.sourceFiles().map((f) => f.text);
+		if (drawnTexts.length !== now.length || drawnTexts.some((t, i) => t !== now[i])) {
+			clearTimeout(timer);
+			await refresh();
+		}
+		await tick();
 	}
 
 	// Redraw shortly after the model text changes.
@@ -209,7 +241,9 @@
 	});
 
 	/** The toolbar's band at the top: the drawing starts below it, and the heads stick there. */
-	const TOP = 52;
+	let toolbarWidth = $state(0);
+	let toolbarHeight = $state(0);
+	const TOP = $derived(Math.max(52, toolbarHeight + 16));
 	const area = () => ({ width, height: Math.max(1, height - TOP) });
 	const below = (v: View): View => ({ ...v, y: v.y + TOP });
 
@@ -286,8 +320,9 @@
 
 	function onpointerdown(e: PointerEvent) {
 		if (e.pointerType === 'mouse' && e.button !== 0) return;
-		if ((e.target as HTMLElement).closest('.zoom, .toolbar')) return;
+		if ((e.target as HTMLElement).closest('.zoom, .tools, .editor')) return;
 		const p = local(e);
+		if (startLine(e, p)) return;
 		pointers.set(e.pointerId, p);
 		if (pointers.size === 1) drag = { x: p.x, y: p.y, vx: view.x, vy: view.y, moved: false };
 		if (pointers.size === 2) {
@@ -306,6 +341,7 @@
 	}
 
 	function onpointermove(e: PointerEvent) {
+		if (line) return void (line = { ...line, ...world(local(e)), moved: true });
 		if (!pointers.has(e.pointerId)) return;
 		const p = local(e);
 		pointers.set(e.pointerId, p);
@@ -338,6 +374,7 @@
 	}
 
 	function onpointerup(e: PointerEvent) {
+		if (line) return endLine(e.type === 'pointercancel');
 		pointers.delete(e.pointerId);
 		if (drag?.moved) suppressClick = true;
 		if (pointers.size < 2) pinch = null;
@@ -354,13 +391,15 @@
 
 	function onclick(e: MouseEvent) {
 		// A click on the empty canvas dismisses the highlight (the element stays selected).
-		if (!(e.target as HTMLElement).closest('button, .hit')) dismissed = selected;
+		if (!(e.target as HTMLElement).closest('button, .hit, .lane, .editor')) dismissed = selected;
 	}
 
 	$effect(() => {
 		const el = viewport;
 		if (!el) return;
 		const onwheel = (e: WheelEvent) => {
+			// A form scrolls by itself.
+			if ((e.target as HTMLElement).closest('.editor')) return;
 			const r = el.getBoundingClientRect();
 			e.preventDefault();
 			if (e.ctrlKey || e.metaKey) {
@@ -377,7 +416,7 @@
 	});
 
 	function onkeydown(e: KeyboardEvent) {
-		if (e.target !== viewport) return;
+		if (e.target !== viewport) return editKey(e);
 		const step = 48;
 		const moves: Record<string, [number, number]> = {
 			ArrowLeft: [step, 0],
@@ -396,6 +435,214 @@
 		e.preventDefault();
 		e.stopPropagation();
 	}
+
+	// ---- Editing ----
+
+	/** A place in the diagram, from one in the viewport. */
+	const world = (p: { x: number; y: number }) => ({
+		x: (p.x - view.x) / view.k,
+		y: (p.y - view.y) / view.k
+	});
+	const FORM = { width: 352, height: 430 };
+	const inside = (p: { x: number; y: number }, w = FORM.width, h = FORM.height) => ({
+		x: Math.max(8, Math.min(p.x, width - w - 8)),
+		y: Math.max(8, Math.min(p.y, height - h - 8))
+	});
+	/** Where the toolbar's forms open: below it, on the right. */
+	const right = $derived({ x: Math.max(8, width - FORM.width - 10), y: TOP + 4 });
+
+	const stage: SequenceStage = {
+		get workspace() {
+			return workspace;
+		},
+		get ui() {
+			return ui;
+		},
+		get engine() {
+			return engine;
+		},
+		get scope() {
+			return scope;
+		},
+		get layout() {
+			return layout;
+		},
+		settle,
+		elementOf,
+		beside(at) {
+			if (!at) return right;
+			const box = 'label' in at ? at.label : at.head;
+			return inside({
+				x: view.x + (box.x + box.width) * view.k + 12,
+				y: view.y + (box.y + box.height) * view.k
+			});
+		},
+		focus(name) {
+			requestAnimationFrame(() => {
+				const named = name
+					? [...(viewport?.querySelectorAll<HTMLElement>('[data-name]') ?? [])]
+					: [];
+				const at = named.find((el) => el.dataset.name === name) ?? viewport;
+				at?.focus({ preventScroll: true });
+			});
+		}
+	};
+	const editing = new SequenceEditing(stage);
+	const narrow = $derived(width < 560);
+
+	/** A message being drawn from a lifeline: where it is now, and whether it has left its start. */
+	let line = $state<{ from: number; x: number; y: number; moved: boolean } | null>(null);
+	/** The lifeline a point is on, with some room beside it. */
+	function lifelineAt(p: { x: number; y: number }): LifelineBox | undefined {
+		const near = [...(layout?.lifelines ?? [])].sort(
+			(a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)
+		)[0];
+		return near && Math.abs(near.x - p.x) < 48 ? near : undefined;
+	}
+	const lineTo = $derived(line?.moved ? lifelineAt(line) : undefined);
+
+	/** A press on a lifeline starts a message there; by touch it pans, as anywhere else. */
+	function startLine(e: PointerEvent, p: { x: number; y: number }): boolean {
+		const lane = (e.target as Element).closest<SVGElement>('.lane');
+		if (!lane || !editing.subject || e.pointerType === 'touch') return false;
+		line = { from: Number(lane.dataset.index), ...world(p), moved: false };
+		viewport?.setPointerCapture(e.pointerId);
+		return true;
+	}
+
+	function endLine(cancelled: boolean) {
+		const done = line;
+		const to = lineTo;
+		line = null;
+		suppressClick = true;
+		setTimeout(() => (suppressClick = false), 0);
+		if (cancelled || !done || (done.moved && !to)) return;
+		drawMessage(done.from, done.y, done.moved ? to : undefined);
+	}
+
+	/** Ask for the message drawn at this height: it comes after the ones above it. */
+	function drawMessage(from: number, y: number, to?: LifelineBox) {
+		const { lifelines = [], messages = [] } = layout ?? {};
+		const above = messages.filter((m) => m.y < y).at(-1);
+		const after = above ? editing.messages[above.index] : undefined;
+		const x = Math.max(lifelines[from]?.x ?? 0, to?.x ?? 0);
+		editing.addMessage(
+			{
+				...(lifelines[from] ? { from: lifelines[from].node.id } : {}),
+				...(to ? { to: to.node.id } : {}),
+				after: after ? messageId(after) : ''
+			},
+			inside({ x: view.x + x * view.k + 16, y: view.y + y * view.k - 40 })
+		);
+	}
+
+	/** What a key does on a focused message or lifeline. */
+	function editKey(e: KeyboardEvent) {
+		const at = (e.target as HTMLElement).closest<HTMLElement>('.message, .head');
+		if (!at || !layout || e.ctrlKey || e.metaKey) return;
+		const m = at.dataset.message ? layout.messages[Number(at.dataset.message)] : undefined;
+		const l = at.dataset.lifeline ? layout.lifelines[Number(at.dataset.lifeline)] : undefined;
+		const r = at.getBoundingClientRect();
+		const menu = e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
+		if (menu) openMenu({ x: r.left, y: r.bottom + 6 }, m, l);
+		else if (!editing.subject) return;
+		else if (m && e.altKey && e.key === 'ArrowUp') void editing.move(m, -1);
+		else if (m && e.altKey && e.key === 'ArrowDown') void editing.move(m, 1);
+		else if (e.altKey) return;
+		else if (e.key === 'F2') edit(m, l);
+		else if (e.key === 'Delete' || e.key === 'Backspace') remove(m, l);
+		else if (l && e.key.toLowerCase() === 'c') editing.addMessage({ from: l.node.id });
+		else return;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+
+	const edit = (m?: MessageArrow | null, l?: LifelineBox | null) =>
+		m ? editing.editMessage(m) : l && editing.renameLifeline(l);
+	const remove = (m?: MessageArrow | null, l?: LifelineBox | null) =>
+		m ? editing.askDeleteMessage(m) : l && editing.askDeleteLifeline(l);
+
+	/** The menu of a message or lifeline, at a point of the window. */
+	function openMenu(p: { x: number; y: number }, m?: MessageArrow, l?: LifelineBox) {
+		const r = viewport!.getBoundingClientRect();
+		const at = inside({ x: p.x - r.left, y: p.y - r.top }, 236, 300);
+		if (m) editing.messageMenu(m, at);
+		else if (l) editing.lifelineMenu(l, at);
+	}
+	function contextMenu(e: MouseEvent, m?: MessageArrow, l?: LifelineBox) {
+		e.preventDefault();
+		pointers.clear();
+		drag = null;
+		select((m?.edge ?? l?.node)!);
+		openMenu({ x: e.clientX, y: e.clientY }, m, l);
+	}
+
+	const why = $derived(editing.subject ? null : 'This interaction can’t be changed here');
+	const tools: (Tool | Snippet)[] = $derived([
+		{
+			label: 'Lifeline',
+			icon: Plus,
+			title: why ?? 'Add who or what takes part',
+			run: () => editing.addLifeline(),
+			disabled: !!why,
+			expanded: editing.adding
+		},
+		{
+			label: 'Message',
+			icon: ArrowRight,
+			title:
+				why ??
+				(layout?.lifelines.length
+					? 'Add a message. You can also drag from one lifeline to another.'
+					: 'Add a lifeline first'),
+			run: () => {
+				const after = litMessage && editing.messages[litMessage.index];
+				editing.addMessage({
+					...(litLifeline ? { from: litLifeline.node.id } : {}),
+					...(after ? { after: messageId(after) } : {})
+				});
+			},
+			disabled: !!why || !layout?.lifelines.length
+		},
+		{
+			label: 'Edit',
+			icon: Pencil,
+			title: litLifeline ? 'Rename the lifeline (F2)' : 'Change the message (F2)',
+			run: () => edit(litMessage, litLifeline),
+			disabled: !!why || (!litMessage && !litLifeline)
+		},
+		{
+			label: 'Earlier',
+			icon: ArrowUp,
+			title: 'Move the message earlier (Alt+↑)',
+			run: () => litMessage && void editing.move(litMessage, -1),
+			disabled: !!why || !litMessage?.index
+		},
+		{
+			label: 'Later',
+			icon: ArrowDown,
+			title: 'Move the message later (Alt+↓)',
+			run: () => litMessage && void editing.move(litMessage, 1),
+			disabled: !!why || !litMessage || litMessage.index === (layout?.messages.length ?? 0) - 1
+		},
+		{
+			label: 'Delete',
+			icon: Trash2,
+			title: 'Delete the message or lifeline (Delete key)',
+			run: () => remove(litMessage, litLifeline),
+			disabled: !!why || (!litMessage && !litLifeline)
+		},
+		{
+			label: 'Show in text',
+			icon: FileCode,
+			title: selectedElement
+				? `Show ${selectedElement.label} in the text`
+				: 'Select a lifeline or message, then show it in the text',
+			run: showInText,
+			disabled: !selectedElement
+		},
+		exportTool
+	]);
 
 	/** Lifeline heads stay at the top while the messages scroll under them (drawn over them). */
 	const headsY = $derived(Math.max(view.y, TOP - SEQUENCE.headTop * view.k));
@@ -447,12 +694,24 @@
 		<p class="state" role="alert">This view could not be drawn: {message}</p>
 	{:else if status === 'loading'}
 		<p class="state">Drawing the sequence…</p>
-	{:else if layout && !layout.messages.length}
-		<p class="state">
-			No messages to show yet. Write one in the interaction: <code
-				>message name of Item from sender to receiver;</code
+	{:else if layout && !layout.messages.length && !editing.form && !editing.adding}
+		<div class="empty editor">
+			<EmptyState
+				title={layout.lifelines.length ? 'No messages yet.' : 'Nobody takes part yet.'}
+				actions={why
+					? []
+					: layout.lifelines.length
+						? [
+								{ label: 'Add a message', primary: true, run: () => editing.addMessage() },
+								{ label: 'Add a lifeline', run: () => editing.addLifeline() }
+							]
+						: [{ label: 'Add a lifeline', primary: true, run: () => editing.addLifeline() }]}
 			>
-		</p>
+				{layout.lifelines.length
+					? 'Drag from one lifeline to another to draw what is said, top to bottom in time.'
+					: 'Add the parts that take part, then the messages between them.'}
+			</EmptyState>
+		</div>
 	{/if}
 
 	{#if layout}
@@ -478,7 +737,11 @@
 							style:height="{l.head.height}px"
 							aria-current={state === 'selected' ? 'true' : undefined}
 							title={docOf(l)}
+							data-name={l.name}
+							data-lifeline={l.index}
 							onclick={() => select(l.node)}
+							ondblclick={() => editing.subject && editing.renameLifeline(l)}
+							oncontextmenu={(e) => contextMenu(e, undefined, l)}
 							onfocus={() => reveal({ ...l.head, y: 0 })}
 						>
 							<span class="visually-hidden">Lifeline</span>
@@ -546,6 +809,22 @@
 						y1={layout.lineTop}
 						y2={layout.lineBottom}
 					/>
+					{#if editing.subject}
+						<!-- Pressed to draw a message from here; the toolbar is the keyboard's way. -->
+						<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+						<line
+							class="lane"
+							data-index={l.index}
+							x1={l.x}
+							x2={l.x}
+							y1={layout.lineTop}
+							y2={layout.lineBottom}
+							onclick={(e) => {
+								const r = viewport!.getBoundingClientRect();
+								drawMessage(l.index, world({ x: 0, y: e.clientY - r.top }).y);
+							}}
+						/>
+					{/if}
 				{/each}
 				{#each layout.messages as m (m.index)}
 					{@const state = messageState(m)}
@@ -573,6 +852,15 @@
 						/>
 					{/if}
 				{/each}
+				{#if line?.moved}
+					{@const x1 = layout.lifelines[line.from]?.x ?? line.x}
+					<path
+						class="drawing"
+						d="M {x1} {line.y} H {lineTo && lineTo.index !== line.from ? lineTo.x : line.x}"
+						marker-end="url(#{uid}-arrowlit)"
+					/>
+					{#if lineTo}<circle class="landing" cx={lineTo.x} cy={line.y} r="6" />{/if}
+				{/if}
 			</svg>
 
 			<ol class="messages" aria-label="Messages, in time order">
@@ -591,7 +879,11 @@
 							aria-label={messageName(m)}
 							aria-current={state === 'selected' ? 'true' : undefined}
 							title={messageTitle(m)}
+							data-name={m.name}
+							data-message={m.index}
 							onclick={() => select(m.edge)}
+							ondblclick={() => editing.subject && editing.editMessage(m)}
+							oncontextmenu={(e) => contextMenu(e, m)}
 							onfocus={() => reveal(m.label)}
 						>
 							<span class="number" aria-hidden="true">{m.index + 1}</span>
@@ -607,23 +899,12 @@
 		</div>
 	{/if}
 
-	<div class="toolbar" role="toolbar" aria-label="Diagram tools">
-		<button
-			type="button"
-			onclick={showInText}
-			disabled={!selectedElement}
-			title={selectedElement
-				? `Show ${selectedElement.label} in the text`
-				: 'Select a lifeline or message, then show it in the text'}
-		>
-			<FileCode size={14} aria-hidden="true" /> <span>Show in text</span>
-		</button>
-		<DiagramExport
-			title={label.replace(/ diagram$/, '')}
-			diagram={exportSequence}
-			share={ui.phone}
-			disabled={!layout?.lifelines.length}
-		/>
+	<div class="tools">
+		<DiagramToolbar {tools} bind:width={toolbarWidth} bind:height={toolbarHeight} />
+	</div>
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="editor" onkeydown={(e) => e.stopPropagation()}>
+		<SequenceEditor {editing} {stage} {narrow} {right} />
 	</div>
 
 	<div class="zoom" role="toolbar" aria-label="Zoom">
@@ -643,6 +924,15 @@
 		</button>
 	</div>
 </div>
+
+{#snippet exportTool()}
+	<DiagramExport
+		title={label.replace(/ diagram$/, '')}
+		diagram={exportSequence}
+		share={ui.phone}
+		disabled={!layout?.lifelines.length}
+	/>
+{/snippet}
 
 <style>
 	.viewport {
@@ -679,10 +969,6 @@
 		color: var(--text-2);
 		text-align: center;
 		pointer-events: none;
-	}
-	.state code {
-		font-family: var(--font-mono);
-		font-size: 0.92em;
 	}
 	.world,
 	.heads {
@@ -954,53 +1240,46 @@
 		pointer-events: none;
 	}
 
-	/* The same toolbar as the other diagrams have, top right. */
-	.toolbar {
+	/* Top right, as on the other diagrams. */
+	.tools {
 		position: absolute;
 		top: 10px;
 		right: 10px;
 		z-index: 3;
-		display: flex;
-		gap: 2px;
-		padding: 3px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-md);
-		box-shadow: var(--shadow-sm);
 	}
-	.toolbar > button {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 2rem;
-		padding: 0 var(--space-3);
-		border: 0;
-		border-radius: var(--radius-sm);
-		background: transparent;
-		color: var(--text);
-		font: inherit;
-		font-weight: 520;
-		cursor: pointer;
+	.editor {
+		cursor: auto;
 	}
-	.toolbar > button:hover:not(:disabled) {
-		background: var(--surface-hover);
+	.empty {
+		position: absolute;
+		inset: 38% var(--space-4) auto;
+		z-index: 4;
 	}
-	.toolbar > button:disabled {
-		color: var(--text-3);
-		cursor: default;
+	.empty :global(.empty-state) {
+		border-radius: var(--radius-lg);
+		background: color-mix(in oklab, var(--surface) 85%, transparent);
 	}
-	@container (max-width: 34rem) {
-		.toolbar > button span {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
-		}
-		.toolbar > button {
-			padding: 0 var(--space-2);
-		}
+
+	/* A lifeline is pressed to draw a message from it. */
+	.lane {
+		stroke: transparent;
+		stroke-width: 24;
+		pointer-events: stroke;
+		cursor: crosshair;
+	}
+	.lane:hover {
+		stroke: color-mix(in oklab, var(--accent) 12%, transparent);
+	}
+	.drawing {
+		fill: none;
+		stroke: var(--accent);
+		stroke-width: 2;
+		stroke-dasharray: 6 4;
+	}
+	.landing {
+		fill: color-mix(in oklab, var(--accent) 25%, transparent);
+		stroke: var(--accent);
+		stroke-width: 2;
 	}
 
 	/* Bottom left, where Svelte Flow puts its controls in the other diagrams. */

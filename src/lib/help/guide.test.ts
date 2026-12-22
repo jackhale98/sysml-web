@@ -34,6 +34,7 @@ describe('the help', () => {
 			'See what depends on what (DSM)',
 			'Check modelling conventions',
 			'Draw a state machine',
+			'Draw a sequence diagram',
 			'Make a report',
 			'Import from Excel',
 			'Save to GitHub',

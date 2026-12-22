@@ -7,7 +7,9 @@
  */
 import type { Engine } from '#lib/engine/client.ts';
 import type { DeclarationSet } from '#lib/engine/types.ts';
-import type { ModelElement } from '#lib/project/elements.ts';
+import { lastStatement } from '#lib/diagram/relationships.ts';
+import { insertLineAfter } from '#lib/diagram/textpatch.ts';
+import { byteToUtf16, type ModelElement } from '#lib/project/elements.ts';
 import { packageName } from '#lib/project/sources.ts';
 import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 import { applySteps, type WriteStep } from '#lib/workbench/actions.ts';
@@ -27,8 +29,11 @@ export interface Write {
 	imports?: { pkg: ModelElement; targets: string[] }[];
 	/** Declarations to change (an attribute's value). */
 	declarations?: { element: ModelElement; set: DeclarationSet }[];
-	/** Members to add to a package or an element. */
-	members?: { parent: ModelElement; text: string }[];
+	/**
+	 * Members to add to a package or an element: at its end, or right after its last
+	 * statement that starts with `after`, when it has one.
+	 */
+	members?: { parent: ModelElement; text: string; after?: string }[];
 }
 
 /** The steps of a write, in the order they can be applied: files, imports, declarations, members. */
@@ -43,10 +48,28 @@ export function stepsOf(workspace: Workspace, write: Write): WriteStep[] | strin
 		list.push(i);
 		byFile.set(i.pkg.file, list);
 	}
+	const beside = (write.members ?? []).filter((m) => m.after);
+	for (const { parent } of beside) if (!byFile.has(parent.file)) byFile.set(parent.file, []);
+	const placed = new Set<object>();
 	for (const [path, list] of byFile) {
 		const before = workspace.analysedText(path);
 		if (before === undefined) return `${path} is not in the project.`;
 		let after = before;
+		// What was put in, so the spans of what is around and after it can follow.
+		const put: { at: number; length: number }[] = [];
+		const now = (offset: number) =>
+			put.reduce((o, { at, length }) => (at < o ? o + length : o), offset);
+		for (const m of beside.filter((m) => m.parent.file === path)) {
+			const { start_byte, end_byte } = m.parent.span;
+			const [from, to] = [now(byteToUtf16(before, start_byte)), now(byteToUtf16(before, end_byte))];
+			const last = lastStatement(after, from, to, m.after!);
+			if (!last) continue;
+			const patched = insertLineAfter(after, last[1] - 1, m.text);
+			const length = patched.text.length - after.length;
+			put.push({ at: patched.to - length, length });
+			after = patched.text;
+			placed.add(m);
+		}
 		// From the last package in the file to the first, so earlier offsets stay right.
 		for (const { pkg, targets } of list.toSorted(
 			(a, b) => (b.pkg.span.from ?? 0) - (a.pkg.span.from ?? 0)
@@ -54,13 +77,19 @@ export function stepsOf(workspace: Workspace, write: Write): WriteStep[] | strin
 			const from = pkg.span.from;
 			const to = pkg.span.to;
 			if (from === undefined || to === undefined) continue;
-			after = withImports(after, { qualifiedName: pkg.name, from, to }, targets);
+			const at = { qualifiedName: pkg.name, from: now(from), to: now(to) };
+			const text = withImports(after, at, targets);
+			if (text === after) continue;
+			let start = 0;
+			while (after[start] === text[start]) start++;
+			put.push({ at: start, length: text.length - after.length });
+			after = text;
 		}
 		if (after !== before) steps.push({ kind: 'patch', path, before, after });
 	}
 	for (const d of write.declarations ?? [])
 		steps.push({ kind: 'declaration', path: d.element.file, element: d.element, set: d.set });
-	for (const m of write.members ?? [])
+	for (const m of (write.members ?? []).filter((m) => !placed.has(m)))
 		steps.push({ kind: 'member', path: m.parent.file, parent: m.parent, text: m.text });
 	return steps;
 }

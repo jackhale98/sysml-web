@@ -64,8 +64,15 @@ export function fieldsOf(kind: AddKind): Field[] {
 	}
 }
 
-/** The new element's SysML, its type spelled as given. */
-export function newElementText(e: NewElement, type = ''): string {
+/**
+ * Whether a part of `owner` is one it only refers to (`ref part drone`): the
+ * parts that take part in an interaction aren't made of it.
+ */
+export const takesPart = (owner: ModelElement, kind: string) =>
+	owner.kind === 'occurrence' && (kind === 'part' || kind === 'item');
+
+/** The new element's SysML, its type spelled as given; `owner` is what it goes in. */
+export function newElementText(e: NewElement, type = '', owner?: ModelElement): string {
 	const fields = fieldsOf(e.kind);
 	const given = (field: Field, text: string | undefined) =>
 		fields.includes(field) && text?.trim() ? text.trim() : '';
@@ -74,7 +81,7 @@ export function newElementText(e: NewElement, type = ''): string {
 	const value = given('value', e.value);
 	const doc = given('doc', e.doc);
 	const header =
-		`${e.kind} ` +
+		`${owner && takesPart(owner, e.kind) ? 'ref ' : ''}${e.kind} ` +
 		(id ? `<${sysmlName(id)}> ` : '') +
 		sysmlName(e.name) +
 		(given('type', type) ? ` : ${type.trim()}` : '') +
@@ -170,18 +177,23 @@ export function planElement(
 	const problem = newElementProblem(workspace, owner, e);
 	if (problem) return problem;
 	const given = fieldsOf(e.kind).includes('type') ? e.type : null;
-	if (!given) return { members: [{ parent: owner, text: newElementText(e) }] };
+	const member = (type?: string) => ({
+		parent: owner,
+		text: newElementText(e, type, owner),
+		...(takesPart(owner, e.kind) ? { after: `ref ${e.kind}` } : {})
+	});
+	if (!given) return { members: [member()] };
 	if ('create' in given) {
 		const pkg = enclosingPackage(workspace.tree, owner.key);
 		if (!pkg) return 'Put it in a package first, so the new definition has a place.';
 		return {
 			members: [
 				{ parent: pkg, text: `${e.kind} def ${given.create.trim()};` },
-				{ parent: owner, text: newElementText(e, given.create) }
+				member(given.create)
 			]
 		};
 	}
-	if ('text' in given) return { members: [{ parent: owner, text: newElementText(e, given.text) }] };
+	if ('text' in given) return { members: [member(given.text)] };
 	const type =
 		'element' in given
 			? referTo(workspace, owner, given.element)
@@ -189,7 +201,7 @@ export function planElement(
 	if (!type) return 'That definition is no longer in the model. Choose another type.';
 	return {
 		imports: type.imports,
-		members: [{ parent: owner, text: newElementText(e, type.text) }]
+		members: [member(type.text)]
 	};
 }
 

@@ -24,7 +24,8 @@ export type AddKind =
 	| 'enum def'
 	| 'action def'
 	| 'state def'
-	| 'use case def';
+	| 'use case def'
+	| 'occurrence def';
 
 export interface AddOption {
 	kind: AddKind;
@@ -57,7 +58,8 @@ export const ADD_OPTIONS: AddOption[] = [
 	{ kind: 'enum def', label: 'Enumeration', typed: false, placeholder: 'Priority' },
 	{ kind: 'action def', label: 'Action definition', typed: false, placeholder: 'DeliverParcel' },
 	{ kind: 'state def', label: 'State definition', typed: false, placeholder: 'FlightModes' },
-	{ kind: 'use case def', label: 'Use case', typed: false, placeholder: 'Deliver a parcel' }
+	{ kind: 'use case def', label: 'Use case', typed: false, placeholder: 'Deliver a parcel' },
+	{ kind: 'occurrence def', label: 'Interaction', typed: false, placeholder: 'ParcelDelivery' }
 ];
 
 const IN_PACKAGE: AddKind[] = [
@@ -72,7 +74,8 @@ const IN_PACKAGE: AddKind[] = [
 	'enum def',
 	'action def',
 	'state def',
-	'use case def'
+	'use case def',
+	'occurrence def'
 ];
 const IN_STRUCTURE: AddKind[] = [
 	'part',

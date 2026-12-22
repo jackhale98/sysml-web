@@ -13,7 +13,7 @@ import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts'
 import { fuzzyMatch } from '#lib/workbench/palette.ts';
 import { addableIn, type AddKind } from '#lib/workbench/templates.ts';
 import { write } from './apply';
-import { createElement } from './element';
+import { createElement, takesPart } from './element';
 import { elementAt, pathTo, whenRead } from './model';
 import { referTo, type Reference } from './refer';
 
@@ -225,7 +225,7 @@ export function useText(workspace: Workspace, owner: ModelElement, use: Use): Re
 		const many = use.many?.trim().replace(/^\[|\]$/g, '');
 		return (
 			type && {
-				text: `${way.kind} ${sysmlName(use.name)} : ${type.text}${many ? `[${many}]` : ''};`,
+				text: `${takesPart(owner, way.kind ?? '') ? 'ref ' : ''}${way.kind} ${sysmlName(use.name)} : ${type.text}${many ? `[${many}]` : ''};`,
 				imports: type.imports
 			}
 		);
@@ -273,7 +273,13 @@ export async function useElement(
 	};
 	const error = await write(workspace, `${owner.label} ${done[way.id]} ${element.label}`, {
 		imports: text.imports,
-		members: [{ parent: owner, text: text.text }]
+		members: [
+			{
+				parent: owner,
+				text: text.text,
+				...(takesPart(owner, element.kind) ? { after: `ref ${element.kind}` } : {})
+			}
+		]
 	});
 	if (error) return { error };
 	const at = { file: owner.file, path: [...path, sysmlName(name)] };

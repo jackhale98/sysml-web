@@ -316,7 +316,7 @@ export function missingFor(
 		case 'sequence':
 			return elements.some((e) => canCover(kind, { qualifiedName: '', ...e }))
 				? null
-				: need(false, 'parts', 'part def', 'a part definition');
+				: need(false, 'interactions', 'occurrence def', 'an interaction');
 		case 'variants':
 			return configurations ? null : { label: 'No product configurations yet' };
 		default:

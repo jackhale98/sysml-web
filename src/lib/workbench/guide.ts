@@ -35,6 +35,7 @@ export const GUIDE_ACTIONS = [
 	'dsm',
 	'state-machine',
 	'action-flow',
+	'sequence',
 	'report',
 	'import-requirements',
 	'requirements',
@@ -50,6 +51,25 @@ export const GUIDE_ACTIONS = [
 	'settings',
 	'help'
 ] as const;
+
+/** For a behaviour's diagram: the definition it draws, its kind of view, and what to say when there is none. */
+const DRAWN = {
+	'state-machine': [
+		'state',
+		'states',
+		'Name the state machine, then right-click it in a diagram to draw its states.'
+	],
+	'action-flow': [
+		'action',
+		'actions',
+		'Name the process, then right-click it in a diagram to draw its steps.'
+	],
+	sequence: [
+		'occurrence',
+		'sequence',
+		'Name the interaction, then right-click it in a diagram to draw its messages.'
+	]
+} as const;
 
 export type GuideAction = (typeof GUIDE_ACTIONS)[number];
 
@@ -198,22 +218,19 @@ export async function runGuideAction(action: GuideAction, context: GuideContext)
 			ui.create = { kind: 'view', viewKind: 'budget', target: topPart(workspace)?.key };
 			return;
 		case 'state-machine':
-		case 'action-flow': {
-			// With nothing to draw yet, start by adding a state or action definition.
-			const kind = action === 'state-machine' ? 'state' : 'action';
+		case 'action-flow':
+		case 'sequence': {
+			// With nothing to draw yet, start by adding what it draws.
+			const [kind, viewKind, say] = DRAWN[action];
 			const any = own(workspace).some((e) => e.kind === kind && e.isDefinition);
-			if (any) ui.create = { kind: 'view', viewKind: kind === 'state' ? 'states' : 'actions' };
+			if (any) ui.create = { kind: 'view', viewKind };
 			else {
 				openAdd(
 					ui,
 					`${kind} def`,
 					own(workspace).find((e) => e.kind === 'package')
 				);
-				toasts.show(
-					kind === 'state'
-						? 'Name the state machine, then right-click it in a diagram to draw its states.'
-						: 'Name the process, then right-click it in a diagram to draw its steps.'
-				);
+				toasts.show(say);
 			}
 			return;
 		}

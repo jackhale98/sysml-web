@@ -25,6 +25,9 @@ copy you are running.
   exhibit or satisfy it, or show it on the diagram. **Use in** starts from the
   part instead, and asks which assembly it goes into. The form says whether one
   part gets it or every part of that type.
+- **Sequence diagrams can be edited**: add who takes part, drag from one
+  lifeline to another to draw a message, and change, reorder or delete it, on a
+  computer or a phone. Before, they could only be read.
 - **Move to** another package, part or file, and **Move up** or **down**;
   references follow.
 

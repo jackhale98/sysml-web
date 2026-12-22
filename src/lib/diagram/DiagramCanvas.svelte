@@ -119,6 +119,7 @@
 		startOf,
 		suggestName
 	} from './behaviorEdits.ts';
+	import { modelContext, syntaxCheck } from './modelContext.ts';
 	import NodeMenu, { type MenuItem } from './NodeMenu.svelte';
 	import { diagramKey, renamedNode, type XY } from './positions.ts';
 	import RelationPopover from './RelationPopover.svelte';
@@ -238,12 +239,7 @@
 	);
 
 	const owners = $derived(ownersOf(workspace.tree));
-	const ctx: ModelContext = $derived({
-		elements: workspace.elements,
-		owners,
-		textOf: (path: string) => workspace.analysedText(path),
-		analyses: Object.values(workspace.analyses)
-	});
+	const ctx: ModelContext = $derived(modelContext(workspace));
 
 	const selected: ModelElement | undefined = $derived(
 		workspace.elements.find((e) => e.key === ui.selection?.key)
@@ -818,17 +814,7 @@
 
 	// ---- Editing: relationships, transitions and successions ----
 
-	/** Refuse a text patch that would add syntax errors. */
-	async function checkSyntax(path: string, before: string, after: string) {
-		const [was, now] = await Promise.all([
-			engine.analyze(path, before),
-			engine.analyze(path, after)
-		]);
-		if (now.model.syntax_errors.length > was.model.syntax_errors.length) {
-			return `That change would make the SysML invalid: ${now.model.syntax_errors[0]?.message ?? 'syntax error'}`;
-		}
-		return null;
-	}
+	const checkSyntax = $derived(syntaxCheck(engine));
 
 	/** Phones: forms are bottom sheets. */
 	const narrow = $derived(hostWidth < 560);
@@ -1019,11 +1005,16 @@
 		const machineOrFlow =
 			element &&
 			(element.kind === 'exhibit' ||
-				(element.isDefinition && (element.kind === 'state' || element.kind === 'action')));
+				(element.isDefinition && ['state', 'action', 'occurrence'].includes(element.kind)));
 		if (element && !behavior && machineOrFlow) {
-			const diagramView = element.kind === 'action' ? 'actions' : 'states';
+			const [diagramView, label] =
+				element.kind === 'action'
+					? (['actions', 'Open its action flow'] as const)
+					: element.kind === 'occurrence'
+						? (['sequence', 'Open its sequence diagram'] as const)
+						: (['states', 'Open its state diagram'] as const);
 			items.push({
-				label: element.kind === 'action' ? 'Open its action flow' : 'Open its state diagram',
+				label,
 				icon: Network,
 				run: () =>
 					ui.open({

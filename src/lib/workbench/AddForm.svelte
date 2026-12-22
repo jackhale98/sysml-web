@@ -220,7 +220,8 @@
 	{#if preview && name.trim()}
 		<pre class="preview" aria-label="SysML that will be added">{newElementText(
 				element,
-				typeText
+				typeText,
+				owner
 			)}</pre>
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}

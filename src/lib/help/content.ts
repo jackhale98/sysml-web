@@ -551,6 +551,24 @@ export const HELP: HelpSection[] = [
 				action: { action: 'state-machine', label: 'New state diagram' }
 			},
 			{
+				id: 'draw-sequence',
+				title: 'Draw a sequence diagram',
+				keywords: 'interaction message lifeline occurrence who tells whom scenario',
+				blocks: [
+					{
+						steps: [
+							'Choose **Add** › **Interaction** in a package and give it a name.',
+							'Open its sequence diagram (**New view** › **Sequence diagram**, or right-click it on a diagram).',
+							'**Lifeline** adds who or what takes part: a new part, or one of a type the project has.',
+							'Drag from one lifeline to another, at the height where it happens, and say what the message is called and what it carries. **Message** does the same with a form.'
+						]
+					},
+					'Select a message to edit, move or delete it with the toolbar, or right-click it (press and hold on a phone). With the keyboard: F2 edits, Alt+↑ and Alt+↓ move it earlier or later, Delete deletes it.',
+					'It is all SysML: `then message arm of ArmCommand from groundStation to drone;`. When events or `first … then …` lines in the text set the order, change it there.'
+				],
+				action: { action: 'sequence', label: 'New sequence diagram' }
+			},
+			{
 				id: 'make-report',
 				title: 'Make a report',
 				keywords: 'document specification icd print export pdf word',

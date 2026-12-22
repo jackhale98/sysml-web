@@ -45,6 +45,7 @@ test('the tree’s element menu duplicates, renames, shows in text and deletes',
 	const menu = page.getByRole('menu', { name: 'System' });
 	await expect(menu.getByRole('menuitem')).toHaveText([
 		/^\s*Add inside…\s*$/,
+		/^\s*Use in…\s*$/,
 		/^\s*Duplicate\s*$/,
 		/^\s*Rename…\s*F2$/,
 		/^\s*Move to…\s*$/,
@@ -73,8 +74,7 @@ test('the tree’s element menu duplicates, renames, shows in text and deletes',
 	await row(page, 'System2').focus();
 	await page.keyboard.press('Shift+F10');
 	await expect(page.getByRole('menu', { name: 'System2' })).toBeVisible();
-	await page.keyboard.press('ArrowDown');
-	await page.keyboard.press('ArrowDown');
+	for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Enter');
 	await expect(dialog(page).getByRole('heading', { name: 'Rename System2' })).toBeVisible();
 	const name = dialog(page).getByLabel('Name');
