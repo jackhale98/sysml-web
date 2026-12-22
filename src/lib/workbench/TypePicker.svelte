@@ -38,7 +38,7 @@
 		value: string;
 		/** Kind of the element being typed (`part`, `attribute`, …). */
 		kind: string;
-		/** Text of the element's file, to know what it imports. */
+		/** The import statements in force where the element is, to know which names need no path. */
 		file: string;
 		workspace: Workspace;
 		placeholder?: string;

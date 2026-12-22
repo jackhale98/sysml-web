@@ -4,7 +4,10 @@
  * package needs for what the forms write into it. Pure, so the generators
  * built on them can be tested without a browser.
  */
+import { importsAt, isImported, skipTrivia } from '#lib/project/imports.ts';
 import { sysmlName } from '#lib/project/names.ts';
+
+export { skipTrivia };
 
 export const name = sysmlName;
 
@@ -114,13 +117,8 @@ export interface PackageAt {
 
 /** Whether the package's own text already imports `target` (itself or with its owner's `::*`). */
 export function imports(packageText: string, target: string): boolean {
-	const at = target.lastIndexOf('::');
-	const owner = at > 0 ? target.slice(0, at) : null;
-	const forms = [target, ...(owner ? [`${owner}::*`, `${owner}::**`] : [])].map(escape);
-	return new RegExp(`\\bimport\\s+(?:all\\s+)?(?:${forms.join('|')})\\s*;`).test(packageText);
+	return isImported(importsAt(packageText, packageText.indexOf('{') + 1), target);
 }
-
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * The file's text with `private import X;` added to the package for each
@@ -178,27 +176,6 @@ function bodyOf(text: string, pkg: PackageAt): Body | null {
 		} else if (c === ';' && depth === 0) return null; // `package P;`
 	}
 	return null;
-}
-
-/** Past a comment, string or quoted name starting at `i` (or `i` itself). */
-export function skipTrivia(text: string, i: number): number {
-	const c = text[i];
-	if (c === '/' && text[i + 1] === '*') {
-		const end = text.indexOf('*/', i + 2);
-		return end < 0 ? text.length : end + 2;
-	}
-	if (c === '/' && text[i + 1] === '/') {
-		const end = text.indexOf('\n', i);
-		return end < 0 ? text.length : end;
-	}
-	if (c === '"' || c === "'") {
-		for (let j = i + 1; j < text.length; j++) {
-			if (text[j] === '\\') j++;
-			else if (text[j] === c) return j + 1;
-		}
-		return text.length;
-	}
-	return i;
 }
 
 /** The indentation of the body's members: its first member's, else the package's plus four spaces. */

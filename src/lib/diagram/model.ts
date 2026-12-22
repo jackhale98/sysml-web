@@ -4,6 +4,7 @@
  * whether a name is visible where a statement is written.
  */
 import { byteToUtf16, type ModelElement, type TreeNode } from '#lib/project/elements.ts';
+import { importsIn, isImported } from '#lib/project/imports.ts';
 import { nameSegments, unescapeName } from '#lib/project/names.ts';
 import { headerEnd } from './textpatch.ts';
 
@@ -56,22 +57,17 @@ export function usagePath(
 	return { root: chain[0]!, path: chain.map((e) => e.name).join('.') };
 }
 
-/** Whether `qualified` (a `::` name) is reachable by its simple name from `host`. */
+/** Whether `qualified` (a `::` name) is reachable by its simple name from `host`, where `imports` are in force. */
 export function isVisible(
 	qualified: string,
 	hostQualified: string,
-	hostText: string | undefined
+	imports: readonly string[]
 ): boolean {
 	const segments = qualified.split('::');
 	const owner = segments.slice(0, -1).join('::');
 	// Same namespace, or an enclosing one.
 	if (owner === hostQualified || hostQualified.startsWith(owner + '::') || !owner) return true;
-	if (!hostText) return false;
-	const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	const imports = new RegExp(
-		`\\bimport\\s+(?:${escape(qualified)}\\s*;|${escape(owner)}::\\*\\*?\\s*;)`
-	);
-	return imports.test(hostText);
+	return isImported(imports, qualified);
 }
 
 /**
@@ -85,7 +81,7 @@ export function referenceFrom(
 	textOf: (path: string) => string | undefined
 ): string {
 	const qualified = qualifiedName(element, owners);
-	return isVisible(qualified, qualifiedName(host, owners), textOf(host.file))
+	return isVisible(qualified, qualifiedName(host, owners), importsIn(host, textOf(host.file)))
 		? element.name
 		: qualified;
 }
@@ -195,7 +191,11 @@ export function resolveWritten(
 	const alike = elements.filter((e) => e.label === first);
 	const imported = host
 		? alike.filter((e) =>
-				isVisible(qualifiedName(e, owners), qualifiedName(host, owners), textOf(host.file))
+				isVisible(
+					qualifiedName(e, owners),
+					qualifiedName(host, owners),
+					importsIn(host, textOf(host.file))
+				)
 			)
 		: [];
 	return follow(only(imported) ?? only(alike));
