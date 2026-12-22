@@ -17,12 +17,8 @@ import type { ToolkitHost } from '#lib/engine/toolkit/host.ts';
 import { loadHost } from '#lib/engine/toolkit/testing.ts';
 import type { ModelElement } from '#lib/project/elements.ts';
 import type { Workspace } from '#lib/project/workspace.svelte.ts';
-import {
-	addElement,
-	deleteElement,
-	duplicateElement,
-	renameElement
-} from '#lib/workbench/actions.ts';
+import { deleteElement, duplicateElement, renameElement } from '#lib/workbench/actions.ts';
+import { createElement } from '#lib/create/element.ts';
 import { generateLines, lineCount } from '../perf/generate';
 
 const BUDGET = { edit: 10_000, settled: 60_000 };
@@ -91,9 +87,15 @@ describe('editing a generated project of about 10k lines', { timeout: 300_000 },
 	});
 
 	it('adds a part', async () => {
-		await measure('add a part', () =>
-			addElement(ws, find('S000System'), 'part', 'spare', 'S000Component')
-		);
+		await measure('add a part', async () => {
+			const type = { text: 'S000Component' };
+			const added = await createElement(ws, find('S000System'), {
+				kind: 'part',
+				name: 'spare',
+				type
+			});
+			return added.error;
+		});
 	});
 
 	it('renames a definition used across files', async () => {

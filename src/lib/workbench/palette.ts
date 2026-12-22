@@ -6,6 +6,7 @@ import type { ModelElement, TreeNode } from '#lib/project/elements.ts';
 import { keywordOf } from '#lib/ui/kinds.ts';
 import type { ViewInfo } from '#lib/engine/types.ts';
 import type { CreateRequest, FileLayout, FileRequest, Tab } from './ui.svelte.ts';
+import { addableIn, newLabel, optionsFor, type AddKind } from './templates.ts';
 import { viewTitle } from './views.ts';
 
 /** A half-open `[start, end)` range of UTF-16 offsets into a string. */
@@ -62,8 +63,12 @@ export type PaletteAction =
 	| { type: 'create'; request: CreateRequest }
 	/** Make a file, or rename, move or delete one (`files/FileHost.svelte`). */
 	| { type: 'file'; request: FileRequest }
+	/** Open the form for a new element, of a kind or inside an element. */
+	| { type: 'add'; kind?: AddKind; owner?: string }
 	/** Copy an element under a new name, right after it. */
 	| { type: 'duplicate'; key: string }
+	/** Choose another place for an element. */
+	| { type: 'move'; key: string }
 	/** Open the help, at a topic or at the start. */
 	| { type: 'help'; topic: string | null };
 
@@ -609,6 +614,17 @@ export function selectionItems(
 ): PaletteItem[] {
 	if (!element || isLibrary(element.file)) return [];
 	return [
+		...(addableIn(element).length
+			? [
+					{
+						id: 'command:add-inside',
+						group: 'commands' as const,
+						label: `Add inside ${element.label}…`,
+						aliases: 'new create element part requirement',
+						action: { type: 'add' as const, owner: element.key }
+					}
+				]
+			: []),
 		{
 			id: 'command:duplicate',
 			group: 'commands',
@@ -616,8 +632,37 @@ export function selectionItems(
 			detail: 'Ctrl+D or ⌘D',
 			aliases: 'copy clone',
 			action: { type: 'duplicate', key: element.key }
+		},
+		{
+			id: 'command:move',
+			group: 'commands',
+			label: `Move ${element.label} to…`,
+			aliases: 'reorganize organise package file',
+			action: { type: 'move', key: element.key }
 		}
 	];
+}
+
+/** Kinds offered before anything is typed; the others turn up for a query. */
+const COMMON_KINDS: readonly AddKind[] = ['requirement', 'part', 'package'];
+
+/** "New requirement…", one per kind of element a package or a part takes. */
+export function newElementItems(): PaletteItem[] {
+	const kinds = new Set([
+		...COMMON_KINDS,
+		...addableIn({ kind: 'package', isDefinition: true }),
+		...addableIn({ kind: 'part', isDefinition: true })
+	]);
+	return optionsFor([...kinds]).map(({ kind }) => ({
+		id: `command:new:${kind}`,
+		group: 'commands' as const,
+		label: newLabel(kind),
+		aliases: `add create ${kind}`,
+		kind: kind.replace(/ def$/, '').replace(/ /g, '_'),
+		isDefinition: kind.endsWith(' def') || kind === 'package',
+		...(COMMON_KINDS.includes(kind) ? {} : { quiet: true }),
+		action: { type: 'add' as const, kind }
+	}));
 }
 
 /** "Help: Add a part", one per topic of the help (offered for a query, or after `?`). */

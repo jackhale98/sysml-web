@@ -1,6 +1,6 @@
 /**
  * An element's menu in the model tree (⋯, a right click, Shift+F10, or a
- * long press on a phone): duplicate, rename, show in text and delete from
+ * long press on a phone): duplicate, rename, move, show in text and delete from
  * the model, each the same action the inspector and diagrams have; and
  * "Duplicate" in the search box for the selected element.
  */
@@ -44,8 +44,12 @@ test('the tree’s element menu duplicates, renames, shows in text and deletes',
 	await more(page, 'System').click();
 	const menu = page.getByRole('menu', { name: 'System' });
 	await expect(menu.getByRole('menuitem')).toHaveText([
+		/^\s*Add inside…\s*$/,
 		/^\s*Duplicate\s*$/,
 		/^\s*Rename…\s*F2$/,
+		/^\s*Move to…\s*$/,
+		/^\s*Move up\s*Alt\+↑$/,
+		/^\s*Move down\s*Alt\+↓$/,
 		/^\s*Show in text\s*$/,
 		/^\s*Delete from model… Takes it out of the text\s*$/
 	]);
@@ -69,6 +73,7 @@ test('the tree’s element menu duplicates, renames, shows in text and deletes',
 	await row(page, 'System2').focus();
 	await page.keyboard.press('Shift+F10');
 	await expect(page.getByRole('menu', { name: 'System2' })).toBeVisible();
+	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Enter');
 	await expect(dialog(page).getByRole('heading', { name: 'Rename System2' })).toBeVisible();

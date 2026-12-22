@@ -103,16 +103,8 @@ function partOwner(workspace: Workspace): ModelElement | undefined {
 	return (top && packageOf(workspace, top)) ?? own(workspace).find((e) => e.kind === 'package');
 }
 
-/** Where a new requirement goes: beside the first one, else the first package. */
-function requirementOwner(workspace: Workspace): ModelElement | undefined {
-	const first = own(workspace).find((e) => e.kind === 'requirement' && !e.isDefinition);
-	return (first && packageOf(workspace, first)) ?? own(workspace).find((e) => e.kind === 'package');
-}
-
 function openAdd(ui: WorkbenchUi, kind: AddKind, owner: ModelElement | undefined) {
-	ui.addKind = kind;
-	ui.addOwner = owner?.key ?? null;
-	ui.addSheet = true;
+	ui.add({ kind, ...(owner ? { owner: owner.key } : {}) });
 }
 
 /** A saved view of a kind (`TraceMatrix`), if the project has one. */
@@ -174,7 +166,7 @@ export async function runGuideAction(action: GuideAction, context: GuideContext)
 	ui.helpOpen = false;
 	switch (action) {
 		case 'add-requirement':
-			openAdd(ui, 'requirement', requirementOwner(workspace));
+			ui.add({ kind: 'requirement' });
 			return;
 		case 'add-part':
 			openAdd(ui, 'part', partOwner(workspace));

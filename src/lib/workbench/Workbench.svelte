@@ -45,6 +45,7 @@
 	import { presentationOf } from './views.ts';
 	import { reportKindOf, standardReport } from '#lib/reports/kinds.ts';
 	import { tabId, tabTitle, type FileLayout, type WorkbenchUi } from './ui.svelte.ts';
+	import { shownElement } from './addPlaces.ts';
 	import AddSheet from '#lib/mobile/AddSheet.svelte';
 	import DetailsSheet from '#lib/mobile/DetailsSheet.svelte';
 	import { trackViewport } from '#lib/mobile/media.svelte.ts';
@@ -184,10 +185,10 @@
 	/** The package of the view on show, for adding elements to it. */
 	const viewPackage = $derived.by(() => {
 		if (filePackage) return filePackage;
-		const scope = tab?.kind === 'diagram' ? tab.scope : null;
-		return scope
-			? (workspace.elements.find((e) => e.kind === 'package' && e.name === scope) ?? null)
-			: null;
+		if (tab?.kind === 'diagram') return tab.scope ? shownElement(workspace, tab.scope) : null;
+		const view =
+			tab?.kind === 'view' ? workspace.views.find((v) => v.name === tab.name) : undefined;
+		return view ? shownElement(workspace, view.qualifiedName ?? view.name) : null;
 	});
 
 	function openProblem(problem: Diagnostic) {
@@ -1031,7 +1032,7 @@
 		<ProblemsSheet {workspace} {ui} />
 		<AddSheet {workspace} {ui} context={viewPackage} />
 	{:else if addPrimed}
-		<!-- On a wide screen, the guides open it to add a requirement or a part. -->
+		<!-- On a wide screen it is a dialog, opened from the menus, the search box and the guides. -->
 		<AddSheet {workspace} {ui} context={viewPackage} />
 	{/if}
 	{#if helpPrimed}

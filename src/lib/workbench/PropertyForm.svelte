@@ -2,13 +2,16 @@
 	import type { Engine } from '#lib/engine/client.ts';
 	import type { DeclarationSet, ElementDetails, Evaluated } from '#lib/engine/types.ts';
 	import { CornerDownRight, Gauge, Sigma } from '@lucide/svelte';
+	import { write } from '#lib/create/apply.ts';
 	import { ownerOf } from '#lib/create/model.ts';
+	import { referToSuggestion, type Reference } from '#lib/create/refer.ts';
 	import { computedText } from '#lib/project/checks.ts';
 	import { elementAt, utf16ToByte, type ModelElement } from '#lib/project/elements.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import { parentOf, undoAction, withImported } from './actions.ts';
 	import TypePicker from './TypePicker.svelte';
+	import type { TypeSuggestion } from './typeSuggestions.ts';
 	import type { WorkbenchUi } from './ui.svelte.ts';
 
 	/**
@@ -140,13 +143,42 @@
 		});
 	}
 
-	async function apply(set: DeclarationSet, label: string) {
-		const source = workspace.text(element.file);
-		if (source === undefined) return;
+	/** A definition picked for the type or as a more general one, spelled so it is found from here. */
+	function refer(text: string, suggestion: TypeSuggestion | undefined): Reference {
+		if (!suggestion) return { text, imports: [] };
+		const at = ownerOf(workspace.tree, element.key) ?? element;
+		return referToSuggestion(workspace, at, suggestion);
+	}
+
+	function setType(text: string, suggestion?: TypeSuggestion) {
+		const type = refer(text, suggestion);
+		if (type.text === (details?.type ?? '')) return;
+		void apply(
+			{ type: type.text || null },
+			type.text
+				? `Set the type of ${element.label} to ${type.text}`
+				: `Cleared the type of ${element.label}`,
+			type.imports
+		);
+	}
+
+	async function apply(
+		set: DeclarationSet,
+		label: string,
+		/** What a name in it needs imported, in the same step. */
+		imports: Reference['imports'] = []
+	) {
+		if (workspace.text(element.file) === undefined) return;
+		const before = workspace.lastEdit;
 		let imported: string[] = [];
 		const made = await workspace.transaction(
 			() => withImported(label, imported),
 			async (workspace) => {
+				if (imports.length) {
+					const failed = await write(workspace, label, { imports });
+					if (failed) return failed;
+				}
+				const source = workspace.text(element.file) ?? '';
 				const error = await workspace.edit(element.file, {
 					op: 'setDeclaration',
 					path: element.file,
@@ -254,7 +286,7 @@
 								run: (name) => void createType(name)
 							}
 						: undefined}
-					oncommit={(next) => commit('type', next, details?.type, 'the type')}
+					oncommit={setType}
 				/>
 				{#if ui && details.type}
 					<button type="button" class="goto" onclick={() => void goTo(details!.type!)}>
@@ -343,7 +375,7 @@
 					</div>
 				{/if}
 			{/if}
-		{:else if isDef}
+		{:else if isDef && !isPackage}
 			<div class="field">
 				<span class="label">Specializes</span>
 				<div class="chips">
@@ -381,11 +413,14 @@
 							placeholder="Add a more general definition"
 							exclude={[element.name, ...details.specializes]}
 							clearOnCommit
-							oncommit={(general) =>
+							oncommit={(text, suggestion) => {
+								const general = refer(text, suggestion);
 								void apply(
-									{ specializes: [...details!.specializes, general] },
-									`${element.label} now specializes ${general}`
-								)}
+									{ specializes: [...details!.specializes, general.text] },
+									`${element.label} now specializes ${general.text}`,
+									general.imports
+								);
+							}}
 						/>
 					</div>
 				</div>

@@ -1392,6 +1392,19 @@ export type EditOperation =
 			set: DeclarationSet;
 	  };
 
+/**
+ * Move an element (`toolkit/move.ts`), by its id: into another (`owner`), to
+ * the top level of a file, or past the one beside it (its id).
+ */
+export type MoveRequest =
+	{ id: string; owner: string | null; file: string } | { id: string; past: string };
+
+export type MoveResult =
+	/** The changes to the texts, and where the element is after them: names from the root, unquoted. */
+	| { changes: FileChange[]; file: string; path: string[] }
+	/** Why it can't be moved, for the person to read. */
+	| { refused: string };
+
 export interface EditResult {
 	/** Changes in UTF-16 offsets against the source in the request. */
 	changes: { from: number; to: number; insert: string }[];

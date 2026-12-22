@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { tick, untrack } from 'svelte';
 	import {
+		ArrowDown,
+		ArrowUp,
 		BookLock,
 		ChevronRight,
 		CopyPlus,
@@ -7,6 +10,7 @@
 		FileCode,
 		FilePlus,
 		FileText,
+		FolderInput,
 		Grid3x3,
 		LayoutDashboard,
 		ListChecks,
@@ -34,7 +38,10 @@
 	import { groupViews, presentationOf, viewTitle } from './views.ts';
 	import { reportEntries, reportKindOf } from '#lib/reports/kinds.ts';
 	import FilesPanel from './files/FilesPanel.svelte';
+	import { pathTo } from '#lib/create/model.ts';
+	import { moveBy, sibling } from './arrange.ts';
 	import { duplicateAndSelect } from './actions.ts';
+	import { addableIn, optionsFor, type AddKind } from './templates.ts';
 
 	let { workspace, ui }: { workspace: Workspace; ui: WorkbenchUi } = $props();
 
@@ -77,7 +84,9 @@
 
 	let mode = $state<'model' | 'files'>('model');
 	let query = $state('');
+	/** What is open, by its place (file and names): keys change with the text before them. */
 	let expanded = $state<Record<string, boolean>>({});
+	let pane = $state<HTMLElement>();
 	let librariesOpen = $state(false);
 	const ready = $derived(workspace.state.phase === 'ready');
 
@@ -112,8 +121,21 @@
 	);
 	const viewGroups = $derived(groupViews(savedViews, (v) => v.info));
 	const runnableFlows = $derived(workspace.flows.filter((f) => f.runnable));
-	/** The "New" menu (a view, a trade study). */
+	/** The kinds "New" lists itself; "Other element" has the rest. */
+	const NEW_KINDS: AddKind[] = ['requirement', 'part', 'package', 'part def'];
+	function add(kind?: AddKind) {
+		newOpen = false;
+		ui.add(kind ? { kind } : {});
+	}
+	/** The "New" menu (an element, a view, a trade study). */
 	let newOpen = $state(false);
+	/** A menu opened low in the explorer is scrolled up, so all of it can be read. */
+	function showWhole(list: HTMLElement) {
+		const pane = list.closest('.explorer');
+		if (!pane) return;
+		const below = list.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom + 8;
+		if (below > 0) pane.scrollTop += below;
+	}
 	function create(request: NonNullable<WorkbenchUi['create']>) {
 		newOpen = false;
 		ui.create = request;
@@ -163,9 +185,10 @@
 		);
 	}
 
-	function isOpen(node: TreeNode, depth: number): boolean {
-		return needle ? true : (expanded[node.element.key] ?? (depth < 1 && openRoots));
+	function isOpen(place: string, depth: number): boolean {
+		return needle ? true : (expanded[place] ?? (depth < 1 && openRoots));
 	}
+	const placeIn = (owner: string, e: ModelElement) => `${owner || e.file}::${e.name}`;
 
 	/**
 	 * Large models: top-level packages start closed when there are many, and a
@@ -175,8 +198,45 @@
 	const OPEN_ROOTS = 30;
 	const PAGE = 200;
 	const openRoots = $derived(userRoots.length <= OPEN_ROOTS);
-	/** How many entries each list shows, by its owner's key ('' for the top level). */
+	/** How many entries each list shows, by its owner's place ('' for the top level). */
 	let shownCount = $state<Record<string, number>>({});
+
+	// An element just added or moved: open what holds it, and scroll to its row.
+	$effect(() => {
+		const key = ui.revealRequest;
+		if (!key || !ready) return;
+		const path = pathTo(workspace.tree, key);
+		if (!path.length) return;
+		untrack(() => {
+			mode = 'model';
+			query = '';
+			const library = isLibraryFile(path[0]!.element.file);
+			if (library) librariesOpen = true;
+			let siblings = library ? libraryRoots : userRoots;
+			let list = library ? 'libraries/' : '';
+			let place = list;
+			for (const node of path) {
+				const index = siblings.indexOf(node);
+				if (index >= (shownCount[list] ?? PAGE)) shownCount[list] = index + PAGE;
+				place = list = placeIn(place, node.element);
+				if (node !== path.at(-1)) expanded[place] = true;
+				siblings = node.children;
+			}
+			ui.revealRequest = null;
+			void tick().then(() => scrollTo(key));
+		});
+	});
+
+	/** Bring an element's row into view, in the upper part of a phone, clear of its details. */
+	function scrollTo(key: string) {
+		const row = document.getElementById(labelId(key))?.closest('.row');
+		if (!row || !pane) return;
+		const box = pane.getBoundingClientRect();
+		const at = row.getBoundingClientRect();
+		const bottom = box.top + box.height * (ui.phone ? 0.6 : 1);
+		if (at.top < box.top + 60 || at.bottom > bottom)
+			pane.scrollTop += at.top - box.top - box.height * 0.35;
+	}
 
 	// ── An element's menu: ⋯, a right click, a long press, or Shift+F10 ──────────
 	/** The element whose menu is open, and how far below its row's top the menu goes. */
@@ -208,7 +268,7 @@
 		else if (!justClosed) openMenu(element, button);
 	}
 
-	/** Duplicate, rename, show in text and delete: the actions the inspector and diagrams have. */
+	/** Duplicate, rename, move, show in text and delete: the actions the inspector and diagrams have. */
 	function menuItems(element: ModelElement): MenuItem[] {
 		const editable = !isLibraryFile(element.file);
 		// Back to the ⋯ button first, so focus returns there after a dialog.
@@ -217,6 +277,12 @@
 			run();
 		};
 		const items: MenuItem[] = [];
+		if (editable && addableIn(element).length)
+			items.push({
+				label: 'Add inside…',
+				icon: Plus,
+				run: then(() => ui.add({ owner: element.key }))
+			});
 		if (editable)
 			items.push(
 				{
@@ -229,7 +295,22 @@
 					icon: PenLine,
 					shortcut: 'F2',
 					run: then(() => (ui.elementRequest = { kind: 'rename', key: element.key }))
-				}
+				},
+				{
+					label: 'Move to…',
+					icon: FolderInput,
+					run: then(() => (ui.elementRequest = { kind: 'move', key: element.key }))
+				},
+				...([-1, 1] as const).flatMap((by) =>
+					sibling(workspace.tree, element, by)
+						? {
+								label: by < 0 ? 'Move up' : 'Move down',
+								icon: by < 0 ? ArrowUp : ArrowDown,
+								shortcut: by < 0 ? 'Alt+↑' : 'Alt+↓',
+								run: then(() => void moveAndFocus(element, by))
+							}
+						: []
+				)
 			);
 		items.push({
 			label: 'Show in text',
@@ -246,7 +327,21 @@
 		return items;
 	}
 
+	/** Move an element among its siblings; the keyboard stays on it. */
+	async function moveAndFocus(element: ModelElement, by: -1 | 1) {
+		const moved = await moveBy(workspace, ui, element, by);
+		if (!moved || ui.phone) return;
+		await tick();
+		document.getElementById(labelId(moved.key))?.closest('button')?.focus({ preventScroll: true });
+	}
+
 	function itemKeys(event: KeyboardEvent, element: ModelElement) {
+		if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+			event.preventDefault();
+			if (!isLibraryFile(element.file))
+				void moveAndFocus(element, event.key === 'ArrowUp' ? -1 : 1);
+			return;
+		}
 		if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
 			event.preventDefault();
 			openMenu(element, event.currentTarget as HTMLElement);
@@ -262,7 +357,8 @@
 	{@const limit = shownCount[owner] ?? PAGE}
 	<ul role={depth === 0 ? 'tree' : 'group'} aria-label={depth === 0 ? 'Model' : undefined}>
 		{#each listed.length > limit ? listed.slice(0, limit) : listed as node (node.element.key)}
-			{@const open = isOpen(node, depth)}
+			{@const place = placeIn(owner, node.element)}
+			{@const open = isOpen(place, depth)}
 			{@const hasChildren = node.children.length > 0}
 			<li
 				role="treeitem"
@@ -276,7 +372,7 @@
 							class="twisty"
 							class:open
 							aria-label="{open ? 'Collapse' : 'Expand'} {node.element.label}"
-							onclick={() => (expanded[node.element.key] = !open)}
+							onclick={() => (expanded[place] = !open)}
 						>
 							<ChevronRight size={14} />
 						</button>
@@ -338,7 +434,7 @@
 					{/if}
 				</div>
 				{#if hasChildren && open}
-					{@render tree(node.children, depth + 1, node.element.key)}
+					{@render tree(node.children, depth + 1, place)}
 				{/if}
 			</li>
 		{/each}
@@ -360,7 +456,7 @@
 	</ul>
 {/snippet}
 
-<nav class="explorer" class:phone={ui.phone} aria-label="Explorer">
+<nav bind:this={pane} class="explorer" class:phone={ui.phone} aria-label="Explorer">
 	<div class="head">
 		<div class="tabs" role="tablist" aria-label="Explorer mode">
 			<button role="tab" aria-selected={mode === 'model'} onclick={() => (mode = 'model')}
@@ -512,7 +608,10 @@
 								actions={[
 									{ label: 'New view', primary: true, run: () => create({ kind: 'view' }) }
 								]}
-							/>
+							>
+								A view is a table, diagram, budget or report, saved in the model so it is always up
+								to date.
+							</EmptyState>
 						{/each}
 						{#if workspace.machines.length || runnableFlows.length}
 							<h3>Simulations</h3>
@@ -641,7 +740,23 @@
 								<Plus size={13} aria-hidden="true" /> New
 							</button>
 							{#if newOpen}
-								<ul id="explorer-new" class="new-list" aria-label="New">
+								<ul id="explorer-new" class="new-list" aria-label="New" {@attach showWhole}>
+									{#each optionsFor(NEW_KINDS) as o (o.kind)}
+										<li>
+											<button type="button" class="item" onclick={() => add(o.kind)}>
+												<KindGlyph
+													kind={o.kind.replace(/ def$/, '')}
+													isDefinition={o.kind.endsWith(' def') || o.kind === 'package'}
+												/>
+												<span class="label">{o.label}…</span>
+											</button>
+										</li>
+									{/each}
+									<li class="last">
+										<button type="button" class="item" onclick={() => add()}>
+											<Plus size={14} /> <span class="label">Other element…</span>
+										</button>
+									</li>
 									<li>
 										<button type="button" class="item" onclick={() => create({ kind: 'view' })}>
 											<Table2 size={14} /> <span class="label">View…</span>
@@ -1014,6 +1129,16 @@
 		border-radius: var(--radius-md);
 		background: var(--surface);
 		box-shadow: var(--shadow-lg);
+	}
+	/* The icons and the kinds' chips take the same width, so the names line up. */
+	.new-list :global(.item > svg) {
+		box-sizing: content-box;
+		padding: 0 2px;
+	}
+	.new-list .last {
+		margin-bottom: var(--space-1);
+		padding-bottom: var(--space-1);
+		border-bottom: 1px solid var(--border);
 	}
 	@media (pointer: coarse) {
 		.item,

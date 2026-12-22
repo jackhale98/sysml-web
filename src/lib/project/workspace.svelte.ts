@@ -9,6 +9,7 @@
  */
 import { SvelteSet } from 'svelte/reactivity';
 import type { Engine } from '#lib/engine/client.ts';
+import type { SourceFile } from '#lib/engine/protocol.ts';
 import type {
 	Analysis,
 	CheckReport,
@@ -16,6 +17,8 @@ import type {
 	EditRequest,
 	EditResult,
 	MachineSystem,
+	MoveRequest,
+	MoveResult,
 	StateMachine,
 	Variability,
 	ActionFlow,
@@ -547,6 +550,12 @@ export class Workspace {
 	/** Add to what the current edit's toast warns about. */
 	warn(warnings: string[]) {
 		(this.writing ?? this).warnings.push(...warnings);
+	}
+
+	/** The changes that move an element, as the engine works them out; nothing is applied. */
+	async planMove(files: SourceFile[], request: MoveRequest): Promise<MoveResult> {
+		if (!this.engine) return { refused: 'The model is still loading.' };
+		return this.engine.move(files, request);
 	}
 
 	/** Warnings of the edits in the latest transaction (`transact`). */

@@ -20,6 +20,7 @@
 		machineItems,
 		flowItems,
 		modelViewItems,
+		newElementItems,
 		newViewItems,
 		openFileItems,
 		search,
@@ -66,6 +67,7 @@
 				workspace.elements.find((e) => e.key === ui.selection?.key),
 				isLibraryFile
 			),
+			...newElementItems(),
 			...machineItems(workspace.machines),
 			...flowItems(workspace.flows),
 			...machineItems(workspace.systems),
@@ -177,12 +179,18 @@
 			case 'file':
 				ui.fileRequest = action.request;
 				break;
+			case 'add':
+				ui.add({ kind: action.kind, owner: action.owner });
+				break;
 			case 'duplicate': {
 				const element = workspace.elements.find((e) => e.key === action.key);
 				if (element)
 					void duplicateAndSelect(workspace, ui, element, ui.selection?.source ?? 'explorer');
 				break;
 			}
+			case 'move':
+				ui.elementRequest = { kind: 'move', key: action.key };
+				break;
 			case 'help':
 				ui.showHelp(action.topic);
 				break;

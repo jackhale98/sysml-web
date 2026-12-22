@@ -79,7 +79,7 @@ The **Overview** shows how many requirements are met and tested, any problems, a
 
 Select anything (in a diagram, a table, the text or the explorer) and the **details panel** shows its values and links; its **?** says what that kind of element is. On a phone, the details slide up from the bottom.
 
-In the explorer’s model tree, each element has a menu: its **⋯** button, a right-click, or a long press on a phone. It can **Duplicate** the element, **Rename** it (references to it follow), **Show in text**, or **Delete from model** (after saying what else uses it).
+In the explorer’s model tree, each element has a menu: its **⋯** button, a right-click, or a long press on a phone. It can **Add inside** the element, **Duplicate** or **Rename** it, **Move to** another package, part or file, **Move up** or **down** (Alt ↑, Alt ↓), **Show in text**, or **Delete from model** (after saying what else uses it). References follow a rename or a move.
 
 Its **Related elements** say what it refers to (its type, what it specializes, satisfies or is connected to), what refers to it, and where it is. Choose one to go to it: a quick answer to “what uses this?”.
 
@@ -293,7 +293,7 @@ Short answers to the common jobs, each with a button that starts it.
 
 ### Add a part
 
-1. Open a diagram (such as **Structure**) and choose **Add**, or select a part definition and use **Add** in the details panel.
+1. Open a diagram (such as **Structure**) and choose **Add**, or select a part and use **Add inside** in the details panel.
 2. Choose **Part**, give it a name (`battery`) and, if you like, a type (`Battery`).
 3. It appears in the diagram and as a line in the text.
 
@@ -313,8 +313,8 @@ In the app: **New interconnection diagram**.
 
 ### Write a requirement
 
-1. Choose **Add** › **Requirement** (or open the requirements table).
-2. Give it an ID, a title and a “shall” statement.
+1. Choose **Add** › **Requirement**, or **Add requirement** above a requirements table.
+2. Give it a title and a “shall” statement. The next free ID is filled in.
 3. To make it checkable, select it and choose **Set a limit**: “mass at most 150 g”.
 
 In the app: **Add a requirement**.
@@ -597,6 +597,7 @@ On a Mac, use ⌘ where it says Ctrl.
 | <kbd>Shift F10</kbd> | The element’s menu |
 | <kbd>F2</kbd> | Rename |
 | <kbd>Ctrl D</kbd> | Duplicate the selected element |
+| <kbd>Alt ↑ / Alt ↓</kbd> | Move it up or down |
 
 ### In the simulator
 

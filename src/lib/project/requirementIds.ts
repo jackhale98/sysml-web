@@ -12,7 +12,7 @@
  *   are not asked for one.
  */
 import type { Analysis, Diagnostic, Usage } from '#lib/engine/types.ts';
-import { unescapeName } from './names';
+import { displayReference, unescapeName } from './names';
 
 const KINDS = new Set(['requirement', 'concern']);
 
@@ -27,22 +27,7 @@ interface Item {
 }
 
 export function requirementIdProblems(analyses: readonly Analysis[]): Diagnostic[] {
-	const packages = new Set(
-		analyses.flatMap((a) =>
-			a.model.definitions.filter((d) => d.kind === 'package').map((d) => d.qualified_name ?? d.name)
-		)
-	);
-	const items: Item[] = analyses.flatMap(({ model }) =>
-		[...model.definitions, ...model.usages]
-			.filter((u) => KINDS.has(u.kind) && u.name)
-			.map((usage) => ({
-				file: model.file,
-				usage,
-				id: usage.short_name ? unescapeName(usage.short_name) : null,
-				package: 'type_ref' in usage ? packageOf(usage, packages) : null,
-				owner: ownerOf(usage)
-			}))
-	);
+	const items = requirementItems(analyses);
 
 	const problems: Diagnostic[] = [];
 	const byId = new Map<string, Item[]>();
@@ -83,6 +68,46 @@ export function requirementIdProblems(analyses: readonly Analysis[]): Diagnostic
 		});
 	}
 	return problems;
+}
+
+/** Every requirement and concern of the project, with its ID and where it is written. */
+function requirementItems(analyses: readonly Analysis[]): Item[] {
+	const packages = new Set(
+		analyses.flatMap((a) =>
+			a.model.definitions.filter((d) => d.kind === 'package').map((d) => d.qualified_name ?? d.name)
+		)
+	);
+	return analyses.flatMap(({ model }) =>
+		[...model.definitions, ...model.usages]
+			.filter((u) => KINDS.has(u.kind) && u.name)
+			.map((usage) => ({
+				file: model.file,
+				usage,
+				id: usage.short_name ? unescapeName(usage.short_name) : null,
+				package: 'type_ref' in usage ? packageOf(usage, packages) : null,
+				owner: ownerOf(usage)
+			}))
+	);
+}
+
+/**
+ * The ID for a new requirement in `owner` (its qualified name): the next in
+ * the series of the requirements beside it, else in the project's.
+ */
+export function newRequirementId(analyses: readonly Analysis[], owner: string): string {
+	return nextId(
+		{ package: displayReference(owner) },
+		requirementItems(analyses).map((i) => ({
+			id: i.id,
+			package: 'type_ref' in i.usage && i.owner ? displayReference(i.owner) : null
+		}))
+	);
+}
+
+/** The requirement that has an ID already (ignoring case), by its name as people read it. */
+export function requirementWithId(analyses: readonly Analysis[], id: string): string | null {
+	const found = requirementItems(analyses).find((i) => i.id?.toLowerCase() === id.toLowerCase());
+	return found ? unescapeName(found.usage.name) : null;
 }
 
 /** The package a usage is written in directly, or null when it is inside another element. */

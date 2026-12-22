@@ -1,17 +1,22 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { elementAt, placeOf, type ElementPlace } from '#lib/create/model.ts';
 	import type { ModelElement } from '#lib/project/elements.ts';
-	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
-	import { addElement } from '#lib/workbench/actions.ts';
+	import type { Workspace } from '#lib/project/workspace.svelte.ts';
+	import { createElement } from '#lib/create/element.ts';
 	import AddForm from '#lib/workbench/AddForm.svelte';
-	import { canOwnMembers, type AddKind } from '#lib/workbench/templates.ts';
+	import { addPlaces } from '#lib/workbench/addPlaces.ts';
+	import { addableIn, type AddKind } from '#lib/workbench/templates.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
+	import SheetDialog from '#lib/ui/SheetDialog.svelte';
+	import { keywordOf } from '#lib/ui/kinds.ts';
 	import Sheet from './Sheet.svelte';
 
 	/**
-	 * Add an element by filling in a form rather than typing SysML. The owner
-	 * starts as the selected element (or what contains it), else the package
-	 * of the open view, and can be changed.
+	 * Add an element by filling in a form (`ui.add`): a sheet on a phone, a
+	 * dialog on wider screens. It starts with the kind and the place asked
+	 * for, else the selected element, else the package of the open view
+	 * (`addPlaces.ts`); both can be changed.
 	 */
 	let {
 		workspace,
@@ -19,108 +24,105 @@
 		context = null
 	}: { workspace: Workspace; ui: WorkbenchUi; context?: ModelElement | null } = $props();
 
-	const PACKAGE_KINDS: AddKind[] = [
-		'part def',
-		'port def',
-		'item def',
-		'requirement',
-		'action def',
-		'state def',
-		'package'
-	];
-	const MEMBER_KINDS: AddKind[] = ['part', 'port', 'attribute', 'action', 'requirement'];
-
-	/** A place a guide asked for (for a new requirement or part), kept while the sheet is open. */
-	let askedOwner = $state<string | null>(null);
-	const candidates = $derived.by(() => {
-		const own = workspace.elements.filter(
-			(e) => !isLibraryFile(e.file) && canOwnMembers(e.kind, e.isDefinition)
-		);
-		const out: ModelElement[] = [];
-		const add = (e: ModelElement | null | undefined) => {
-			if (e && canOwnMembers(e.kind, e.isDefinition) && !isLibraryFile(e.file)) {
-				if (!out.some((o) => o.key === e.key)) out.push(e);
-			}
-		};
-		// The selection and what contains it, innermost first.
-		let current = workspace.elements.find((e) => e.key === ui.selection?.key);
-		for (let depth = 0; current && depth < 12; depth++) {
-			add(current);
-			const parent: string | null = current.parent;
-			const file: string = current.file;
-			current = parent
-				? workspace.elements.find((e) => e.file === file && e.name === parent)
-				: undefined;
-		}
-		add(context);
-		// Asked for by a guide (a place for a new requirement or part).
-		add(workspace.elements.find((e) => e.key === askedOwner));
-		for (const e of own) if (e.kind === 'package') add(e);
-		return out;
+	/** What was asked for, kept while the form is open. */
+	let asked = $state.raw<{ owner: string | null; kind: AddKind | null }>({
+		owner: null,
+		kind: null
 	});
-
-	let ownerKey = $state('');
-	/** The kind the form starts with: the one asked for, else a part. */
-	let initialKind = $state<AddKind | undefined>(undefined);
+	const choice = $derived(
+		addPlaces(workspace.elements, workspace.tree, {
+			...asked,
+			selected: ui.selection?.key,
+			context
+		})
+	);
+	/** Where it goes, by name: the element's key changes with the text before it. */
+	let at = $state.raw<ElementPlace | null>(null);
+	/** A new form for each time it opens and for each place. */
+	let round = $state(0);
+	function goTo(element: ModelElement | null | undefined) {
+		at = element ? placeOf(workspace.tree, element) : null;
+		round++;
+	}
 	$effect.pre(() => {
 		if (!ui.addSheet) return;
 		untrack(() => {
-			askedOwner = ui.addOwner;
-			const asked = askedOwner && candidates.find((c) => c.key === askedOwner);
-			ownerKey = asked ? asked.key : (candidates[0]?.key ?? '');
-			initialKind = ui.addKind ?? undefined;
+			asked = { owner: ui.addOwner, kind: ui.addKind };
+			goTo(choice.start);
 			ui.addOwner = null;
 			ui.addKind = null;
 		});
 	});
-	const owner = $derived(candidates.find((c) => c.key === ownerKey) ?? candidates[0]);
+	const owner = $derived(at ? elementAt(workspace.tree, at) : null);
+	const places = $derived(
+		owner && !choice.places.some((p) => p.key === owner.key)
+			? [owner, ...choice.places]
+			: choice.places
+	);
 
-	function describe(e: ModelElement): string {
-		const kind = e.isDefinition && e.kind !== 'package' ? `${e.kind} def` : e.kind;
-		return `${e.label} (${kind.replace(/_/g, ' ')})`;
-	}
+	const describe = (e: ModelElement) => `${e.label} (${keywordOf(e.kind, e.isDefinition)})`;
 </script>
 
-<Sheet bind:open={ui.addSheet} label="Add an element">
+{#snippet form()}
 	{#if !owner}
-		<p class="none">There is no package to add to yet.</p>
+		<p class="none">Add a file with a package first.</p>
 	{:else}
 		<label class="owner">
 			<span>Add inside</span>
-			<select bind:value={ownerKey}>
-				{#each candidates as c (c.key)}
+			<select
+				value={owner.key}
+				onchange={(e) => goTo(places.find((p) => p.key === e.currentTarget.value))}
+			>
+				{#each places as c (c.key)}
 					<option value={c.key}>{describe(c)}</option>
 				{/each}
 			</select>
 		</label>
-		{#key owner.key}
+		{#key round}
 			<AddForm
-				ownerLabel={owner.label}
-				kinds={owner.kind === 'package' ? PACKAGE_KINDS : MEMBER_KINDS}
-				{initialKind}
-				onadd={async (kind, name, type) => {
-					const error = await addElement(workspace, owner, kind, name, type);
-					if (!error) ui.addSheet = false;
-					return error;
+				{workspace}
+				{owner}
+				kinds={addableIn(owner)}
+				initialKind={asked.kind ?? undefined}
+				preview={!ui.phone}
+				more
+				onadd={async (element, another) => {
+					const result = await createElement(workspace, owner, element);
+					if (result.error !== null) return result.error;
+					if (!another) ui.addSheet = false;
+					const show = result.created.then((e) => e && ui.reveal(e.key));
+					// The next one's ID follows this one's, once the model has read it.
+					if (another) await show;
+					return null;
 				}}
 				oncancel={() => (ui.addSheet = false)}
 			/>
 		{/key}
 	{/if}
-	<!-- Things made of several elements have guided forms of their own. -->
-	<div class="forms">
-		<span>Or make</span>
-		{#each [['fmea', 'An FMEA'], ['hazard', 'A hazard'], ['trade', 'A trade study']] as const as [kind, label] (kind)}
-			<button
-				type="button"
-				onclick={() => {
-					ui.addSheet = false;
-					ui.create = { kind };
-				}}>{label}</button
-			>
-		{/each}
-	</div>
-</Sheet>
+{/snippet}
+
+{#if ui.phone}
+	<Sheet bind:open={ui.addSheet} label="Add an element">
+		{@render form()}
+		<!-- Things made of several elements have guided forms of their own. -->
+		<div class="forms">
+			<span>Or make</span>
+			{#each [['fmea', 'An FMEA'], ['hazard', 'A hazard'], ['trade', 'A trade study']] as const as [kind, label] (kind)}
+				<button
+					type="button"
+					onclick={() => {
+						ui.addSheet = false;
+						ui.create = { kind };
+					}}>{label}</button
+				>
+			{/each}
+		</div>
+	</Sheet>
+{:else}
+	<SheetDialog bind:open={ui.addSheet} title="Add an element" size="sm">
+		{@render form()}
+	</SheetDialog>
+{/if}
 
 <style>
 	.owner {
@@ -152,7 +154,10 @@
 		height: 3rem;
 		border-radius: var(--radius-md);
 	}
-	.owner ~ :global(form.add-form button) {
+	.owner ~ :global(form.add-form textarea) {
+		border-radius: var(--radius-md);
+	}
+	.owner ~ :global(form.add-form .buttons button) {
 		height: 3rem;
 		flex: 1;
 		border-radius: var(--radius-md);

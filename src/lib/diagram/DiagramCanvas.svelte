@@ -22,6 +22,7 @@
 		CopyPlus,
 		EyeOff,
 		FileCode,
+		FolderInput,
 		LayoutGrid,
 		ListTodo,
 		Network,
@@ -37,11 +38,10 @@
 	import type { Engine } from '#lib/engine/client.ts';
 	import type { DiagramGraph, DiagramView } from '#lib/engine/types.ts';
 	import type { ModelElement } from '#lib/project/elements.ts';
-	import type { Workspace } from '#lib/project/workspace.svelte.ts';
+	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import { theme } from '#lib/ui/theme.svelte.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import {
-		addElement,
 		applySteps,
 		deleteElement,
 		deleteImpact,
@@ -51,7 +51,9 @@
 	} from '#lib/workbench/actions.ts';
 	import AddForm from '#lib/workbench/AddForm.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
-	import { canOwnMembers, formatName, type AddKind } from '#lib/workbench/templates.ts';
+	import { createElement } from '#lib/create/element.ts';
+	import { shownElement } from '#lib/workbench/addPlaces.ts';
+	import { addableIn, canOwnMembers, formatName } from '#lib/workbench/templates.ts';
 	import type { WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
 	import ConnectPicker, { type ConnectTarget } from './ConnectPicker.svelte';
 	import ConnectedForm from './ConnectedForm.svelte';
@@ -302,19 +304,13 @@
 	const selected: ModelElement | undefined = $derived(
 		workspace.elements.find((e) => e.key === ui.selection?.key)
 	);
-	/** The element the diagram is about (its scope), when it is in the model. */
-	const scopeElement = $derived(
-		scope ? workspace.elements.find((e) => e.name === scope && e.isDefinition) : undefined
-	);
-	/** Where "Add" puts new elements: the selection if it can own them, else the scope. */
+	/** Where "Add" puts new elements: the selection if it can own them, else what is shown. */
 	const owner = $derived(
-		selected && canOwnMembers(selected.kind, selected.isDefinition) ? selected : scopeElement
+		selected && !isLibraryFile(selected.file) && canOwnMembers(selected.kind, selected.isDefinition)
+			? selected
+			: (shownElement(workspace, scope) ?? undefined)
 	);
-	const ownerKinds: AddKind[] = $derived(
-		owner?.kind === 'package'
-			? ['part def', 'port def', 'item def', 'requirement', 'action def', 'state def', 'package']
-			: ['part', 'port', 'attribute', 'action', 'requirement']
-	);
+	const ownerKinds = $derived(owner ? addableIn(owner) : []);
 	/** The node that draws the selected element, if this diagram shows it. */
 	const selectedNode = $derived(nodes.find((n) => n.data.selected));
 
@@ -1564,6 +1560,12 @@
 				run: () => editing.startRename(id)
 			});
 		} else if (own) {
+			if (canOwnMembers(element.kind, element.isDefinition) && !configuration)
+				items.push({
+					label: 'Add inside…',
+					icon: Plus,
+					run: () => ui.add({ owner: element.key })
+				});
 			items.push(
 				{ label: 'Rename', icon: Pencil, shortcut: 'F2', run: () => editing.startRename(id) },
 				{ label: 'Connect…', icon: Cable, shortcut: 'C', run: () => startConnect(id) }
@@ -1608,6 +1610,11 @@
 				icon: CopyPlus,
 				shortcut: isMac ? '⌘D' : 'Ctrl+D',
 				run: () => void duplicateNode(id)
+			});
+			items.push({
+				label: 'Move to…',
+				icon: FolderInput,
+				run: () => (ui.elementRequest = { kind: 'move', key: element.key })
 			});
 		}
 		items.push({
@@ -2538,11 +2545,13 @@
 			{:else if popover === 'add' && owner && !behavior && !useCaseView}
 				<div class="popover">
 					<AddForm
-						ownerLabel={owner.label}
+						{workspace}
+						{owner}
 						kinds={ownerKinds}
-						onadd={async (kind, name, type) => {
+						onadd={async (element) => {
 							const target = owner;
-							const error = await addElement(workspace, target, kind, name, type);
+							const { name } = element;
+							const { error } = await createElement(workspace, target, element);
 							if (!error) {
 								popover = null;
 								const rect = host.getBoundingClientRect();

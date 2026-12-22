@@ -1,15 +1,17 @@
 <script lang="ts">
 	/**
 	 * The element form `ui.elementRequest` asks for, from the explorer's menu:
-	 * renaming an element (its references follow), or deleting it from the
-	 * model after saying what else uses it. A card on larger screens, a
+	 * renaming an element (its references follow), moving it to another place,
+	 * or deleting it from the model after saying what else uses it. A card on larger screens, a
 	 * bottom sheet on phones (`SheetDialog`). Each is one undoable step.
 	 */
-	import { PenLine, Trash2 } from '@lucide/svelte';
+	import { FolderInput, PenLine, Trash2 } from '@lucide/svelte';
 	import type { ModelElement } from '#lib/project/elements.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
 	import SheetDialog from '#lib/ui/SheetDialog.svelte';
 	import { deleteElement, deleteImpact, renameElement } from './actions.ts';
+	import { moveElement, type Destination } from './arrange.ts';
+	import MovePicker from './MovePicker.svelte';
 	import type { ElementRequest, WorkbenchUi } from './ui.svelte.ts';
 
 	let { workspace, ui }: { workspace: Workspace; ui: WorkbenchUi } = $props();
@@ -22,6 +24,8 @@
 	let name = $state('');
 	let busy = $state(false);
 	let failed = $state<string | null>(null);
+	/** Move: the place chosen, or what is wrong with it. */
+	let to = $state.raw<Destination | string | null>(null);
 	/** Delete: what else uses it, once checked. */
 	let impact = $state<string | null>(null);
 
@@ -37,6 +41,7 @@
 		busy = false;
 		failed = null;
 		impact = null;
+		to = null;
 		open = true;
 		if (asked.kind === 'delete')
 			void deleteImpact(workspace, found).then((line) => {
@@ -55,34 +60,49 @@
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (!element || busy) return;
+		if (kind === 'move' && (!to || typeof to === 'string')) {
+			failed = to ?? 'Choose where it goes.';
+			return;
+		}
 		busy = true;
 		failed =
 			kind === 'rename'
 				? await renameElement(workspace, element, name)
-				: await deleteElement(workspace, element);
+				: kind === 'move'
+					? await moveElement(workspace, ui, element, to as Destination, ui.selection?.source)
+					: await deleteElement(workspace, element);
 		busy = false;
 		if (!failed) open = false;
 	}
 </script>
 
+{#snippet moving()}
+	{#if element}
+		{#key element}<MovePicker {workspace} {element} onchoose={(chosen) => (to = chosen)} />{/key}
+	{/if}
+{/snippet}
+
 <SheetDialog
 	bind:open
 	title={kind === 'rename'
 		? `Rename ${element?.label ?? ''}`
-		: `Delete ${element?.label ?? ''} from the model?`}
+		: kind === 'move'
+			? `Move ${element?.label ?? ''} to`
+			: `Delete ${element?.label ?? ''} from the model?`}
 	description={kind === 'rename'
 		? 'References to it are renamed too, in every file.'
-		: `Its text is removed from ${element?.file ?? 'its file'}, so it leaves every diagram and table. You can undo this.`}
+		: kind === 'move'
+			? undefined
+			: `Its text is removed from ${element?.file ?? 'its file'}, so it leaves every diagram and table. You can undo this.`}
 	size="sm"
 	closeLabel="Cancel"
 	testid="element-dialog"
 	oncancel={() => (open = false)}
 >
 	{#snippet icon()}
-		{#if kind === 'rename'}<PenLine size={20} aria-hidden="true" />{:else}<Trash2
-				size={20}
-				aria-hidden="true"
-			/>{/if}
+		{#if kind === 'rename'}<PenLine size={20} aria-hidden="true" />
+		{:else if kind === 'move'}<FolderInput size={20} aria-hidden="true" />
+		{:else}<Trash2 size={20} aria-hidden="true" />{/if}
 	{/snippet}
 	<form id="{uid}-form" class="form" onsubmit={submit} novalidate>
 		{#if kind === 'rename'}
@@ -98,6 +118,8 @@
 					{@attach ready}
 				/>
 			</div>
+		{:else if kind === 'move'}
+			{@render moving()}
 		{:else}
 			<p class="impact" role="status">{impact ?? 'Checking what uses it…'}</p>
 		{/if}
@@ -105,10 +127,12 @@
 	</form>
 	{#snippet footer()}
 		<button type="button" class="button" onclick={() => (open = false)}>
-			{kind === 'rename' ? 'Cancel' : 'Keep'}
+			{kind === 'delete' ? 'Keep' : 'Cancel'}
 		</button>
-		{#if kind === 'rename'}
-			<button type="submit" form="{uid}-form" class="primary" disabled={busy}>Rename</button>
+		{#if kind !== 'delete'}
+			<button type="submit" form="{uid}-form" class="primary" disabled={busy}>
+				{kind === 'rename' ? 'Rename' : busy ? 'Moving…' : 'Move'}
+			</button>
 		{:else}
 			<button type="submit" form="{uid}-form" class="danger" disabled={busy}>
 				<Trash2 size={16} aria-hidden="true" /> Delete

@@ -16,6 +16,7 @@
 		Code,
 		CopyPlus,
 		FileCode,
+		FolderInput,
 		Gauge,
 		Link2,
 		Plus,
@@ -33,7 +34,6 @@
 	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import Pill from '#lib/ui/Pill.svelte';
 	import {
-		addElement,
 		applySteps,
 		deleteElement,
 		deleteImpact,
@@ -43,8 +43,7 @@
 	import { modelContext } from '#lib/diagram/modelContext.ts';
 	import { planLinkRemoval } from '#lib/diagram/relationships.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
-	import AddForm from './AddForm.svelte';
-	import { canOwnMembers } from './templates.ts';
+	import { addableIn } from './templates.ts';
 	import type { WorkbenchUi } from './ui.svelte.ts';
 
 	let { workspace, ui, engine }: { workspace: Workspace; ui: WorkbenchUi; engine?: Engine } =
@@ -70,6 +69,10 @@
 		// A usage's attributes are under Values, with their values.
 		return engine && !element.isDefinition ? all.filter((c) => c.kind !== 'attribute') : all;
 	});
+	/** Whether something can be added inside it. */
+	const canAdd = $derived(
+		!!engine && !!element && !isLibraryFile(element.file) && addableIn(element).length > 0
+	);
 	let valueCount = $state(0);
 	/** Whether the project has FMEA lines to show (its risk library's `Fmea`). */
 	const hasRisk = $derived(workspace.elements.some((e) => e.isDefinition && e.name === 'Fmea'));
@@ -136,7 +139,6 @@
 	const valueOf = (e: ModelElement) => (e.id ? values[e.id] : undefined);
 
 	let name = $state('');
-	let adding = $state(false);
 	let confirmDelete = $state(false);
 	/** What else deleting it affects, once known. */
 	let impact = $state<string | null>(null);
@@ -146,7 +148,6 @@
 
 	$effect(() => {
 		name = element?.label ?? '';
-		adding = false;
 		confirmDelete = false;
 		impact = null;
 		message = null;
@@ -252,10 +253,17 @@
 					</button>
 				{/if}
 			</span>
-			<h2>
-				{#if element.shortName}<span class="id">{element.shortName}</span>{/if}
-				{element.label}
-			</h2>
+			<div class="title">
+				<h2>
+					{#if element.shortName}<span class="id">{element.shortName}</span>{/if}
+					{element.label}
+				</h2>
+				{#if canAdd}
+					<button type="button" class="button add" onclick={() => ui.add({ owner: element.key })}>
+						<Plus size={15} aria-hidden="true" /> Add inside
+					</button>
+				{/if}
+			</div>
 		</header>
 
 		{#if concept && learnMore}
@@ -462,34 +470,6 @@
 					<Code size={15} /> Show SysML
 				</button>
 			{/if}
-			{#if canOwnMembers(element.kind, element.isDefinition)}
-				{#if adding}
-					<AddForm
-						ownerLabel={element.label}
-						kinds={element.kind === 'package'
-							? [
-									'part def',
-									'port def',
-									'item def',
-									'requirement',
-									'action def',
-									'state def',
-									'package'
-								]
-							: ['part', 'port', 'attribute', 'action', 'requirement']}
-						onadd={async (kind, n, type) => {
-							const error = await addElement(workspace, element, kind, n, type);
-							if (!error) adding = false;
-							return error;
-						}}
-						oncancel={() => (adding = false)}
-					/>
-				{:else}
-					<button type="button" class="button" onclick={() => (adding = true)}>
-						<Plus size={15} /> Add to {element.label}
-					</button>
-				{/if}
-			{/if}
 			{#if !isLibraryFile(element.file)}
 				<button
 					type="button"
@@ -502,6 +482,13 @@
 					}}
 				>
 					<CopyPlus size={15} /> Duplicate
+				</button>
+				<button
+					type="button"
+					class="button"
+					onclick={() => (ui.elementRequest = { kind: 'move', key: element.key })}
+				>
+					<FolderInput size={15} /> Move to…
 				</button>
 			{/if}
 			{#if confirmDelete}
@@ -572,6 +559,22 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	.title {
+		display: flex;
+		align-items: start;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+	.title h2 {
+		min-width: 0;
+	}
+	.button.add {
+		flex: none;
+		height: 1.875rem;
+		margin-top: var(--space-1);
+		padding: 0 var(--space-2);
+		font-size: var(--text-xs);
 	}
 	.keyword {
 		color: var(--syntax-keyword);
@@ -860,5 +863,11 @@
 	.phone .button {
 		height: 3rem;
 		border-radius: var(--radius-md);
+	}
+	.phone .button.add {
+		height: 2.75rem;
+		margin-top: 0;
+		padding: 0 var(--space-3);
+		font-size: var(--text-sm);
 	}
 </style>
