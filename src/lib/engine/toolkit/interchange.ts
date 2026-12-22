@@ -30,6 +30,7 @@ import type {
 import { topLevelNames } from '#lib/library/declarations.ts';
 import type { SourceFile } from '../protocol';
 import type { TkFinding, TkLibrary, TkSession, Toolkit } from './api';
+import { isFatal } from './fatal';
 import { FORMAT_CONFIG } from './language';
 
 /** Indentation of lifted text (the editor's formatting uses four spaces). */
@@ -563,6 +564,7 @@ export function importModel(tk: Toolkit, library: TkLibrary, text: string): Inte
 			INDENT
 		);
 	} catch (error) {
+		if (isFatal(error)) throw error;
 		throw new InterchangeError(
 			`These elements couldn’t be read: ${error instanceof Error ? error.message : String(error)}`
 		);

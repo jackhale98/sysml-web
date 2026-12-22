@@ -42,6 +42,7 @@ import {
 	type TextChange
 } from './header';
 import type { UnitInfo } from './model';
+import { isFatal } from './fatal';
 import { TextIndex } from './offsets';
 import {
 	effectiveType,
@@ -966,6 +967,8 @@ export class ModelEditing {
 // --- helpers -------------------------------------------------------------------------------------
 
 function refusal(error: unknown): Error {
+	// Not a refusal: the engine stopped, and the page has to hear so.
+	if (isFatal(error)) throw error;
 	const message = String(error instanceof Error ? error.message : error).replace(/^Error:\s*/, '');
 	return PARSE_REFUSAL.test(message) ? new SyntaxRefusal(message) : new Error(message);
 }

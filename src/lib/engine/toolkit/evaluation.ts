@@ -86,6 +86,7 @@ import type {
 	ValueSource
 } from '../types';
 import type { TkElement, TkLibrary, TkSession, TkSite, Toolkit } from './api';
+import { isFatal } from './fatal';
 import { Spreads, spreadExplanation } from './uncertainty';
 import {
 	multiplicityOf,
@@ -508,6 +509,7 @@ export class Evaluation {
 		try {
 			return fromJson(this.session.evaluate(handle), id, this.source.extracted);
 		} catch (error) {
+			if (isFatal(error)) throw error;
 			return { kind: 'undecided', reason: plainReason(String(error)) };
 		} finally {
 			handle.free();

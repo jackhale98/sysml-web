@@ -783,9 +783,14 @@ took 1.3 s to export and 3.1 s to import.
 
 A toolkit defect traps the WebAssembly instance (`RuntimeError: unreachable`);
 running out of memory fails a `memory.grow`. Either way the worker is useless.
-`startToolkit` (`toolkit/client.ts`) then starts a new worker once and sends
-the calls in flight again. If that fails too, every toolkit call fails from
-then on: a toast says once "Tessera stopped reading the model. Reload the
+`startToolkit` (`toolkit/client.ts`) then starts a new worker and sends the
+calls in flight again. A call that stops the new worker too fails alone, with
+a plain reason ("Reading the model stopped unexpectedly, so Tessera started
+again. …"), and the others go to the next worker: one element's hover can't
+take the whole app down. Only the error's type says the worker is useless
+(`toolkit/fatal.ts`), never its words. When a worker doesn't start, one
+restart is allowed (again once a worker has answered a call); if that fails
+too, every toolkit call fails from then on: a toast says once "Tessera stopped reading the model. Reload the
 page to try again.", the status bar shows "Model can't be read" and the
 problems list says why. There is no other engine to fall back to.
 
@@ -800,7 +805,7 @@ or out. The call fails with a plain reason ("Reading the model took longer
 than 5 minutes, so Tessera stopped it and started again. …", shown in a
 toast and, for an analysis, in the status bar and problems), the worker is
 replaced, and the calls that were waiting behind it go to the new worker.
-This doesn't use up the crash restart.
+This doesn't use up the restart.
 
 Every answer carries the worker's WebAssembly memory. Once it passes
 `MEMORY_WARNING_MIB` (1,600 MiB of the 2 GiB the instance can grow to; 100k
