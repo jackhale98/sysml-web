@@ -7,6 +7,7 @@
  * Pure, like `relationships.ts`: the steps come back for `applySteps`.
  */
 import type { ModelElement } from '#lib/project/elements.ts';
+import { importsIn } from '#lib/project/imports.ts';
 import { formatName } from '#lib/workbench/templates.ts';
 import { isVisible, qualifiedName, referenceFrom } from './model.ts';
 import {
@@ -109,7 +110,7 @@ export function planAddActor(
 		: isVisible(
 					`${qualifiedName(pkg!, ctx.owners)}::${typeName}`,
 					qualifiedName(useCase, ctx.owners),
-					ctx.textOf(useCase.file)
+					importsIn(useCase, ctx.textOf(useCase.file))
 			  )
 			? typeName
 			: `${qualifiedName(pkg!, ctx.owners)}::${typeName}`;

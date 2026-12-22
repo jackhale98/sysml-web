@@ -88,6 +88,25 @@ describe('units in a value', () => {
 		expect(workspace.text(RIG)).toBe(TEXT);
 	});
 
+	it('import SI into the package that needs it, also when another in the file has it', async () => {
+		const two = `package A {
+    private import SI::*;
+}
+package B {
+    private import ISQ::*;
+    part motor { attribute mass :> ISQ::mass; }
+}
+`;
+		const workspace = await open(two);
+		expect((await setValue(workspace, 'mass', '2 [kg]')).imported).toEqual(['SI']);
+		expect(workspace.text(RIG)).toBe(
+			two
+				.replace('ISQ::*;\n', 'ISQ::*;\n    private import SI::*;\n')
+				.replace('ISQ::mass;', 'ISQ::mass = 2 [kg];')
+		);
+		expect(host.analyzeProject(workspace.sourceFiles())[0]!.diagnostics).toEqual([]);
+	});
+
 	it('import the library a unit is in', async () => {
 		const workspace = await open();
 		expect((await setValue(workspace, 'mass', '4 [lb]')).imported).toEqual(['USCustomaryUnits']);

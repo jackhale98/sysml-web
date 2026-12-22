@@ -5,6 +5,7 @@
 	import { ownerOf } from '#lib/create/model.ts';
 	import { computedText } from '#lib/project/checks.ts';
 	import { elementAt, utf16ToByte, type ModelElement } from '#lib/project/elements.ts';
+	import { importsIn } from '#lib/project/imports.ts';
 	import type { Workspace } from '#lib/project/workspace.svelte.ts';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
 	import { parentOf, undoAction, withImported } from './actions.ts';
@@ -73,7 +74,12 @@
 	});
 
 	const uid = $props.id();
-	const fileText = $derived(workspace.text(element.file) ?? '');
+	/** The imports in force where the element is written, as text: a type they bring in needs no path. */
+	const importLines = $derived(
+		importsIn(element, workspace.analysedText(element.file))
+			.map((i) => `import ${i};`)
+			.join('\n')
+	);
 
 	/** The package an element sits in: where a new definition for it goes. */
 	const owningPackage = $derived(
@@ -245,7 +251,7 @@
 					id="{uid}-type"
 					value={details.type ?? ''}
 					{kind}
-					file={fileText}
+					file={importLines}
 					{workspace}
 					placeholder="Choose or type a definition"
 					create={owningPackage
@@ -375,7 +381,7 @@
 							id="{uid}-specializes"
 							value=""
 							{kind}
-							file={fileText}
+							file={importLines}
 							{workspace}
 							label="Add a more general definition"
 							placeholder="Add a more general definition"

@@ -6,6 +6,7 @@
  * inside `workspace.transact`, so the whole import is one undoable change.
  */
 import type { EditRequest } from '#lib/engine/types.ts';
+import { importsAt, isImported } from '#lib/project/imports.ts';
 import { lineBreakOf } from '#lib/project/lineBreaks.ts';
 import type { ImportOptions, ImportPlan } from './import-plan';
 import { derivationText, docComment, requirementText, sysmlName } from './sysml-text';
@@ -19,17 +20,12 @@ export interface ImportWorkspace {
 	sourceFiles(): { path: string; text: string }[];
 }
 
-function escapeRegExp(text: string): string {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** Whether the text already imports what `wanted` brings in (`P::*` or `P::Name`). */
-export function hasImport(text: string, wanted: string): boolean {
-	const cut = wanted.lastIndexOf('::');
-	const pkg = escapeRegExp(wanted.slice(0, cut));
-	const name = wanted.slice(cut + 2);
-	const member = name === '*' ? '\\*\\*?' : `(?:\\*\\*?|${escapeRegExp(name)})`;
-	return new RegExp(`\\bimport\\s+${pkg}::${member}\\s*;`).test(text);
+/**
+ * Whether what `wanted` brings in (`P::*` or `P::Name`) is imported already
+ * at `at` in the text (inside its first package when not given).
+ */
+export function hasImport(text: string, wanted: string, at = text.indexOf('{') + 1): boolean {
+	return isImported(importsAt(text, at), wanted);
 }
 
 /**
@@ -37,13 +33,16 @@ export function hasImport(text: string, wanted: string): boolean {
  * after its last import, or after its doc comment when it has none.
  */
 export function withImports(text: string, line: number, imports: string[]): string {
-	const missing = imports.filter((imp) => !hasImport(text, imp));
-	if (!missing.length) return text;
 	const lineBreak = lineBreakOf(text);
 	const lines = text.split(lineBreak);
 	let open = line - 1;
 	while (open < lines.length && !lines[open]!.includes('{')) open++;
 	if (open >= lines.length) return text;
+	const body = lines.slice(0, open).reduce((at, l) => at + l.length + lineBreak.length, 0);
+	const missing = imports.filter(
+		(imp) => !hasImport(text, imp, body + lines[open]!.indexOf('{') + 1)
+	);
+	if (!missing.length) return text;
 	const indent = `${/^\s*/.exec(lines[line - 1] ?? '')![0]}    `;
 	let after = open + 1;
 	let lastImport = -1;

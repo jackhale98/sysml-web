@@ -519,6 +519,15 @@ describe('import text helpers', () => {
 		expect(hasImport('private import A::*;', 'A::B')).toBe(true);
 	});
 
+	it('adds an import the file has only in a comment or in another package', () => {
+		const text =
+			'package A {\n    private import ISQ::*;\n}\npackage B {\n    // import ISQ::*;\n    part x;\n}\n';
+		expect(withImports(text, 4, ['ISQ::*'])).toBe(
+			text.replace('// import ISQ::*;\n', '// import ISQ::*;\n\n    private import ISQ::*;\n\n')
+		);
+		expect(withImports(text, 1, ['ISQ::*'])).toBe(text);
+	});
+
 	it('places imports after the doc comment when the package has none', () => {
 		expect(withImports('package P {\n    doc /* About P. */\n    part x;\n}\n', 1, ['A::*'])).toBe(
 			'package P {\n    doc /* About P. */\n\n    private import A::*;\n\n    part x;\n}\n'

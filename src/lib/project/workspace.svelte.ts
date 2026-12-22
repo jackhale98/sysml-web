@@ -25,6 +25,7 @@ import { checkProblems } from './checks';
 import { conventionProblems, conventionsOf } from './conventions';
 import { coverageFigures } from './coverage';
 import { derivationCycleProblems, derivationLinks, projectDerivations } from './derivations';
+import { importsAt, isImported } from './imports';
 import { inLineBreaksOf } from './lineBreaks';
 import { requirementIdProblems } from './requirementIds';
 import { satisfyProblems, subjectFirstProblems } from './requirementChecks';
@@ -714,6 +715,7 @@ export class Workspace {
 			before[before.length - 1 - end] === after[after.length - 1 - end]
 		)
 			end++;
+		const at = from;
 		// Whole lines: `[g]` changed to `[kg]` differs in one letter.
 		from = after.lastIndexOf('\n', from - 1) + 1;
 		const lineEnd = after.indexOf('\n', after.length - end);
@@ -741,8 +743,8 @@ export class Workspace {
 			const library = fix[1]!;
 			const insert = action.changes.filter((c) => c.path === path);
 			if (insert.length !== 1 || !/import\s/.test(insert[0]!.insert)) continue;
-			// The whole library rather than one unit, unless the file already has it.
-			if (new RegExp(`\\bimport\\s+${library}::\\*\\s*;`).test(after)) continue;
+			// The whole library rather than one unit, unless its package already has it.
+			if (isImported(importsAt(after, at), `${library}::*`)) continue;
 			libraries.push(library);
 			changes.push({
 				...insert[0]!,
