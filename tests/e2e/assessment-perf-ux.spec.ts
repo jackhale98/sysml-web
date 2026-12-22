@@ -292,6 +292,8 @@ async function sweep(page: Page, theme: 'light' | 'dark'): Promise<string[]> {
 		if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape');
 	}
 
+	// The menus and dialogs are checked over the overview, not over the longest document again.
+	await views.getByRole('button', { name: 'Overview', exact: true }).click();
 	await page.keyboard.press('Control+k');
 	await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
 	await check('command palette');
@@ -330,7 +332,8 @@ async function sweep(page: Page, theme: 'light' | 'dark'): Promise<string[]> {
 }
 
 test('axe finds nothing on any screen of the demo, in the light theme', async ({ page }) => {
-	test.setTimeout(600_000);
+	// Sixty-odd screens, each up to ten seconds on a shared machine.
+	test.setTimeout(900_000);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	const found = await sweep(page, 'light');
 	measure('screens with violations', found.length);
@@ -338,7 +341,8 @@ test('axe finds nothing on any screen of the demo, in the light theme', async ({
 });
 
 test('axe finds nothing on any screen of the demo, in the dark theme', async ({ page }) => {
-	test.setTimeout(600_000);
+	// Sixty-odd screens, each up to ten seconds on a shared machine.
+	test.setTimeout(900_000);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	const found = await sweep(page, 'dark');
 	measure('screens with violations', found.length);

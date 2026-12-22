@@ -42,7 +42,7 @@
 	import { duplicateAndSelect } from './actions.ts';
 	import DocumentView from '#lib/markdown/DocumentView.svelte';
 	import ViewTable from './ViewTable.svelte';
-	import { presentationOf } from './views.ts';
+	import { presentationOf, viewNamed } from './views.ts';
 	import { reportKindOf, standardReport } from '#lib/reports/kinds.ts';
 	import { tabId, tabTitle, type FileLayout, type WorkbenchUi } from './ui.svelte.ts';
 	import { shownElement } from './addPlaces.ts';
@@ -186,8 +186,7 @@
 	const viewPackage = $derived.by(() => {
 		if (filePackage) return filePackage;
 		if (tab?.kind === 'diagram') return tab.scope ? shownElement(workspace, tab.scope) : null;
-		const view =
-			tab?.kind === 'view' ? workspace.views.find((v) => v.name === tab.name) : undefined;
+		const view = tab?.kind === 'view' ? viewNamed(workspace.views, tab.name) : undefined;
 		return view ? shownElement(workspace, view.qualifiedName ?? view.name) : null;
 	});
 
@@ -326,7 +325,7 @@
 	const explorerMounted = $derived(!phone || explorerVisited);
 	const showCatalog = $derived(phone && section === 'views' && (!tab || tab.kind === 'home'));
 	const drawsView = $derived.by(() => {
-		const info = tab?.kind === 'view' && workspace.views.find((v) => v.name === tab.name);
+		const info = tab?.kind === 'view' && viewNamed(workspace.views, tab.name);
 		return !!info && ['diagram', 'faultTree', 'matrix'].includes(presentationOf(info).kind);
 	});
 	/** Diagrams, matrices and text keep the inspector's place, so they hold still when something is selected. */
@@ -410,7 +409,7 @@
 	/** Whether the open view is a report (a document to read, nothing to add to). */
 	const reportTab = $derived.by(() => {
 		if (tab?.kind !== 'view') return false;
-		const info = workspace.views.find((v) => v.name === tab.name);
+		const info = viewNamed(workspace.views, tab.name);
 		return info ? !!reportKindOf(info) : !!standardReport(tab.name);
 	});
 
@@ -693,7 +692,7 @@
 				{:else if tab.kind === 'requirements'}
 					<ViewTable name="RequirementsTable" {workspace} {ui} {engine} />
 				{:else if tab.kind === 'view'}
-					{@const info = workspace.views.find((v) => v.name === tab.name)}
+					{@const info = viewNamed(workspace.views, tab.name)}
 					{@const presentation = info ? presentationOf(info) : { kind: 'table' as const }}
 					{#if !info && !workspace.settled}
 						<!-- Just made: opened at once, shown once the model has it. -->

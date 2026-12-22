@@ -127,6 +127,9 @@ copy you are running.
 
 ### Fixes
 
+- A project with two saved views of the same name opens again (it stayed blank),
+  and each view opens as itself. The chapters of a report definition are no
+  longer listed as views when the view library is not under `libraries/`.
 - Text typed right after opening a file is checked in a second or two. Every
   key used to ask for a new diagram and new details first, and the check
   waited behind them.

@@ -194,6 +194,37 @@ export function viewFamily(view: ViewInfo): ViewFamily {
 	return 'other';
 }
 
+/** A view by the name it is opened by: its name, or its qualified name where others have the same. */
+export function viewNamed(views: readonly ViewInfo[], name: string): ViewInfo | undefined {
+	return views.find((v) => v.name === name) ?? views.find((v) => v.qualifiedName === name);
+}
+
+/**
+ * The project's saved views, each with the name to open it by. The chapters
+ * of a report's `view def` are part of the documents made from it, not views
+ * of their own.
+ */
+export function savedViews(
+	views: readonly ViewInfo[],
+	isLibrary: (path: string) => boolean
+): { info: ViewInfo; name: string }[] {
+	const inside = views.flatMap((v) =>
+		v.isUsage || !v.qualifiedName ? [] : [`${v.qualifiedName}::`]
+	);
+	return views
+		.filter(
+			(v) =>
+				v.isUsage &&
+				!v.builtin &&
+				!isLibrary(v.file) &&
+				!inside.some((def) => v.qualifiedName?.startsWith(def))
+		)
+		.map((info) => ({
+			info,
+			name: viewNamed(views, info.name) === info ? info.name : (info.qualifiedName ?? info.name)
+		}));
+}
+
 /** Views grouped by family, in the families' order, without empty groups. */
 export function groupViews<T>(
 	views: readonly T[],

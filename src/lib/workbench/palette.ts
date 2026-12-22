@@ -7,7 +7,7 @@ import { keywordOf } from '#lib/ui/kinds.ts';
 import type { ViewInfo } from '#lib/engine/types.ts';
 import type { CreateRequest, FileLayout, FileRequest, Tab } from './ui.svelte.ts';
 import { addableIn, newLabel, optionsFor, type AddKind } from './templates.ts';
-import { viewTitle } from './views.ts';
+import { savedViews, viewTitle } from './views.ts';
 
 /** A half-open `[start, end)` range of UTF-16 offsets into a string. */
 export type Range = readonly [start: number, end: number];
@@ -394,22 +394,20 @@ export function flowItems(
 /** The model's own views (saved diagrams and tables) and the standard tables. */
 export function modelViewItems(views: readonly ViewInfo[]): PaletteItem[] {
 	return (
-		views
-			// The bare view defs (`BillOfMaterials`) are made into saved views with "New view: …".
-			.filter((v) => v.isUsage && !v.builtin && !v.file.startsWith('libraries/'))
-			.map((v) => ({
-				id: `model-view:${v.qualifiedName ?? v.name}`,
-				group: 'views' as const,
-				label: viewTitle(v.name),
-				keyword: `view : ${v.definition ?? ''}`,
-				aliases: v.name,
-				kind: 'view',
-				isDefinition: false,
-				action: {
-					type: 'open' as const,
-					tab: { kind: 'view' as const, name: v.name, title: viewTitle(v.name) }
-				}
-			}))
+		// The bare view defs (`BillOfMaterials`) are made into saved views with "New view: …".
+		savedViews(views, (path) => path.startsWith('libraries/')).map(({ info: v, name }) => ({
+			id: `model-view:${v.qualifiedName ?? v.name}`,
+			group: 'views' as const,
+			label: viewTitle(v.name),
+			keyword: `view : ${v.definition ?? ''}`,
+			aliases: v.name,
+			kind: 'view',
+			isDefinition: false,
+			action: {
+				type: 'open' as const,
+				tab: { kind: 'view' as const, name, title: viewTitle(v.name) }
+			}
+		}))
 	);
 }
 

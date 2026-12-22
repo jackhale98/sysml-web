@@ -5,7 +5,9 @@ import {
 	exposedName,
 	groupViews,
 	presentationOf,
+	savedViews,
 	viewFamily,
+	viewNamed,
 	viewTitle
 } from './views.ts';
 
@@ -16,6 +18,28 @@ const view = (over: Partial<ViewInfo>): ViewInfo => ({
 	hasTable: false,
 	builtin: false,
 	...over
+});
+
+describe('savedViews', () => {
+	it('gives views of the same name a name of their own to open them by', () => {
+		const views = [
+			view({ name: 'mass', qualifiedName: 'Wing::mass' }),
+			view({ name: 'mass', qualifiedName: 'Tail::mass' }),
+			view({ name: 'parts', qualifiedName: 'Tail::parts' })
+		];
+		const saved = savedViews(views, () => false);
+		expect(saved.map((v) => v.name)).toEqual(['mass', 'Tail::mass', 'parts']);
+		for (const { name, info } of saved) expect(viewNamed(views, name)).toBe(info);
+	});
+
+	it('leaves out the chapters of a report’s view def, wherever its library is', () => {
+		const file = 'ModelViews.sysml';
+		const views = ['SystemDescription', 'SpecificationDocument'].flatMap((name) => [
+			view({ name, qualifiedName: `ModelViews::${name}`, isUsage: false, file }),
+			view({ name: 'gapsChapter', qualifiedName: `ModelViews::${name}::gapsChapter`, file })
+		]);
+		expect(savedViews(views, () => false)).toEqual([]);
+	});
 });
 
 describe('presentationOf', () => {

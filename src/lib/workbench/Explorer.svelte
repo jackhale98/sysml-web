@@ -38,7 +38,7 @@
 	import { libraryIndex, librarySearch } from '#lib/library/library.ts';
 	import type { WorkbenchUi } from './ui.svelte.ts';
 	import { elementItems, modelViewItems, rank, type PaletteItem } from './palette.ts';
-	import { groupViews, presentationOf, viewTitle } from './views.ts';
+	import { groupViews, presentationOf, savedViews, viewTitle } from './views.ts';
 	import { reportEntries, reportKindOf } from '#lib/reports/kinds.ts';
 	import FilesPanel from './files/FilesPanel.svelte';
 	import { pathTo } from '#lib/create/model.ts';
@@ -116,13 +116,12 @@
 		}
 	}
 
-	const savedViews = $derived(
-		workspace.views
-			.filter((v) => v.isUsage && !v.builtin && !isLibraryFile(v.file))
-			.map((v) => ({ info: v, presentation: presentationOf(v), report: !!reportKindOf(v) }))
+	const saved = $derived(
+		savedViews(workspace.views, isLibraryFile)
+			.map((v) => ({ ...v, presentation: presentationOf(v.info), report: !!reportKindOf(v.info) }))
 			.filter((v) => v.presentation.kind !== 'none' || v.report)
 	);
-	const viewGroups = $derived(groupViews(savedViews, (v) => v.info));
+	const viewGroups = $derived(groupViews(saved, (v) => v.info));
 	const runnableFlows = $derived(workspace.flows.filter((f) => f.runnable));
 	/** The kinds "New" lists itself; "Other element" has the rest. */
 	const NEW_KINDS: AddKind[] = ['requirement', 'part', 'package', 'part def'];
@@ -594,14 +593,14 @@
 						{#each viewGroups as g (g.id)}
 							<h3>{g.title}</h3>
 							<ul class="flat">
-								{#each g.views as v (v.info.name)}
+								{#each g.views as v (v.name)}
 									<li>
 										<button
 											type="button"
 											class="item"
 											title={v.info.doc}
 											onclick={() =>
-												ui.open({ kind: 'view', name: v.info.name, title: viewTitle(v.info.name) })}
+												ui.open({ kind: 'view', name: v.name, title: viewTitle(v.info.name) })}
 										>
 											{#if v.report}<FileText
 													size={14}

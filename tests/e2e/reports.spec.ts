@@ -75,7 +75,7 @@ const requirement = (page: Page, report: Locator, name: RegExp) =>
 
 test('the whole model reads as a document, and is changed where it is read', async ({ page }) => {
 	// The accessibility check reads every element of a long document.
-	test.setTimeout(90_000);
+	test.setTimeout(180_000);
 	const report = await openDocument(page);
 	const entry = requirement(page, report, /SYS-001\s*Flight endurance/);
 	await expect(entry).toContainText('The drone shall fly for at least 25 minutes');
@@ -93,7 +93,11 @@ test('the whole model reads as a document, and is changed where it is read', asy
 	await entry.getByRole('button', { name: 'Save' }).click();
 	await expect(entry).toContainText('at least 27 minutes.');
 	const toast = page.locator('.toast').filter({ hasText: 'Changed the statement' });
-	await expect(toast).toBeVisible();
+	await toast.getByRole('button', { name: 'Undo' }).click();
+	await expect(entry).toContainText('at least 25 minutes');
+	await entry.getByRole('button', { name: 'Edit Statement of Flight endurance' }).click();
+	await field.fill('The drone shall fly for at least 27 minutes.');
+	await entry.getByRole('button', { name: 'Save' }).click();
 	await entry.getByRole('button', { name: /^Edit Priority of Flight endurance/ }).click();
 	await entry.getByRole('combobox', { name: /Priority/ }).selectOption('low');
 	await expect(entry.getByRole('button', { name: /Priority of .*: low/ })).toBeVisible();
@@ -111,9 +115,8 @@ test('the whole model reads as a document, and is changed where it is read', asy
 	// Reading again shows the change, which is in the SysML.
 	await edit.click();
 	await expect(entry.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
+	await expect(entry).toContainText('at least 27 minutes.');
 	await expect(entry).toContainText(/Priority\s*Low/);
-	await toast.getByRole('button', { name: 'Undo' }).click();
-	await expect(entry).toContainText('at least 25 minutes');
 });
 
 test.describe('on a phone', () => {

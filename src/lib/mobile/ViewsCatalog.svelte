@@ -19,7 +19,7 @@
 	import { libraryIndex } from '#lib/library/library.ts';
 	import { isLibraryFile, type Workspace } from '#lib/project/workspace.svelte.ts';
 	import type { Tab, WorkbenchUi } from '#lib/workbench/ui.svelte.ts';
-	import { groupViews, presentationOf, viewTitle } from '#lib/workbench/views.ts';
+	import { groupViews, presentationOf, savedViews, viewTitle } from '#lib/workbench/views.ts';
 	import { reportEntries, reportKindOf } from '#lib/reports/kinds.ts';
 
 	/**
@@ -33,13 +33,12 @@
 		headingLevel = 2
 	}: { workspace: Workspace; ui: WorkbenchUi; headingLevel?: 2 | 3 } = $props();
 
-	const savedViews = $derived(
-		workspace.views
-			.filter((v) => v.isUsage && !v.builtin && !isLibraryFile(v.file))
-			.map((v) => ({ info: v, presentation: presentationOf(v), report: !!reportKindOf(v) }))
+	const saved = $derived(
+		savedViews(workspace.views, isLibraryFile)
+			.map((v) => ({ ...v, presentation: presentationOf(v.info), report: !!reportKindOf(v.info) }))
 			.filter((v) => v.presentation.kind !== 'none' || v.report)
 	);
-	const viewGroups = $derived(groupViews(savedViews, (v) => v.info));
+	const viewGroups = $derived(groupViews(saved, (v) => v.info));
 	// Saved reports are under Documents; the standard ones the project hasn't saved here.
 	const reports = $derived(reportEntries(workspace.views, isLibraryFile).filter((r) => !r.saved));
 	const packages = $derived(
@@ -140,7 +139,7 @@
 		<section>
 			{@render heading(g.title)}
 			<ul>
-				{#each g.views as v (v.info.name)}
+				{#each g.views as v (v.name)}
 					{@render row(
 						v.report
 							? FileText
@@ -150,7 +149,7 @@
 									? Grid3x3
 									: Network,
 						viewTitle(v.info.name),
-						{ kind: 'view', name: v.info.name, title: viewTitle(v.info.name) },
+						{ kind: 'view', name: v.name, title: viewTitle(v.info.name) },
 						v.report
 							? 'Document'
 							: v.presentation.kind === 'table'
