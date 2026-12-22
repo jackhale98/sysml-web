@@ -34,12 +34,15 @@
 	const uid = $props.id();
 	let list = $state<HTMLOListElement>();
 
-	// Keep the current step in view as the machine runs.
+	// Keep the current step in view in the list as the machine runs; the panel around it stays put.
 	$effect(() => {
 		void current;
 		void trace.length;
 		const el = list?.querySelector<HTMLElement>('[aria-current="step"]');
-		el?.scrollIntoView({ block: 'nearest' });
+		if (!el || !list) return;
+		const [box, row] = [list.getBoundingClientRect(), el.getBoundingClientRect()];
+		if (row.top < box.top) list.scrollTop -= box.top - row.top;
+		else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
 	});
 
 	function onkeydown(e: KeyboardEvent) {
@@ -218,6 +221,8 @@
 	}
 
 	.trace {
+		max-height: 22rem;
+		overflow-y: auto;
 		position: relative;
 		margin: 0;
 		padding: 0;

@@ -16,6 +16,7 @@
 	import {
 		WAITS,
 		explain,
+		explainText,
 		inputKind,
 		parseLiteral,
 		timeText,
@@ -367,8 +368,12 @@
 						in {timeText(step.next.due - time)}: {moves(step.next.transitions)}
 					{:else if step.transitions.length}
 						waiting: {step.transitions.map((t) => t.transition).join(', ')}
+					{:else if events.some((e) => e.ready)}
+						waiting for an event
+					{:else if events.some((e) => e.reasons.length)}
+						{explainText(events.find((e) => e.reasons.length)!.reasons[0]!)}
 					{:else}
-						nothing to take
+						nothing to do
 					{/if}
 				</small>
 			</span>
