@@ -7,7 +7,7 @@ import type { ToolkitHost } from '#lib/engine/toolkit/host.ts';
 import { loadHost } from '#lib/engine/toolkit/testing.ts';
 import type { DiagramGraph } from '#lib/engine/types.ts';
 import { buildTree, collectElements } from '#lib/project/elements.ts';
-import { hasLanes, laneLayout, laneOf, NOBODY } from './laneLayout.ts';
+import { hasLanes, LANE, laneLayout, laneOf, NOBODY } from './laneLayout.ts';
 import { layout } from './layout.ts';
 import { ownersOf } from './model.ts';
 import { performerChoices, performerOf, planPerformer } from './performerEdits.ts';
@@ -165,7 +165,7 @@ describe('the lanes', () => {
 			'Not allocated'
 		]);
 		drawn.lanes.slice(1).forEach((l, i) => {
-			expect(l.x).toBe(drawn.lanes[i]!.x + drawn.lanes[i]!.width);
+			expect(l.x).toBe(drawn.lanes[i]!.x + drawn.lanes[i]!.width - LANE.line);
 			expect([l.y, l.height]).toEqual([drawn.lanes[0]!.y, drawn.lanes[0]!.height]);
 		});
 		const lanes = laneOf(graph);

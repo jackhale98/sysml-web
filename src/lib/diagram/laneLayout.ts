@@ -10,7 +10,7 @@ import type { Boundary } from './useCaseLayout.ts';
 
 /** A generous width per character of a lane's name (13px, semibold). */
 const NAME_CHAR = 7.7;
-export const LANE = { pad: 28, title: 40, gap: 24, bottom: 24 };
+export const LANE = { line: 1.5, pad: 28, title: 40, gap: 24, bottom: 24 };
 /** The lane of steps nobody does yet. */
 export const NOBODY = 'lane:';
 const NOBODY_LABEL = 'Not allocated';
@@ -101,7 +101,8 @@ export function laneLayout(
 			width,
 			height: bottom - top + LANE.title + LANE.bottom
 		});
-		x += width;
+		// Neighbours share the line between them.
+		x += width - LANE.line;
 	}
 	const nodes = plain.nodes.map((n) => at.get(n.node.id)!);
 	return { nodes, lanes, routes: routesBetween(graph, at, lanes) };
