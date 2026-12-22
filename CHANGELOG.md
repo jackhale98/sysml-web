@@ -104,6 +104,13 @@ copy you are running.
 
 ### Fixes
 
+- Text typed right after opening a file is checked in a second or two. Every
+  key used to ask for a new diagram and new details first, and the check
+  waited behind them.
+- A new project opens at once instead of after several seconds.
+- A diagram keeps its zoom when an edit opens the details beside it, and the
+  search opens when asked for right after another window closes.
+- Search puts a name typed in full first, commands included.
 - Removing a satisfy, verify, allocation, connection, part or specialization
   removes exactly that one, also when other elements have the same name.
 - An edit made right after typing waits for the model to be read, or asks you
