@@ -79,6 +79,9 @@ scripts/fetch-conformance.sh            # first: the OMG corpora into .cache/con
 npm run assess:conformance              # then the conformance runner (docs/assessment/01-language.md)
 ```
 
+The landing page shows pictures of the app. When the workbench's look changes,
+take them again: `scripts/landing-pictures.mjs` says how.
+
 The OMG pilot implementation and SysON can check Tessera's output; they need
 Java and Docker ([docs/interop-tools.md](docs/interop-tools.md)).
 

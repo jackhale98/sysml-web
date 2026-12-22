@@ -13,34 +13,49 @@ async function expectAccessible(page: Page) {
 	expect(violations).toEqual([]);
 }
 
-test('the sections lead with text and diagrams, then yours, then analysis', async ({ page }) => {
+test('says what it does, shows it, and links to each place it names', async ({ page }) => {
 	await page.goto('/');
-	const headings = page.locator('main h2');
-	await expect(headings).toHaveText([
-		'Two ways in. One model.',
-		'Plain SysML v2, in your own repository.',
-		'Ask the model, not a spreadsheet.',
-		'The work you already do, as live model views.',
-		'Learn the language by using it.',
-		'Open a model in seconds.'
-	]);
-	for (const name of ['How it works', 'Yours', 'Analysis', 'Get started']) {
-		const link = page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name });
-		const target = await link.getAttribute('href');
-		await expect(page.locator(target!)).toHaveCount(1);
-	}
-	const analysis = page.getByRole('region', { name: 'Ask the model, not a spreadsheet.' });
+	await expect(page.locator('main h2')).toHaveText(['What it does', 'Get started']);
+	const site = page.getByRole('navigation', { name: 'Site' });
+	for (const [name, path] of [
+		['Projects', /\/projects$/],
+		['Help', /\/help$/]
+	] as const)
+		await expect(site.getByRole('link', { name })).toHaveAttribute('href', path);
+	const features = page.getByRole('region', { name: 'What it does' });
 	for (const name of [
-		'Checks and budgets',
+		'Diagrams',
+		'Requirements',
+		'Interfaces',
+		'Budgets',
 		'Trade studies',
-		'Simulate state machines',
-		'Risk analysis',
-		'Dependency matrices',
-		'Reports and exports'
+		'Simulation',
+		'Risk',
+		'Reports'
 	])
-		await expect(analysis.getByRole('heading', { name, level: 3 })).toBeVisible();
+		await expect(features.getByRole('term').filter({ hasText: name })).toBeVisible();
 	// Nothing on offer is "coming soon".
 	await expect(page.getByText('Coming soon')).toHaveCount(0);
+});
+
+test('shows the app in the theme of the page, on a computer and on a phone', async ({ page }) => {
+	for (const [scheme, width, file] of [
+		['light', 1280, 'desk-light'],
+		['dark', 1280, 'desk-dark'],
+		['light', 390, 'phone-light'],
+		['dark', 390, 'phone-dark']
+	] as const) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.emulateMedia({ colorScheme: scheme });
+		await page.goto('/');
+		const picture = page.getByRole('img', { name: /^A small drone model/ });
+		await expect(picture).toHaveCount(1);
+		await expect
+			.poll(() =>
+				picture.evaluate((img: HTMLImageElement) => (img.naturalWidth ? img.currentSrc : ''))
+			)
+			.toContain(file);
+	}
 });
 
 test('every way to start goes where it says', async ({ page }) => {

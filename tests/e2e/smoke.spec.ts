@@ -25,9 +25,7 @@ async function openFile(page: Page, name: RegExp) {
 
 test('landing page introduces the product and opens the demo', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1 })).toContainText(
-		'Write it. Draw it. Understand it.'
-	);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('SysML v2 in text and diagrams');
 	await expectAccessible(page);
 	await page.getByRole('link', { name: 'Try the demo' }).click();
 	await expect(page).toHaveURL(/\/p\/demo$/);
