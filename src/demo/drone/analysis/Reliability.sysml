@@ -11,6 +11,7 @@ package DroneReliability {
 
     private import SI::*;
     private import ModelingMetadata::*;
+    private import RequirementDerivation::*;
     private import Reliability::*;
     private import DroneArchitecture::drone;
 
@@ -19,6 +20,11 @@ package DroneReliability {
              * so that an operator flying 5 hours a day sees fewer than one failure a year. */
         @StatusInfo { status = StatusKind::open; owner = "L. Moreau"; }
         :>> minimumMtbf = 2000 [h];
+    }
+
+    #derivation connection {
+        end #original ::> StakeholderNeeds::'Parcel delivery';
+        end #derive ::> 'Drone reliability';
     }
 
     satisfy 'Drone reliability' by drone;

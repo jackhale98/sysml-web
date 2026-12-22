@@ -12,8 +12,9 @@ package DroneFaultTree {
      *   - The power distribution board feeds both the rotors and the flight controller, so its
      *     failure appears under both: one event with two connections (a repeated event),
      *     counted once.
-     * Probabilities are per delivery flight (exposureTime, 30 minutes), from each event's
-     * failure rate (p = 1 - e^(-failure rate x time)) or as given. The diagram and the tables
+     * Probabilities are per flight (exposureTime, 30 minutes: a little more than the drone's
+     * endurance, so no flight is longer), from each event's failure rate
+     * (p = 1 - e^(-failure rate x time)) or as given. The diagram and the tables
      * are the views droneFallsTree, faultTreeSummary, droneFallsCutSets and droneFallsImportance
      * (views/Views.sysml).
      */

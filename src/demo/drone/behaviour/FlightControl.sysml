@@ -11,6 +11,7 @@ package FlightControl {
     private import DroneInterfaces::*;
 
     // Events the flight controller raises itself; operator commands are in DroneInterfaces.
+    item def MissionDone { doc /* The parcel is delivered, or stays on board: time to fly home. */ }
     item def LinkLost { doc /* No command has arrived from the ground station for 3 s. */ }
     item def FaultDetected { doc /* A rotor, a sensor or the battery reported a fault. */ }
     item def ArrivedHome { doc /* The drone is above the depot landing pad. */ }
@@ -23,8 +24,8 @@ package FlightControl {
          * runs down, and back on the landing pad it charges until the drone can fly again.
          */
         in attribute preflightChecksPassed : Boolean;
-        attribute stateOfCharge : Real = 1.0 { doc /* Battery charge left: 0 is empty, 1 is full. */ }
-        attribute returnThreshold : Real = 0.3 { doc /* Charge needed to fly home plus a 20 % reserve. */ }
+        attribute stateOfCharge : Real := 1.0 { doc /* Battery charge left: 0 is empty, 1 is full. */ }
+        attribute returnThreshold : Real = 0.35 { doc /* Charge needed to fly home (3 km, 15 %) plus a 20 % reserve. */ }
         attribute readyCharge : Real = 0.95 { doc /* Charge at which charging stops and the drone is ready. */ }
 
         entry; then idle;
@@ -52,6 +53,7 @@ package FlightControl {
         transition disarm first armed accept DisarmCommand then idle;
         transition takeOff first armed accept TakeOffCommand then flying;
 
+        transition missionDone first flying accept MissionDone then returningHome;
         transition commandedReturn first flying accept ReturnHomeCommand then returningHome;
         transition linkLost first flying accept LinkLost then returningHome;
         transition lowBattery first flying accept when stateOfCharge < returnThreshold then returningHome;

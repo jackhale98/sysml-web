@@ -188,7 +188,7 @@ describe('general view', () => {
 
 	it('draws the view usages of a package with what they expose', () => {
 		const tk = toolkit('general', 'DroneViews');
-		expect(tk.nodes).toHaveLength(36);
+		expect(tk.nodes).toHaveLength(38);
 		expect(node(tk, 'componentCatalogue')).toMatchObject({
 			label: 'componentCatalogue : GeneralView',
 			stereotype: '<<view>>',
@@ -213,8 +213,9 @@ describe('general view', () => {
 		// the drone's variation defs (`BatteryOption`, `RadioOption`) and the variability matrix;
 		// the uncertainty library's distributions (five attribute defs and an enum def);
 		// GroundLink's console (a part def and two item defs); and the reliability and fault
-		// tree libraries' 3 and 13.
-		expect(definitions).toHaveLength(147);
+		// tree libraries' 3 and 13. `ComponentRequirement`, the `Safety` marker and the
+		// flight controller's `MissionDone`.
+		expect(definitions).toHaveLength(150);
 		expect(ids(tk)).toEqual(definitions);
 		expect(edges(tk, 'specialization')).toEqual([
 			'Airframe -specialization-> Component',
@@ -223,6 +224,7 @@ describe('general view', () => {
 			'Battery -specialization-> Component',
 			'BatteryOption -specialization-> Battery',
 			'Camera -specialization-> Component',
+			'ComponentRequirement -specialization-> EngineeringRequirement',
 			'ConditioningEvent -specialization-> BasicEvent',
 			'Console -specialization-> GroundStation',
 			'DesignFmeaWorksheet -specialization-> FmeaWorksheet',
@@ -398,7 +400,7 @@ describe('state transition view', () => {
 			'landing',
 			'returningHome'
 		]);
-		expect(tk.edges).toHaveLength(17);
+		expect(tk.edges).toHaveLength(18);
 		expect(edges(tk)).toEqual(
 			expect.arrayContaining([
 				'__initial__ -transition-> idle',
@@ -483,6 +485,7 @@ describe('requirement views', () => {
 			"'Safe hand-over'",
 			"'Safe operation'",
 			"'Wind tolerance'",
+			'ComponentRequirement',
 			'DroneRequirement',
 			'EngineeringRequirement',
 			'ReliabilityRequirement',
@@ -498,13 +501,13 @@ describe('requirement views', () => {
 			"batteryManagementSystem -satisfy-> 'Battery thermal protection' (<<satisfy>>)",
 			"drone -satisfy-> 'Drone reliability' (<<satisfy>>)",
 			"drone -satisfy-> 'Flight endurance' (<<satisfy>>)",
+			"drone -satisfy-> 'Geofencing' (<<satisfy>>)",
 			"drone -satisfy-> 'Maximum take-off mass' (<<satisfy>>)",
 			"drone -satisfy-> 'Payload capacity' (<<satisfy>>)",
+			"drone -satisfy-> 'Return to home' (<<satisfy>>)",
+			"drone -satisfy-> 'Wind tolerance' (<<satisfy>>)",
 			"dropZoneScan -satisfy-> 'Drop-zone clearance check' (<<satisfy>>)",
 			"fitPropellerGuards -satisfy-> 'Propeller guards' (<<satisfy>>)",
-			"flightController -satisfy-> 'Geofencing' (<<satisfy>>)",
-			"flightController -satisfy-> 'Return to home' (<<satisfy>>)",
-			"flightController -satisfy-> 'Wind tolerance' (<<satisfy>>)",
 			"navigationIntegrityMonitor -satisfy-> 'Navigation integrity monitoring' (<<satisfy>>)",
 			"payloadRelease -satisfy-> 'Controlled parcel release' (<<satisfy>>)",
 			"payloadRelease -satisfy-> 'Release height interlock' (<<satisfy>>)",
@@ -524,10 +527,12 @@ describe('requirement views', () => {
 			"massAndPayloadCheck -verify-> 'Payload capacity' (<<verify>>)",
 			"propellerGuardInspection -verify-> 'Propeller guards' (<<verify>>)",
 			"releaseInterlockTest -verify-> 'Release height interlock' (<<verify>>)",
+			"reliabilityAnalysis -verify-> 'Drone reliability' (<<verify>>)",
 			"rotorFailureTest -verify-> 'Rotor health monitoring' (<<verify>>)",
 			"windHoldTest -verify-> 'Wind tolerance' (<<verify>>)"
 		]);
-		expect(edges(tk, 'dependency')).toHaveLength(11);
+		// Every derived requirement to its need, the reliability target's among them.
+		expect(edges(tk, 'dependency')).toHaveLength(12);
 	});
 
 	it('marks requirements nothing satisfies or verifies on the trace view', () => {
@@ -539,7 +544,7 @@ describe('requirement views', () => {
 		expect(status("'Acoustic noise'")).toEqual(['UNSATISFIED', 'UNVERIFIED']);
 		expect(status("'Flight endurance'")).toEqual([]);
 		expect(edges(tk, 'satisfy')).toHaveLength(17);
-		expect(edges(tk, 'verify')).toHaveLength(13);
+		expect(edges(tk, 'verify')).toHaveLength(14);
 	});
 });
 

@@ -29,7 +29,7 @@ package DroneComponents {
     // Each definition below specializes Component (:>) and gives its mass a value (:>> redefines it).
 
     part def Airframe :> Component {
-        doc /* Carbon-fibre body with four folding arms and the landing gear. */
+        doc /* Carbon-fibre body with four folding arms, propeller guards and the landing gear. */
         attribute :>> mass = 650 [g];
         attribute diagonal :> length = 650 [mm] { doc /* Motor-to-motor distance across the frame. */ }
         attribute :>> failureRate = 2000 [FIT];
@@ -147,7 +147,7 @@ package DroneComponents {
         doc /* Radio modem: passes commands from the ground station to the flight controller,
              * and telemetry back. */
         attribute :>> mass default 30 [g];  // defaults: another radio can have its own (see DroneConfigurations)
-        attribute :>> powerDraw default 4 [W] { doc /* Transmitting telemetry once a second. */ }
+        attribute :>> powerDraw default 4 [W] { doc /* Transmitting telemetry. */ }
         attribute range :> distance default 8 [km];
         attribute :>> failureRate = 3000 [FIT];
         port airLink : ~CommandLinkPort;        // towards the ground station

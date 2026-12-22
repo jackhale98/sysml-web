@@ -135,7 +135,7 @@ describe('on the demo', { timeout: 60_000 }, () => {
 		// The mitigation that implements a line's control counts, though the line doesn't name it.
 		expect(sheet.rowInfo?.[at('drone::rotors::motor')]?.mitigations?.[0]).toMatchObject({
 			name: 'rotorHealthMonitor',
-			status: 'verified',
+			status: 'completed',
 			named: false
 		});
 		const reduction = await render(workspace, 'riskReduction');
@@ -163,7 +163,7 @@ describe('on the demo', { timeout: 60_000 }, () => {
 			'RC-001 Battery thermal protection',
 			'verified',
 			'batteryManagementSystem',
-			'verified'
+			'completed'
 		]);
 		// Every line assessed before its controls is lower now, or as low.
 		for (const r of reduction.rows) expect(Number(r[3]), r[1]).toBeLessThanOrEqual(Number(r[2]));
@@ -234,7 +234,7 @@ describe('on the demo', { timeout: 60_000 }, () => {
 		expect(log.rows.find((r) => r[0] === 'uncontrolledDescent')?.join()).toContain('RC-008');
 		const lines = host.fmeaLines(workspace.sourceFiles(), motorId(workspace));
 		expect(lines[0]!.mitigations.map((m) => `${m.name} ${m.status}`)).toEqual([
-			'rotorHealthMonitor verified',
+			'rotorHealthMonitor completed',
 			'currentLimiter proposed'
 		]);
 	});

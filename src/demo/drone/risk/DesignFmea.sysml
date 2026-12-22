@@ -50,7 +50,7 @@ package DroneFmea {
         :>> description = "The drone flies into controlled airspace or over property it may not cross.";
     }
     occurrence handOverWithRotorsTurning : HazardousSituation {
-        :>> description = "The recipient reaches for the parcel before the rotors have stopped.";
+        :>> description = "The recipient reaches for the parcel while the drone hovers just above it.";
     }
     occurrence parcelOverPeople : HazardousSituation {
         :>> description = "The parcel comes loose above a person at the drop zone.";
@@ -96,7 +96,7 @@ package DroneFmea {
 
     requirement <'RC-002'> 'Rotor health monitoring' : RiskControl {
         doc /* The flight controller shall monitor the speed and current of every rotor and
-             * land at once when one does not follow its command. */
+             * land at once when one does not follow its command for 0.2 s. */
         :>> hierarchy = ControlHierarchy::protectiveMeasure;
         :>> rationale = "A quadcopter cannot stay up on three rotors, so early detection limits the fall.";
         ref :>> hazard = uncontrolledDescent;
@@ -112,8 +112,8 @@ package DroneFmea {
 
     requirement <'RC-004'> 'Propeller guards' : RiskControl {
         doc /* Each propeller shall turn inside a guard that a finger cannot reach through. */
-        :>> hierarchy = ControlHierarchy::inherentSafety;
-        :>> rationale = "Removes the hazard at the hand-over instead of relying on people keeping clear.";
+        :>> hierarchy = ControlHierarchy::protectiveMeasure;
+        :>> rationale = "Keeps hands off the blades instead of relying on people keeping clear.";
         ref :>> hazard = propellerContact;
     }
 
@@ -126,16 +126,16 @@ package DroneFmea {
     }
 
     requirement <'RC-006'> 'Hand-over warnings' : RiskControl {
-        doc /* The drone shall carry a warning label and sound a tone until its rotors have
-             * stopped, and the operator manual shall tell recipients to wait for the tone to end. */
+        doc /* The drone shall carry a warning label and sound a tone while its rotors turn near
+             * the ground, and the operator manual shall tell recipients to wait for the tone to end. */
         :>> hierarchy = ControlHierarchy::informationForSafety;
         :>> rationale = "Guards make contact unlikely; people still need to know when it is safe to approach.";
         ref :>> hazard = propellerContact;
     }
 
     requirement <'RC-007'> 'Drop-zone clearance check' : RiskControl {
-        doc /* Before lowering the parcel, the drone shall check with its camera that nobody is
-             * within 3 m of the drop point, and hold until the area is clear. */
+        doc /* Before releasing the parcel, the drone shall check with its camera that nobody is
+             * within 3 m of the drop point, and keep the parcel on board unless the area is clear. */
         :>> hierarchy = ControlHierarchy::protectiveMeasure;
         :>> rationale = "The interlock keeps the hook shut at height; this keeps the parcel away from people below.";
         ref :>> hazard = payloadDrop;
@@ -146,13 +146,13 @@ package DroneFmea {
     action batteryManagementSystem : Mitigation {
         doc /* Integrate a battery management system with cell monitoring and a power cut-off. */
         :>> kind = MitigationKind::prevention;
-        :>> status = MitigationStatus::verified;
+        :>> status = MitigationStatus::completed;
         :>> owner = "L. Moreau";
     }
     action rotorHealthMonitor : Mitigation {
         doc /* Add rotor speed and current checks to the flight controller software. */
         :>> kind = MitigationKind::detection;
-        :>> status = MitigationStatus::verified;
+        :>> status = MitigationStatus::completed;
         :>> owner = "R. Tanaka";
     }
     action navigationIntegrityMonitor : Mitigation {
@@ -164,8 +164,8 @@ package DroneFmea {
     action fitPropellerGuards : Mitigation {
         doc /* Fit ducted guards to the four rotor arms. */
         :>> kind = MitigationKind::prevention;
-        :>> status = MitigationStatus::verified;
-        :>> owner = "S. Okafor";
+        :>> status = MitigationStatus::completed;
+        :>> owner = "J. Hale";
     }
     action warningLabelsAndTone : Mitigation {
         doc /* Add the hand-over label, the rotors-turning tone and the recipient's section of the manual. */
@@ -174,7 +174,7 @@ package DroneFmea {
         :>> owner = "J. Hale";
     }
     action dropZoneScan : Mitigation {
-        doc /* Detect people in the camera image of the drop zone, and hold the descent until it is clear. */
+        doc /* Detect people in the camera image of the drop zone, and keep the latch shut unless it is clear. */
         :>> kind = MitigationKind::detection;
         :>> status = MitigationStatus::inProgress;
         :>> owner = "R. Tanaka";
@@ -230,7 +230,7 @@ package DroneFmea {
         category = RiskCategory::design;
         severity = 6; likelihood = 3; detection = 4;
         initialSeverity = 6; initialLikelihood = 7; initialDetection = 8;
-        preventionControls = "Rotors stop 2 s after touchdown";
+        preventionControls = "The drone climbs away as soon as the parcel is released";
         hazard = propellerContact;
         riskControls = ('RC-004', 'RC-006');
     }
@@ -262,8 +262,8 @@ package DroneFmea {
         effect = "The operator cannot command the drone; it relies on return-to-home";
         category = RiskCategory::design;
         severity = 6; likelihood = 5; detection = 2;
+        detectionControls = "No command for 3 s starts the return to home (SYS-008)";
         hazard = flyAway;
-        riskControls = 'RC-003';
     }
 
     @Fmea about drone::payloadRelease {
