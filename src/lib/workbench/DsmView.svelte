@@ -305,9 +305,9 @@
 </script>
 
 {#snippet mark(kind: DependencyKind, count = 1)}
-	<span class="mark k-{kind}" aria-hidden="true"
-		>{KIND_WORDS[kind].mark}{#if count > 1}<small>{count}</small>{/if}</span
-	>
+	<span class="mark k-{kind}" aria-hidden="true">
+		{KIND_WORDS[kind].mark}{#if count > 1}<small>{count}</small>{/if}
+	</span>
 {/snippet}
 
 {#snippet cellDetail(row: number, column: number)}
@@ -319,9 +319,9 @@
 		<p class="detail-head">
 			<strong>{itemPathLabel(m, row)}</strong>
 			{#if item.type}<span class="muted">{item.type}</span>{/if}
-			<span class="muted"
-				>· leads to {links?.out[row]?.size ?? 0} · comes from {links?.in[row]?.size ?? 0}</span
-			>
+			<span class="muted">
+				· leads to {links?.out[row]?.size ?? 0} · comes from {links?.in[row]?.size ?? 0}
+			</span>
 		</p>
 		{#if outside.length}
 			<p class="muted outside">
@@ -343,8 +343,9 @@
 				class="small"
 				aria-pressed={impactFrom === row}
 				onclick={() => toggleImpact(row)}
-				><Zap size={13} aria-hidden="true" /> What a change affects</button
 			>
+				<Zap size={13} aria-hidden="true" /> What a change affects
+			</button>
 		</div>
 	{:else if here.length}
 		<p class="detail-head">
@@ -355,19 +356,19 @@
 				{@const items = passes(link, row)}
 				<li>
 					{@render mark(link.kind)}
-					<span
-						>{linkSentence(m, link, row)}{#if link.kind === 'connection' && items.length}; carries {items
+					<span>
+						{linkSentence(m, link, row)}{#if link.kind === 'connection' && items.length}; carries {items
 								.join(', ')
-								.toLowerCase()}{/if}.</span
-					>
+								.toLowerCase()}{/if}.
+					</span>
 					{#if link.kind === 'connection' && !link.definition}
-						<span class="flag"
-							><TriangleAlert size={12} aria-hidden="true" /> No interface definition</span
-						>
+						<span class="flag">
+							<TriangleAlert size={12} aria-hidden="true" /> No interface definition
+						</span>
 					{/if}
-					<button type="button" class="small" onclick={() => showLink(link)}
-						><FileCode size={13} aria-hidden="true" /> Show in SysML</button
-					>
+					<button type="button" class="small" onclick={() => showLink(link)}>
+						<FileCode size={13} aria-hidden="true" /> Show in SysML
+					</button>
 				</li>
 			{/each}
 		</ul>
@@ -386,8 +387,9 @@
 						type="button"
 						class="small primary"
 						onclick={(e) => connect(row, column, e.currentTarget as HTMLElement)}
-						><Cable size={13} aria-hidden="true" /> Connect them…</button
 					>
+						<Cable size={13} aria-hidden="true" /> Connect them…
+					</button>
 				</div>
 			{:else}
 				<p class="muted">Select to connect them.</p>
@@ -410,19 +412,24 @@
 					aria-pressed={on}
 					disabled={on && kinds.length === 1}
 					title={on && kinds.length === 1 ? 'At least one kind of link counts' : undefined}
-					onclick={() => toggleKind(kind)}>{@render mark(kind)} {KIND_WORDS[kind].label}</button
+					onclick={() => toggleKind(kind)}
 				>
+					{@render mark(kind)}
+					{KIND_WORDS[kind].label}
+				</button>
 			{/each}
 		</div>
 		<div class="segmented" role="group" aria-label="Order">
-			<button type="button" aria-pressed={order === 'model'} onclick={() => setOrder('model')}
-				>Model order</button
-			>
+			<button type="button" aria-pressed={order === 'model'} onclick={() => setOrder('model')}>
+				Model order
+			</button>
 			<button
 				type="button"
 				aria-pressed={order === 'clustered'}
-				onclick={() => setOrder('clustered')}>Suggested modules</button
+				onclick={() => setOrder('clustered')}
 			>
+				Suggested modules
+			</button>
 		</div>
 	{/if}
 {/snippet}
@@ -436,11 +443,11 @@
 				<div>
 					<h2>{title}</h2>
 					<p class="keyword">
-						<code
-							>{info?.isUsage
+						<code>
+							{info?.isUsage
 								? `view ${info.name} : ${info.definition ?? ''}`
-								: `view def ${info?.name ?? name}`}</code
-						>
+								: `view def ${info?.name ?? name}`}
+						</code>
 					</p>
 				</div>
 				{#if info && !info.builtin}
@@ -461,23 +468,24 @@
 							onclick={() => (settingsOpen = true)}
 						>
 							<SlidersHorizontal size={16} aria-hidden="true" />
-							<span
-								>Counts {listWords(kinds.map((k) => KIND_WORDS[k].label.toLowerCase()))} · {order ===
+							<span>
+								Counts {listWords(kinds.map((k) => KIND_WORDS[k].label.toLowerCase()))} · {order ===
 								'clustered'
 									? 'suggested modules'
-									: 'model order'}</span
-							>
+									: 'model order'}
+							</span>
 						</button>
 						<div class="segmented" role="group" aria-label="Show as">
 							<button
 								type="button"
 								aria-pressed={!gridOnPhone}
 								onclick={() => (gridOnPhone = false)}
-								><List size={14} aria-hidden="true" /> List</button
 							>
-							<button type="button" aria-pressed={gridOnPhone} onclick={() => (gridOnPhone = true)}
-								><Grid3x3 size={14} aria-hidden="true" /> Grid</button
-							>
+								<List size={14} aria-hidden="true" /> List
+							</button>
+							<button type="button" aria-pressed={gridOnPhone} onclick={() => (gridOnPhone = true)}>
+								<Grid3x3 size={14} aria-hidden="true" /> Grid
+							</button>
 						</div>
 					{:else}
 						{@render settings()}
@@ -494,11 +502,12 @@
 					<strong>{counted.length}</strong>
 					{counted.length === 1 ? 'link' : 'links'}{#if flags.unlinked.length}<span
 							class="pill warn"
-							><TriangleAlert size={12} aria-hidden="true" />{flags.unlinked.length} with no links</span
-						>{/if}{#if flags.untyped.length}<span class="pill warn"
-							><TriangleAlert size={12} aria-hidden="true" />{flags.untyped.length}
-							{flags.untyped.length === 1 ? 'connection' : 'connections'} with no interface definition</span
-						>{/if}
+						>
+							<TriangleAlert size={12} aria-hidden="true" />{flags.unlinked.length} with no links
+						</span>{/if}{#if flags.untyped.length}<span class="pill warn">
+							<TriangleAlert size={12} aria-hidden="true" />{flags.untyped.length}
+							{flags.untyped.length === 1 ? 'connection' : 'connections'} with no interface definition
+						</span>{/if}
 				</p>
 				{#if info && !editable}
 					<p class="muted">
@@ -516,11 +525,11 @@
 							may affect <strong>{impact.size} of {matrix.items.length - 1}</strong>
 							{noun[1]}: {direct} directly, {impact.size - direct} through others.
 						</p>
-						<button type="button" class="small" onclick={() => (impactFrom = null)}
-							><X size={14} aria-hidden="true" /> Clear<span class="visually-hidden">
-								what a change affects</span
-							></button
-						>
+						<button type="button" class="small" onclick={() => (impactFrom = null)}>
+							<X size={14} aria-hidden="true" /> Clear<span class="visually-hidden">
+								what a change affects
+							</span>
+						</button>
 					</div>
 				{/if}
 				{#if matrix.warnings.length}
@@ -658,8 +667,9 @@
 						>
 							<Plus size={15} aria-hidden="true" />
 							<span>{itemPathLabel(matrix, i)}</span>
-							{#if cells.get(`${connectFrom}:${i}`)?.length}<span class="muted">linked already</span
-								>{/if}
+							{#if cells.get(`${connectFrom}:${i}`)?.length}<span class="muted">
+									linked already
+								</span>{/if}
 						</button>
 					</li>
 				{/if}

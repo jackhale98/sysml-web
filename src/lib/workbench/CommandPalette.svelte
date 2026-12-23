@@ -265,8 +265,9 @@
 				{onkeydown}
 			/>
 			<button type="button" class="esc" title="Close" onclick={close}>
-				<span class="esc-key"><kbd>Esc</kbd><span class="visually-hidden"> to close</span></span
-				><span class="cancel">Cancel</span>
+				<span class="esc-key">
+					<kbd>Esc</kbd><span class="visually-hidden"> to close</span>
+				</span><span class="cancel">Cancel</span>
 			</button>
 		</div>
 
@@ -311,8 +312,9 @@
 								{#if item.keyword || item.detail}
 									<span class="meta">
 										{#if item.keyword}
-											<span class="keyword">{@render highlight(item.keyword, ranges?.keyword)}</span
-											>
+											<span class="keyword">
+												{@render highlight(item.keyword, ranges?.keyword)}
+											</span>
 										{/if}
 										{#if item.detail}<span class="detail">{item.detail}</span>{/if}
 									</span>

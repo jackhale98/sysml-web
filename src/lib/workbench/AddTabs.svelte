@@ -34,8 +34,10 @@
 			aria-controls="{uid}-panel"
 			tabindex={mode === t.id ? 0 : -1}
 			{onkeydown}
-			onclick={() => (mode = t.id)}>{t.label}</button
+			onclick={() => (mode = t.id)}
 		>
+			{t.label}
+		</button>
 	{/each}
 </div>
 <div role="tabpanel" id="{uid}-panel" aria-labelledby="{uid}-{mode}">

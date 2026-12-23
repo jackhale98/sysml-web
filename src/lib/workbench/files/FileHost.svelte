@@ -216,8 +216,9 @@
 				<div class="report" aria-live="polite">
 					{#if usedByViews.length}
 						<p class="warning" role="note">
-							<strong>{usedByViews.length === 1 ? 'A view uses' : 'Views use'} this library.</strong
-							>
+							<strong>
+								{usedByViews.length === 1 ? 'A view uses' : 'Views use'} this library.
+							</strong>
 							{viewList} would stop showing.
 						</p>
 					{/if}

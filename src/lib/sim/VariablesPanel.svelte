@@ -80,13 +80,9 @@
 								{#if v.type}<span class="type">{v.type}</span>{/if}
 								{#if v.direction}<span class="dir">{v.direction}</span>{/if}
 								{#if kind === 'boolean'}
-									<span class="switch-text"
-										>{value === null || value === undefined
-											? 'unset'
-											: value
-												? 'true'
-												: 'false'}</span
-									>
+									<span class="switch-text">
+										{value === null || value === undefined ? 'unset' : value ? 'true' : 'false'}
+									</span>
 								{/if}
 							</span>
 						{/if}
@@ -163,15 +159,15 @@
 								<span class="use-kind">{use.kind === 'when' ? 'when' : 'if'}</span>
 								{use.name}
 								{#if state}<span class="dot" aria-hidden="true"></span>{/if}
-								<span class="visually-hidden"
-									>: {use.expression}{state === 'ready'
+								<span class="visually-hidden">
+									: {use.expression}{state === 'ready'
 										? ', ready now'
 										: state === 'waiting'
 											? ', waiting for its time'
 											: state === 'blocked'
 												? ', blocked now'
-												: ''}</span
-								>
+												: ''}
+								</span>
 							</button>
 						{/each}
 					</div>

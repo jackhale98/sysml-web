@@ -33,64 +33,64 @@
 	role="img"
 	aria-label={label}
 >
-	<g class="tx-spin"
-		><g class="tx-it"
-			><polygon
+	<g class="tx-spin">
+		<g class="tx-it">
+			<polygon
 				points="32.00,7.30 52.27,19.00 32.00,30.70 11.73,19.00"
 				fill="currentColor"
 				stroke="currentColor"
 				stroke-width="1.4"
 				stroke-linejoin="round"
-			/></g
-		><g class="tx-il"
-			><polygon
+			/>
+		</g><g class="tx-il">
+			<polygon
 				points="10.61,20.95 30.87,32.65 30.87,56.05 10.61,44.35"
 				fill="currentColor"
 				stroke="currentColor"
 				stroke-width="1.4"
 				stroke-linejoin="round"
 				opacity="0.62"
-			/></g
-		><g class="tx-ir"
-			><g class="tx-pop q1"
-				><polygon
+			/>
+		</g><g class="tx-ir">
+			<g class="tx-pop q1">
+				<polygon
 					points="34.04,33.18 42.35,28.38 42.35,37.97 34.04,42.77"
 					fill="currentColor"
 					stroke="currentColor"
 					stroke-width="0.9"
 					stroke-linejoin="round"
 					opacity="0.38"
-				/></g
-			><g class="tx-pop q2"
-				><polygon
+				/>
+			</g><g class="tx-pop q2">
+				<polygon
 					points="34.04,44.88 42.35,40.08 42.35,49.67 34.04,54.47"
 					fill="currentColor"
 					stroke="currentColor"
 					stroke-width="0.9"
 					stroke-linejoin="round"
 					opacity="0.38"
-				/></g
-			><g class="tx-pop q3"
-				><polygon
+				/>
+			</g><g class="tx-pop q3">
+				<polygon
 					points="44.17,39.03 52.48,34.23 52.48,43.82 44.17,48.62"
 					fill="currentColor"
 					stroke="currentColor"
 					stroke-width="0.9"
 					stroke-linejoin="round"
 					opacity="0.38"
-				/></g
-			><g class="tx-drop"
-				><g class="tx-hop"
-					><polygon
+				/>
+			</g><g class="tx-drop">
+				<g class="tx-hop">
+					<polygon
 						points="44.17,27.33 52.48,22.53 52.48,32.12 44.17,36.92"
 						style="fill:var(--tx-accent);stroke:var(--tx-accent)"
 						stroke-width="0.9"
 						stroke-linejoin="round"
-					/></g
-				></g
-			></g
-		></g
-	>
+					/>
+				</g>
+			</g>
+		</g>
+	</g>
 </svg>
 
 <style>

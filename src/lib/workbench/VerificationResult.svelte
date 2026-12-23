@@ -109,9 +109,9 @@
 	<h3 id="{uid}-heading">Result</h3>
 	{#if result}
 		<p class="verdict">
-			<Pill tone={result.verdict ? VERDICT_TONE[result.verdict] : 'warn'}
-				>{result.verdict ? VERDICT_LABEL[result.verdict] : 'Unreadable verdict'}</Pill
-			>
+			<Pill tone={result.verdict ? VERDICT_TONE[result.verdict] : 'warn'}>
+				{result.verdict ? VERDICT_LABEL[result.verdict] : 'Unreadable verdict'}
+			</Pill>
 			{#if result.date}<span>on {result.date}</span>{/if}
 			{#if result.runBy}<span>by {result.runBy}</span>{/if}
 		</p>

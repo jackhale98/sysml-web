@@ -819,11 +819,13 @@
 
 {#snippet display(kind: CellKind, value: string)}
 	{#if kind === 'flag'}
-		{#if value === '1'}<Check size={15} class="yes" /><span class="visually-hidden">yes</span
-			>{:else}<Minus size={15} class="no" /><span class="visually-hidden">no</span>{/if}
+		{#if value === '1'}<Check size={15} class="yes" /><span class="visually-hidden">
+				yes
+			</span>{:else}<Minus size={15} class="no" /><span class="visually-hidden">no</span>{/if}
 	{:else if kind === 'mark'}
-		{#if value === '' || value === '0'}<span class="visually-hidden">none</span
-			>{:else if value === '1' || value.toLowerCase() === 'x'}<span class="dot" title={value}
+		{#if value === '' || value === '0'}<span class="visually-hidden">
+				none
+			</span>{:else if value === '1' || value.toLowerCase() === 'x'}<span class="dot" title={value}
 			></span>{:else}{value}{/if}
 	{:else if kind === 'status' && value}
 		{@const state = statusLabel(value)}
@@ -835,30 +837,34 @@
 	{:else if (kind === 'verdict' || kind === 'verdictIcon') && isVerdict(value)}
 		<CheckChip status={value} compact={kind === 'verdictIcon'} />
 	{:else if kind === 'percent' && value}
-		<span class="share"
-			><span class="bar" aria-hidden="true"
-				><span style:width="{Math.round(shareOf(value) * 100)}%"></span></span
-			>{value}</span
-		>
+		<span class="share">
+			<span class="bar" aria-hidden="true">
+				<span style:width="{Math.round(shareOf(value) * 100)}%"></span>
+			</span>{value}
+		</span>
 	{:else if kind === 'quantity' && (/ \(.+\)$/.test(value) || value.includes(' – '))}
 		<!-- `0.23 kg (5.8 %)`: the part in brackets moves under the value when the table is narrow;
 		     so does a range's upper end (`3.752 – 3.808 kg (100 % within limit)`). -->
 		{@const at = / \(.+\)$/.test(value) ? value.lastIndexOf(' (') : value.length}
 		{@const main = value.slice(0, at)}
 		{@const dash = main.indexOf(' – ')}
-		{#if dash >= 0}{main.slice(0, dash)} –&#32;<span class="upto">{main.slice(dash + 3)}</span
-			>{:else}{main}{/if}{#if at < value.length}<span
+		{#if dash >= 0}{main.slice(0, dash)} –&#32;<span class="upto">
+				{main.slice(dash + 3)}
+			</span>{:else}{main}{/if}{#if at < value.length}<span
 				class="aside"
-				class:within={value.endsWith(' within limit)')}>{value.slice(at)}</span
-			>{/if}
+				class:within={value.endsWith(' within limit)')}
+			>
+				{value.slice(at)}
+			</span>{/if}
 	{:else if kind === 'trace'}
 		<TraceRefs {value} {workspace} {ui} />
 	{:else if kind === 'list' && value}
 		{#each value.split(/,\s*/) as item, i (i)}<span class="ref">{item}</span>{/each}
 	{:else if (kind === 'long' || kind === 'text') && value.includes('`')}
 		<!-- An explanation names SysML as `code`. -->
-		{#each value.split(/`([^`]+)`/) as part, i (i)}{#if i % 2}<code class="inline">{part}</code
-				>{:else}{part}{/if}{/each}
+		{#each value.split(/`([^`]+)`/) as part, i (i)}{#if i % 2}<code class="inline">
+					{part}
+				</code>{:else}{part}{/if}{/each}
 	{:else}
 		{value}
 	{/if}
@@ -867,15 +873,15 @@
 <!-- A cell's value with what the provider says about it (why it is empty, that it adds up its parts). -->
 {#snippet cell(kind: CellKind, value: string, note: string | undefined, rollup: boolean)}
 	{#if value === '' && note}
-		<span class="none" title={note}
-			>—<Info size={12} aria-hidden="true" /><span class="visually-hidden">{note}</span></span
-		>
+		<span class="none" title={note}>
+			—<Info size={12} aria-hidden="true" /><span class="visually-hidden">{note}</span>
+		</span>
 	{:else if note && rollup && kind === 'quantity'}
-		<span class="sum" title={note}
-			><span aria-hidden="true">Σ</span>{@render display(kind, value)}<span class="visually-hidden"
-				>({note})</span
-			></span
-		>
+		<span class="sum" title={note}>
+			<span aria-hidden="true">Σ</span>{@render display(kind, value)}<span class="visually-hidden">
+				({note})
+			</span>
+		</span>
 	{:else}
 		{@render display(kind, value)}
 	{/if}
@@ -917,16 +923,16 @@
 								e.stopPropagation();
 								ui.select(element.key, 'table');
 							}}
-							>{#each breakable(control.label) as part, i (i)}{#if i}<wbr
-									/>{/if}{part}{/each}</button
 						>
+							{#each breakable(control.label) as part, i (i)}{#if i}<wbr />{/if}{part}{/each}
+						</button>
 					{:else}
 						<span>{control.label}</span>
 					{/if}
-					<span class="control-state chip {levelTone('controlStatus', state)}"
-						>{#if state === 'verified'}<Check size={12} aria-hidden="true" /> Verified{:else if state === 'implemented'}Not
-							verified{:else}Not implemented{/if}</span
-					>
+					<span class="control-state chip {levelTone('controlStatus', state)}">
+						{#if state === 'verified'}<Check size={12} aria-hidden="true" /> Verified{:else if state === 'implemented'}Not
+							verified{:else}Not implemented{/if}
+					</span>
 				</li>
 			{/each}
 		</ul>
@@ -946,17 +952,18 @@
 		onclick={(e) => {
 			e.stopPropagation();
 			linkControl(cells, column);
-		}}>Not yet</button
+		}}
 	>
+		Not yet
+	</button>
 {/snippet}
 
 <!-- What is wrong with a cell's value (a rating outside its scale), after the value. -->
 {#snippet flag(problem: string | undefined)}
 	{#if problem}
-		<span class="flag" title={problem}
-			><TriangleAlert size={13} aria-hidden="true" /><span class="visually-hidden">{problem}</span
-			></span
-		>
+		<span class="flag" title={problem}>
+			<TriangleAlert size={13} aria-hidden="true" /><span class="visually-hidden">{problem}</span>
+		</span>
 	{/if}
 {/snippet}
 
@@ -1045,12 +1052,13 @@
 						onclick={() => (filtersOpen = !filtersOpen)}
 					>
 						<ListFilter size={14} aria-hidden="true" />
-						<span class="button-label">{ui.phone ? 'Sort and filter' : 'Filter'}</span
-						>{#if active.length}<span class="on-count"
-								>{active.length}<span class="visually-hidden">
-									filter{active.length === 1 ? '' : 's'} on</span
-								></span
-							>{/if}
+						<span class="button-label">
+							{ui.phone ? 'Sort and filter' : 'Filter'}
+						</span>{#if active.length}<span class="on-count">
+								{active.length}<span class="visually-hidden">
+									filter{active.length === 1 ? '' : 's'} on
+								</span>
+							</span>{/if}
 					</button>
 					{#if filtersOpen && !ui.phone}
 						<div class="columns-panel filters-panel" role="dialog" aria-label="Filter rows">
@@ -1060,11 +1068,13 @@
 									type="button"
 									class="source"
 									disabled={!filters.length}
-									onclick={() => (filters = [])}>Clear</button
+									onclick={() => (filters = [])}
 								>
-								<button type="button" class="apply" onclick={() => (filtersOpen = false)}
-									>Done</button
-								>
+									Clear
+								</button>
+								<button type="button" class="apply" onclick={() => (filtersOpen = false)}>
+									Done
+								</button>
 							</div>
 						</div>
 					{/if}
@@ -1121,9 +1131,9 @@
 						<div class="columns-panel" role="dialog" aria-label="Choose columns">
 							<ColumnChooser bind:choice={columnChoice} {heading} />
 							<div class="panel-buttons">
-								<button type="button" class="source" onclick={() => (columnsOpen = false)}
-									>Cancel</button
-								>
+								<button type="button" class="source" onclick={() => (columnsOpen = false)}>
+									Cancel
+								</button>
 								<button type="button" class="apply" onclick={applyColumns}>Apply</button>
 							</div>
 						</div>
@@ -1163,8 +1173,10 @@
 								type="button"
 								class="preset"
 								aria-pressed={isPreset(active, preset)}
-								onclick={() => togglePreset(preset)}>{preset.label}</button
+								onclick={() => togglePreset(preset)}
 							>
+								{preset.label}
+							</button>
 						{/each}
 					</div>
 				{/if}
@@ -1177,15 +1189,16 @@
 									class="filter-chip"
 									aria-label="Remove the filter {describeFilter(table, filter)}"
 									onclick={() => removeFilter(filter)}
-									>{describeFilter(table, filter)}<X size={13} aria-hidden="true" /></button
 								>
+									{describeFilter(table, filter)}<X size={13} aria-hidden="true" />
+								</button>
 							</li>
 						{/each}
 					</ul>
 					<div class="filter-actions">
-						<button type="button" class="link-button" onclick={() => (filters = [])}
-							>Clear filters</button
-						>
+						<button type="button" class="link-button" onclick={() => (filters = [])}>
+							Clear filters
+						</button>
 						{#if info && !info.builtin && active.some((f) => f.kind !== 'text')}
 							<button type="button" class="source save-view" onclick={saveReview}>
 								<BookmarkPlus size={14} aria-hidden="true" /> Save as a view
@@ -1337,22 +1350,23 @@
 											? `${row.cells[0]}: ${row.cells.slice(1, 3).filter(Boolean).join(' ')}, show in the text`
 											: undefined}
 										onclick={() => openRow(row.index)}
-										>{#if kind0 === 'verdict'}{@render display(
+									>
+										{#if kind0 === 'verdict'}{@render display(
 												kind0,
 												row.cells[0] ?? ''
-											)}{:else}{@render first(kind0, row.cells[0] ?? '')}{/if}</button
-									>
+											)}{:else}{@render first(kind0, row.cells[0] ?? '')}{/if}
+									</button>
 								{:else}
 									<strong>{row.cells[0] || '—'}</strong>
 								{/if}
-								{#if (subtitled || compact) && row.cells[1]}<span class="subtitle"
-										>{row.cells[1]}</span
-									>{/if}
-								{#if mark}<span class="review-badge {mark}"
-										>{MARK_WORDS[mark].badge}<span class="visually-hidden">
-											— {MARK_WORDS[mark].said}</span
-										></span
-									>{/if}
+								{#if (subtitled || compact) && row.cells[1]}<span class="subtitle">
+										{row.cells[1]}
+									</span>{/if}
+								{#if mark}<span class="review-badge {mark}">
+										{MARK_WORDS[mark].badge}<span class="visually-hidden">
+											— {MARK_WORDS[mark].said}
+										</span>
+									</span>{/if}
 								{#if listsRequirements}
 									<button
 										type="button"
@@ -1417,11 +1431,13 @@
 															class="cell"
 															class:problem={!!infoOf(row.index).problems?.[c]}
 															onclick={() => (editing = { row: row.index, column: c })}
-															><span class="visually-hidden">Edit {heading(column)}:</span
-															>{@render display(kind, value)}{#if !value}<span class="empty"
-																	>Add</span
-																>{/if}{@render flag(infoOf(row.index).problems?.[c])}</button
 														>
+															<span class="visually-hidden">
+																Edit {heading(column)}:
+															</span>{@render display(kind, value)}{#if !value}<span class="empty">
+																	Add
+																</span>{/if}{@render flag(infoOf(row.index).problems?.[c])}
+														</button>
 													{:else if note && (value === '' || infoOf(row.index).role === 'rollup')}
 														{value || '—'}<span class="card-note">{note}</span>
 													{:else if hazardLog && kind === 'trace' && !value}
@@ -1488,9 +1504,9 @@
 								{/if}
 							</th>
 						{/each}
-						{#if fmea}<th scope="col" class="row-actions"
-								><span class="visually-hidden">Remove</span></th
-							>{/if}
+						{#if fmea}<th scope="col" class="row-actions">
+								<span class="visually-hidden">Remove</span>
+							</th>{/if}
 					</tr>
 				</thead>
 				{#each page.sections as section (section.value)}
@@ -1544,12 +1560,14 @@
 												onclick={(e) => {
 													e.stopPropagation();
 													openRow(row.index);
-												}}>{@render first(kind, value)}</button
-											>{#if mark}<span class="review-badge {mark}"
-													>{MARK_WORDS[mark].badge}<span class="visually-hidden">
-														— {MARK_WORDS[mark].said}</span
-													></span
-												>{/if}
+												}}
+											>
+												{@render first(kind, value)}
+											</button>{#if mark}<span class="review-badge {mark}">
+													{MARK_WORDS[mark].badge}<span class="visually-hidden">
+														— {MARK_WORDS[mark].said}
+													</span>
+												</span>{/if}
 										{:else if editing?.row === row.index && editing.column === c && edit}
 											<CellEditor
 												{edit}
@@ -1567,10 +1585,13 @@
 													openRow(row.index);
 													editing = { row: row.index, column: c };
 												}}
-												><span class="visually-hidden">Edit {heading(table.columns[c] ?? '')}:</span
-												>{@render display(kind, value)}{#if !value}<span class="empty">Add</span
-													>{/if}{@render flag(problem)}</button
 											>
+												<span class="visually-hidden">
+													Edit {heading(table.columns[c] ?? '')}:
+												</span>{@render display(kind, value)}{#if !value}<span class="empty">
+														Add
+													</span>{/if}{@render flag(problem)}
+											</button>
 										{:else if hazardLog && kind === 'trace' && !value}
 											{@render controlGap(row.cells, table.columns[c] ?? '')}
 										{:else if kind === 'controls'}
@@ -1599,8 +1620,10 @@
 												onclick={(e) => {
 													e.stopPropagation();
 													void removeLine(row.index, row.cells);
-												}}><Trash2 size={14} aria-hidden="true" /></button
+												}}
 											>
+												<Trash2 size={14} aria-hidden="true" />
+											</button>
 										{/if}
 									</td>
 								{/if}
@@ -1626,8 +1649,10 @@
 				type="button"
 				class="source sheet-button"
 				disabled={!filters.length}
-				onclick={() => (filters = [])}>Clear</button
+				onclick={() => (filters = [])}
 			>
+				Clear
+			</button>
 			<button type="button" class="apply" onclick={() => (filtersOpen = false)}>Done</button>
 		{/snippet}
 	</SheetDialog>
@@ -1638,9 +1663,9 @@
 	<SheetDialog bind:open={columnsOpen} title="Choose columns">
 		<ColumnChooser bind:choice={columnChoice} {heading} />
 		{#snippet footer()}
-			<button type="button" class="source sheet-button" onclick={() => (columnsOpen = false)}
-				>Cancel</button
-			>
+			<button type="button" class="source sheet-button" onclick={() => (columnsOpen = false)}>
+				Cancel
+			</button>
 			<button type="button" class="apply" onclick={applyColumns}>Apply</button>
 		{/snippet}
 	</SheetDialog>
@@ -1661,8 +1686,9 @@
 	<p class="gist">
 		{#if at('status')}{@render display('status', at('status'))}{/if}
 		{#if at('priority')}<span>{viewTitle(at('priority'))}</span>{/if}
-		{#if missing}<span class="missing">{missing.charAt(0).toUpperCase() + missing.slice(1)}</span
-			>{/if}
+		{#if missing}<span class="missing">
+				{missing.charAt(0).toUpperCase() + missing.slice(1)}
+			</span>{/if}
 	</p>
 {/snippet}
 
@@ -1685,8 +1711,10 @@
 				onclick={() => {
 					filters = [];
 					query = '';
-				}}>Show all rows</button
+				}}
 			>
+				Show all rows
+			</button>
 		</p>
 	{/if}
 	{#if page.total > page.on}

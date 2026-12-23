@@ -36,9 +36,9 @@
 
 <section class="hero" aria-labelledby="project-title">
 	<h2 id="project-title" class="title">
-		{workspace.info?.name ?? 'Project'}{#if workspace.info?.version}<span class="version"
-				>v{workspace.info.version}</span
-			>{/if}
+		{workspace.info?.name ?? 'Project'}{#if workspace.info?.version}<span class="version">
+				v{workspace.info.version}
+			</span>{/if}
 	</h2>
 	{#if description === undefined}
 		<p class="description"><span class="skeleton"></span></p>

@@ -158,8 +158,9 @@
 					<button type="button" disabled={busy} onclick={() => pick(e)}>
 						<KindGlyph kind={e.kind} isDefinition={e.isDefinition} size={14} />
 						<span class="label">{e.label}</span>
-						{#if ctx.owners.get(e.key)}<span class="owner">in {ctx.owners.get(e.key)?.label}</span
-							>{/if}
+						{#if ctx.owners.get(e.key)}<span class="owner">
+								in {ctx.owners.get(e.key)?.label}
+							</span>{/if}
 					</button>
 				</li>
 			{/each}

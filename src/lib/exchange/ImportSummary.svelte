@@ -62,9 +62,9 @@
 	<section class="group" aria-label="Files">
 		<h3>Files <span class="count">{result.files.length}</span></h3>
 		<p class="files">
-			{#each result.files as f (f.path)}<span
-					><FileText size={13} aria-hidden="true" />{f.path}</span
-				>{/each}
+			{#each result.files as f (f.path)}<span>
+					<FileText size={13} aria-hidden="true" />{f.path}
+				</span>{/each}
 		</p>
 	</section>
 

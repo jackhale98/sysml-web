@@ -453,10 +453,10 @@
 						required
 						bind:value={address}
 					/>
-					<small
-						>The API's base address: the OMG pilot server's, or SysON's ending in
-						<code>/api/rest</code>.</small
-					>
+					<small>
+						The API's base address: the OMG pilot server's, or SysON's ending in
+						<code>/api/rest</code>.
+					</small>
 				</label>
 				<label class="xc-field" for="{uid}-token">
 					Token <span class="optional">(if the server asks for one)</span>
@@ -485,8 +485,10 @@
 									class="icon"
 									aria-label="Forget {s.url}"
 									title="Forget this server"
-									onclick={() => forget(s.url)}><Trash2 size={15} aria-hidden="true" /></button
+									onclick={() => forget(s.url)}
 								>
+									<Trash2 size={15} aria-hidden="true" />
+								</button>
 							</li>
 						{/each}
 					</ul>
@@ -531,18 +533,18 @@
 					{#if plan.matched === 0 && c.deleted.length}
 						<p class="xc-note warn" data-testid="push-unrelated">
 							<TriangleAlert size={16} aria-hidden="true" />
-							<span
-								>Nothing in {project?.name} matches this project: saving replaces all of it. Is it the
-								right project? To keep both, save as a new project there instead.</span
-							>
+							<span>
+								Nothing in {project?.name} matches this project: saving replaces all of it. Is it the
+								right project? To keep both, save as a new project there instead.
+							</span>
 						</p>
 					{:else if c.deleted.length}
 						<p class="xc-note warn">
 							<TriangleAlert size={16} aria-hidden="true" />
-							<span
-								>Elements this project doesn't have are removed from the server. Earlier commits
-								keep them.</span
-							>
+							<span>
+								Elements this project doesn't have are removed from the server. Earlier commits keep
+								them.
+							</span>
 						</p>
 					{/if}
 					<label class="xc-field" for="{uid}-message">
@@ -596,9 +598,9 @@
 						<select id="{uid}-commit" bind:value={commitId} disabled={!!busy}>
 							<option value="">{branch ? `Latest on ${branch.name}` : 'The latest version'}</option>
 							{#each commits as c (c.id)}
-								<option value={c.id}
-									>{c.description || 'Commit'} · {when(c.created)} · {shortId(c.id)}</option
-								>
+								<option value={c.id}>
+									{c.description || 'Commit'} · {when(c.created)} · {shortId(c.id)}
+								</option>
 							{/each}
 						</select>
 					</label>

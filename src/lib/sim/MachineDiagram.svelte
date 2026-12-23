@@ -424,14 +424,14 @@
 					onclick={() => onstate(s.id)}
 				>
 					{#if s.kind === 'final'}
-						<span class="visually-hidden"
-							>Final state {s.label}{leaves.has(s.id) ? ', reached' : ''}</span
-						>
+						<span class="visually-hidden">
+							Final state {s.label}{leaves.has(s.id) ? ', reached' : ''}
+						</span>
 					{:else}
-						<span class="head"
-							><span class="visually-hidden">State</span>
-							<span class="name">{s.label}</span></span
-						>
+						<span class="head">
+							<span class="visually-hidden">State</span>
+							<span class="name">{s.label}</span>
+						</span>
 						{#if s.rows.length}
 							<span class="rows">
 								{#each s.rows as r (r.keyword)}
@@ -440,8 +440,10 @@
 							</span>
 						{/if}
 						{#if leaves.has(s.id)}<span class="now" aria-hidden="true">now</span><span
-								class="visually-hidden">, current state</span
-							>{/if}
+								class="visually-hidden"
+							>
+								, current state
+							</span>{/if}
 					{/if}
 				</button>
 			{/if}
@@ -465,9 +467,9 @@
 					<span class="visually-hidden">Transition {names[e.index] ?? ''}:</span>
 					{#each e.label.lines as line, i (i)}
 						<span class="line">
-							{#each line as part, j (j)}<span class={part.part} class:spaced={j > 0}
-									>{part.text}</span
-								>{/each}
+							{#each line as part, j (j)}<span class={part.part} class:spaced={j > 0}>
+									{part.text}
+								</span>{/each}
 						</span>
 					{/each}
 					<span class="visually-hidden">{edgeSuffix(e)}</span>

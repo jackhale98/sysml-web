@@ -257,9 +257,9 @@
 							onchange={(e) => browseAs(e.currentTarget.value)}
 						>
 							{#each accounts.list as a (a.user.login)}
-								<option value={a.user.login}
-									>@{a.user.login}{a.user.name ? ` (${a.user.name})` : ''}</option
-								>
+								<option value={a.user.login}>
+									@{a.user.login}{a.user.name ? ` (${a.user.name})` : ''}
+								</option>
 							{/each}
 						</select>
 					</div>
@@ -340,9 +340,9 @@
 							<select id="{uid}-branch" bind:value={branch} disabled={!branches}>
 								{#if !branches}<option value={branch}>{branch}</option>{/if}
 								{#each branches ?? [] as b (b.name)}
-									<option value={b.name}
-										>{b.name}{b.name === selected.defaultBranch ? ' (default)' : ''}</option
-									>
+									<option value={b.name}>
+										{b.name}{b.name === selected.defaultBranch ? ' (default)' : ''}
+									</option>
 								{/each}
 							</select>
 						</div>

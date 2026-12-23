@@ -54,8 +54,9 @@
 		bind:this={opener}
 		onclick={() => (editing = true)}
 		aria-label="{value ? 'Edit' : 'Add'} {target.label} of {target.of}{value ? `: ${value}` : ''}"
-		>{value || 'Add'}</button
 	>
+		{value || 'Add'}
+	</button>
 {/if}
 
 <style>

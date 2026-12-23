@@ -44,8 +44,10 @@
 				<p>
 					<strong>{changes(risk.count)}</strong> in {prompt.name}
 					{risk.count === 1 ? 'is' : 'are'} kept on this device, but not saved to GitHub (<span
-						class="where">{risk.repo}</span
-					>, branch <span class="where">{risk.branch}</span>) yet.
+						class="where"
+					>
+						{risk.repo}
+					</span>, branch <span class="where">{risk.branch}</span>) yet.
 				</p>
 				<p class="muted">Nothing is lost if you go.</p>
 			{:else if risk.kind === 'folder'}

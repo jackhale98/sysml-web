@@ -143,9 +143,9 @@
 			<p class="path">
 				{#each owners as owner, i (owner.key)}
 					{#if i}<ChevronRight size={12} aria-hidden="true" />{/if}
-					<button type="button" class="crumb" onclick={() => ui.select(owner.key, 'inspector')}
-						>{owner.label}</button
-					>
+					<button type="button" class="crumb" onclick={() => ui.select(owner.key, 'inspector')}>
+						{owner.label}
+					</button>
 				{/each}
 			</p>
 		{/if}

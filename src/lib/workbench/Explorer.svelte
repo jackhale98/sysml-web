@@ -472,12 +472,12 @@
 <nav bind:this={pane} class="explorer" class:phone={ui.phone} aria-label="Explorer">
 	<div class="head">
 		<div class="tabs" role="tablist" aria-label="Explorer mode">
-			<button role="tab" aria-selected={mode === 'model'} onclick={() => (mode = 'model')}
-				>Model</button
-			>
-			<button role="tab" aria-selected={mode === 'files'} onclick={() => (mode = 'files')}
-				>Files</button
-			>
+			<button role="tab" aria-selected={mode === 'model'} onclick={() => (mode = 'model')}>
+				Model
+			</button>
+			<button role="tab" aria-selected={mode === 'files'} onclick={() => (mode = 'files')}>
+				Files
+			</button>
 		</div>
 		{#if mode === 'model'}
 			<label class="search">
@@ -563,9 +563,9 @@
 								aria-controls="explorer-views"
 								onclick={() => rememberViewsOpen(!viewsOpen)}
 							>
-								<span class="twisty" class:open={viewsOpen} aria-hidden="true"
-									><ChevronRight size={14} /></span
-								>Views
+								<span class="twisty" class:open={viewsOpen} aria-hidden="true">
+									<ChevronRight size={14} />
+								</span>Views
 							</button>
 						</h2>
 						<button type="button" class="mini" onclick={() => create({ kind: 'view' })}>
@@ -639,9 +639,9 @@
 												ui.open({ kind: 'emulator', machine: s.qualifiedName, title: s.name })}
 										>
 											<Play size={14} />
-											<span class="label"
-												>Run {viewTitle(s.name)} ({s.parts.length} machines together)</span
-											>
+											<span class="label">
+												Run {viewTitle(s.name)} ({s.parts.length} machines together)
+											</span>
 										</button>
 									</li>
 								{/each}

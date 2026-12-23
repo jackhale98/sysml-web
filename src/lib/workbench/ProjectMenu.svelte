@@ -350,11 +350,15 @@
 			>
 				<GitBranch size={13} aria-hidden="true" />
 				<span class="branch-name">{git.branch}</span>
-				{#if changeCount}<span class="sep" aria-hidden="true">·</span
-					>{changeCount}&nbsp;unsaved{:else if !behind}<Check size={12} aria-hidden="true" />{/if}
-				{#if behind}<span class="behind"
-						><ArrowDownToLine size={12} aria-hidden="true" />{behind}</span
-					>{/if}
+				{#if changeCount}<span class="sep" aria-hidden="true">
+						·
+					</span>{changeCount}&nbsp;unsaved{:else if !behind}<Check
+						size={12}
+						aria-hidden="true"
+					/>{/if}
+				{#if behind}<span class="behind">
+						<ArrowDownToLine size={12} aria-hidden="true" />{behind}
+					</span>{/if}
 			</button>
 		{/if}
 		{#if session.canSaveToFolder && unsaved}
@@ -378,24 +382,25 @@
 			{#if offline}
 				<p class="offline">
 					<WifiOff size={14} aria-hidden="true" />
-					<span>You're offline. Your work is saved in this browser; GitHub needs a connection.</span
-					>
+					<span>
+						You're offline. Your work is saved in this browser; GitHub needs a connection.
+					</span>
 				</p>
 			{/if}
 			{#if git}
 				<div class="status">
-					<span class="repo"
-						><GitHubMark size={14} />
+					<span class="repo">
+						<GitHubMark size={14} />
 						{git.owner}/{git.repo}
-						{#if account}<span class="as">as @{account}</span>{/if}</span
-					>
+						{#if account}<span class="as">as @{account}</span>{/if}
+					</span>
 					<span class="facts">
 						<span class="pill"><GitBranch size={12} aria-hidden="true" /> {git.branch}</span>
-						<span
-							>{changeCount
+						<span>
+							{changeCount
 								? `${changeCount} unsaved ${changeCount === 1 ? 'change' : 'changes'}`
-								: 'All saved to GitHub'}</span
-						>
+								: 'All saved to GitHub'}
+						</span>
 						{#if behind}<span class="warn">· {behind} newer on GitHub</span>{/if}
 					</span>
 				</div>
@@ -524,9 +529,9 @@
 									<span class="project-name">{p.info.name}</span>
 									<span class="project-source">{source(p)}</span>
 								</span>
-								{#if pending}<span class="pending" title={pending}
-										><span class="visually-hidden">, </span>{pending}</span
-									>{/if}
+								{#if pending}<span class="pending" title={pending}>
+										<span class="visually-hidden">, </span>{pending}
+									</span>{/if}
 							</button>
 						{/each}
 					</div>
@@ -565,11 +570,11 @@
 					>
 						<MonitorDown size={15} />
 						{pwa.canInstall ? 'Install app' : 'Install app…'}
-						<small
-							>{pwa.platform.startsWith('ios') || pwa.platform === 'android'
+						<small>
+							{pwa.platform.startsWith('ios') || pwa.platform === 'android'
 								? 'Home Screen'
-								: 'works offline'}</small
-						>
+								: 'works offline'}
+						</small>
 					</button>
 				{/if}
 				{#if onhelp}

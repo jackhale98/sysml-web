@@ -232,10 +232,10 @@
 						checked={kinds.includes(k)}
 						onchange={(e) => toggle(k, (e.currentTarget as HTMLInputElement).checked)}
 					/>
-					<span
-						><strong>{KIND_WORDS[k].label}</strong>
-						<small class="hint">— {KIND_WORDS[k].legend}</small></span
-					>
+					<span>
+						<strong>{KIND_WORDS[k].label}</strong>
+						<small class="hint">— {KIND_WORDS[k].legend}</small>
+					</span>
 				</label>
 			{/each}
 		</fieldset>
@@ -269,11 +269,11 @@
 				autocomplete="off"
 				autofocus
 			/>
-			<small class="hint" id="{uid}-saved"
-				>{#if title.trim()}Saved as <code>{viewNameOf(title)}</code>, shown as “{viewTitle(
+			<small class="hint" id="{uid}-saved">
+				{#if title.trim()}Saved as <code>{viewNameOf(title)}</code>, shown as “{viewTitle(
 						viewNameOf(title)
-					)}”.{/if}</small
-			>
+					)}”.{/if}
+			</small>
 		</div>
 		<label class="field">
 			<span class="name">Description <small class="hint">(optional)</small></span>

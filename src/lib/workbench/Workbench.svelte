@@ -496,20 +496,22 @@
 	data-section={section}
 	data-details={phone ? ui.details : undefined}
 >
-	<a class="skip-link" href="#workbench-model" onclick={(e) => skipTo(e, 'model')}
-		>Skip to the model</a
-	>
-	<a class="skip-link" href="#workbench-view" onclick={(e) => skipTo(e, 'view')}
-		>Skip to the open view</a
-	>
+	<a class="skip-link" href="#workbench-model" onclick={(e) => skipTo(e, 'model')}>
+		Skip to the model
+	</a>
+	<a class="skip-link" href="#workbench-view" onclick={(e) => skipTo(e, 'view')}>
+		Skip to the open view
+	</a>
 	<header class="topbar">
 		<button
 			type="button"
 			class="brand"
 			aria-label="Project overview"
 			title="Project overview"
-			onclick={() => navigate('home')}><Logo size={24} /></button
+			onclick={() => navigate('home')}
 		>
+			<Logo size={24} />
+		</button>
 		{#if session}
 			<ProjectMenu
 				{workspace}
@@ -616,9 +618,9 @@
 						onclick={() => (ui.viewsDrawer = true)}
 					>
 						<span class="pill-icon"><TabIcon tab={showCatalog ? undefined : tab} /></span>
-						<span class="pill-title"
-							>{showCatalog ? 'All views' : tab ? tabTitle(tab) : 'Views'}</span
-						>
+						<span class="pill-title">
+							{showCatalog ? 'All views' : tab ? tabTitle(tab) : 'Views'}
+						</span>
 						<span class="pill-count">{ui.tabs.length}</span>
 						<ChevronsUpDown size={15} aria-hidden="true" />
 					</button>
@@ -886,11 +888,11 @@
 		<section class="pane problems-pane" aria-label="Problems">
 			<header>
 				<h2>Problems</h2>
-				<span
-					>{errors}
+				<span>
+					{errors}
 					{errors === 1 ? 'error' : 'errors'} · {warnings}
-					{warnings === 1 ? 'warning' : 'warnings'}</span
-				>
+					{warnings === 1 ? 'warning' : 'warnings'}
+				</span>
 			</header>
 			<ul>
 				{#each listedProblems.slice(0, PROBLEMS_LISTED) as p, i (i)}
@@ -947,11 +949,9 @@
 		</span>
 		{#if workspace.state.phase === 'ready'}
 			<span class="meta">{userElements} element{userElements === 1 ? '' : 's'}</span>
-			<span class="meta"
-				>{workspace.requirements.length} requirement{workspace.requirements.length === 1
-					? ''
-					: 's'}</span
-			>
+			<span class="meta">
+				{workspace.requirements.length} requirement{workspace.requirements.length === 1 ? '' : 's'}
+			</span>
 		{/if}
 		<button
 			type="button"

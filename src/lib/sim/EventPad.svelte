@@ -178,16 +178,16 @@
 	<div class="pad-head" class:visually-hidden={compact && !pendingCount}>
 		<h3 id="{uid}-title"><Zap size={14} aria-hidden="true" /> Events</h3>
 		{#if pendingCount}
-			<span class="pending"
-				>{pendingCount} variable{pendingCount > 1 ? 's' : ''} change{pendingCount > 1 ? '' : 's'} on the
-				next step</span
-			>
+			<span class="pending">
+				{pendingCount} variable{pendingCount > 1 ? 's' : ''} change{pendingCount > 1 ? '' : 's'} on the
+				next step
+			</span>
 		{:else if events.length && !compact}
-			<span class="hint"
-				>Press <kbd>1</kbd>{events.length > 1 ? '–' : ''}{#if events.length > 1}<kbd
-						>{Math.min(9, events.length)}</kbd
-					>{/if}</span
-			>
+			<span class="hint">
+				Press <kbd>1</kbd>{events.length > 1 ? '–' : ''}{#if events.length > 1}<kbd>
+						{Math.min(9, events.length)}
+					</kbd>{/if}
+			</span>
 		{/if}
 	</div>
 
@@ -235,8 +235,10 @@
 												type="button"
 												class="setvar"
 												onclick={() => onvariable(part.variable!)}
-												title="Set {part.variable}"><code>{part.text}</code></button
+												title="Set {part.variable}"
 											>
+												<code>{part.text}</code>
+											</button>
 										{:else if part.code}<code>{part.text}</code>{:else}{part.text}{/if}
 									{/each}
 								</span>
@@ -255,9 +257,9 @@
 			{#each editFields as f (f.name)}
 				{@const kind = inputKind(f)}
 				<label class="field">
-					<span
-						>{f.name}{#if f.type}<small> : {f.type.split('::').pop()}</small>{/if}</span
-					>
+					<span>
+						{f.name}{#if f.type}<small> : {f.type.split('::').pop()}</small>{/if}
+					</span>
 					{#if kind === 'boolean'}
 						<input type="checkbox" bind:checked={draft[f.name] as boolean} />
 					{:else}
@@ -296,9 +298,9 @@
 		</span>
 		<label class="visually-hidden" for="{uid}-wait">How long to wait</label>
 		<select id="{uid}-wait" bind:value={waitFor}>
-			<option value="next"
-				>Next timer{nextDue !== null ? ` (${timeText(nextDue - time)})` : ''}</option
-			>
+			<option value="next">
+				Next timer{nextDue !== null ? ` (${timeText(nextDue - time)})` : ''}
+			</option>
 			{#each WAITS as w (w)}<option value={String(w)}>{timeText(w)}</option>{/each}
 		</select>
 		<button
@@ -401,8 +403,10 @@
 				class="speed"
 				onclick={onspeed}
 				aria-label="Auto-run speed {speed}×"
-				title="Auto-run speed">{speed}×</button
+				title="Auto-run speed"
 			>
+				{speed}×
+			</button>
 		</div>
 	</div>
 </section>

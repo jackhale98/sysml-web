@@ -64,9 +64,9 @@
 		{#if changed}
 			<div class="preview">
 				<span>{chosen ? 'Writes' : 'Takes out'}</span>
-				<code aria-label="SysML that will be {chosen ? 'written' : 'taken out'}"
-					>{typeof result === 'string' ? '…' : result?.statement}</code
-				>
+				<code aria-label="SysML that will be {chosen ? 'written' : 'taken out'}">
+					{typeof result === 'string' ? '…' : result?.statement}
+				</code>
 			</div>
 		{/if}
 		{#if error}<p class="error" role="alert">{error}</p>{/if}

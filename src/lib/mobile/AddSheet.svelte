@@ -119,9 +119,9 @@
 		{:else if definition}
 			<p class="who">
 				Only {owner.label} gets it.
-				<button type="button" onclick={() => goTo(definition)}
-					>Add to every {definition.label}</button
-				>
+				<button type="button" onclick={() => goTo(definition)}>
+					Add to every {definition.label}
+				</button>
 			</p>
 		{/if}
 		{#key round}
@@ -177,8 +177,10 @@
 					onclick={() => {
 						ui.addSheet = false;
 						ui.create = { kind };
-					}}>{label}</button
+					}}
 				>
+					{label}
+				</button>
 			{/each}
 		</div>
 	</Sheet>

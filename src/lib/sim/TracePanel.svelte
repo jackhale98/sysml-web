@@ -111,9 +111,9 @@
 							<span class="to">{labelOf(s.to_state)}</span>
 							{#if s.transition_name}<span class="tname">{s.transition_name}</span>{/if}
 						</span>
-						{#if s.time !== undefined}<span class="when"
-								><span class="visually-hidden">at </span>{timeText(s.time)}</span
-							>{/if}
+						{#if s.time !== undefined}<span class="when">
+								<span class="visually-hidden">at </span>{timeText(s.time)}
+							</span>{/if}
 					</span>
 					<span class="details">
 						{#if s.trigger}
@@ -139,21 +139,23 @@
 					{#if s.cause && s.cause !== 'start'}
 						<span class="why">
 							<Info size={12} aria-hidden="true" />
-							<span
-								><span class="visually-hidden"
-									>Why:
-								</span>{#each why(s) as part, p (p)}{#if part.code}<code>{part.text}</code
-										>{:else}{part.text}{/if}{/each}</span
-							>
+							<span>
+								<span class="visually-hidden">
+									Why:
+								</span>{#each why(s) as part, p (p)}{#if part.code}<code>
+											{part.text}
+										</code>{:else}{part.text}{/if}{/each}
+							</span>
 						</span>
 					{/if}
 					{#each s.notes ?? [] as note, n (n)}
 						<span class="note">
 							<TriangleAlert size={12} aria-hidden="true" />
-							<span
-								>{#each explain(note) as part, p (p)}{#if part.code}<code>{part.text}</code
-										>{:else}{part.text}{/if}{/each}</span
-							>
+							<span>
+								{#each explain(note) as part, p (p)}{#if part.code}<code>
+											{part.text}
+										</code>{:else}{part.text}{/if}{/each}
+							</span>
 						</span>
 					{/each}
 				</span>

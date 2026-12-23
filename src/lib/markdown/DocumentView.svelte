@@ -63,20 +63,24 @@
 
 {#snippet inline(nodes: Inline[])}
 	{#each nodes as node, i (i)}
-		{#if node.type === 'text'}{node.text}{:else if node.type === 'strong'}<strong
-				>{@render inline(node.children)}</strong
-			>{:else if node.type === 'em'}<em>{@render inline(node.children)}</em
-			>{:else if node.type === 'link'}{#if external(node.href)}<!-- External links leave the app; resolve() is for app routes. -->
+		{#if node.type === 'text'}{node.text}{:else if node.type === 'strong'}<strong>
+				{@render inline(node.children)}
+			</strong>{:else if node.type === 'em'}<em>
+				{@render inline(node.children)}
+			</em>{:else if node.type === 'link'}{#if external(node.href)}<!-- External links leave the app; resolve() is for app routes. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve --><a
 					href={node.href}
 					target="_blank"
-					rel="noopener noreferrer">{@render inline(node.children)}</a
-				>{:else if actionOf(node.href)}{@const action = actionOf(node.href)!}<button
+					rel="noopener noreferrer"
+				>
+					{@render inline(node.children)}
+				</a>{:else if actionOf(node.href)}{@const action = actionOf(node.href)!}<button
 					type="button"
 					class="do"
 					onclick={() => void runGuideAction(action, { ui, workspace })}
-					>{@render inline(node.children)}</button
-				>{:else}{@render inline(node.children)}{/if}{:else}
+				>
+					{@render inline(node.children)}
+				</button>{:else}{@render inline(node.children)}{/if}{:else}
 			{@const reference = resolve(node.text)}
 			{#if reference}
 				<button type="button" class="ref" onclick={() => follow(reference)}>

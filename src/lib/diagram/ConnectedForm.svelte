@@ -70,13 +70,13 @@
 			<ArrowUpRight size={16} aria-hidden="true" />
 			<span>
 				<span class="label">Outgoing ({outgoing.length})</span>
-				<span class="detail"
-					>{outgoing.length
+				<span class="detail">
+					{outgoing.length
 						? `What ${name} ${wired ? 'connects to' : 'refers to'}: ${some(outgoing)}`
 						: wired
 							? `${name} connects to nothing hidden here`
-							: `${name} refers to nothing else that is not here`}</span
-				>
+							: `${name} refers to nothing else that is not here`}
+				</span>
 			</span>
 		</button>
 		<button
@@ -88,13 +88,13 @@
 			<ArrowDownLeft size={16} aria-hidden="true" />
 			<span>
 				<span class="label">Incoming ({incoming.length})</span>
-				<span class="detail"
-					>{incoming.length
+				<span class="detail">
+					{incoming.length
 						? `What ${wired ? 'connects' : 'refers'} to ${name}: ${some(incoming)}`
 						: wired
 							? `Nothing hidden here connects to ${name}`
-							: `Nothing else refers to ${name}`}</span
-				>
+							: `Nothing else refers to ${name}`}
+				</span>
 			</span>
 		</button>
 		<button
@@ -106,11 +106,9 @@
 			<ArrowLeftRight size={16} aria-hidden="true" />
 			<span>
 				<span class="label">Both ({new Set(neighbours.map((n) => n.label)).size})</span>
-				<span class="detail"
-					>{wired
-						? 'Everything wired to it, either way'
-						: 'Everything connected to it, either way'}</span
-				>
+				<span class="detail">
+					{wired ? 'Everything wired to it, either way' : 'Everything connected to it, either way'}
+				</span>
 			</span>
 		</button>
 		<p class="hint">

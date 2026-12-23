@@ -84,10 +84,10 @@
 		<div class="xc-stack" data-testid="export-result">
 			<p class="xc-note ok" role="status">
 				<CircleCheck size={16} aria-hidden="true" />
-				<span
-					>Downloaded <strong>{r.file}</strong> ({size(r.bytes)}): {fmt(r.elements)} elements of your
-					model{#if r.libraryElements}, and {fmt(r.libraryElements)} of the standard library{/if}.</span
-				>
+				<span>
+					Downloaded <strong>{r.file}</strong> ({size(r.bytes)}): {fmt(r.elements)} elements of your model{#if r.libraryElements},
+						and {fmt(r.libraryElements)} of the standard library{/if}.
+				</span>
 			</p>
 			<ul class="xc-list facts">
 				<li>
@@ -116,10 +116,10 @@
 			{#if r.broken.length}
 				<p class="xc-note warn">
 					<TriangleAlert size={16} aria-hidden="true" />
-					<span
-						>{r.broken.length === 1 ? 'A file has' : `${r.broken.length} files have`} syntax errors: only
-						what parses is in the download ({r.broken.join(', ')}).</span
-					>
+					<span>
+						{r.broken.length === 1 ? 'A file has' : `${r.broken.length} files have`} syntax errors: only
+						what parses is in the download ({r.broken.join(', ')}).
+					</span>
 				</p>
 			{/if}
 		</div>
@@ -145,15 +145,15 @@
 			<label class="xc-option">
 				<input type="checkbox" bind:checked={withDerived} disabled={phase.kind === 'working'} />
 				<strong>Add derived properties</strong>
-				<span
-					>Every property in the OMG schema, for tools that need them. About twice the size.</span
-				>
+				<span>
+					Every property in the OMG schema, for tools that need them. About twice the size.
+				</span>
 			</label>
 			{#if onhelp}
 				<p class="xc-muted">
-					<button type="button" class="link" onclick={onhelp}
-						>What comes across and what doesn't</button
-					>
+					<button type="button" class="link" onclick={onhelp}>
+						What comes across and what doesn't
+					</button>
 				</p>
 			{/if}
 		</div>

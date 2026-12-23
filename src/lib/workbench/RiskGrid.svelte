@@ -66,11 +66,11 @@
 			{#each zones as zone, i (zone)}
 				<li>
 					<span class="swatch zone-{zoneTone(zone, zones)}" aria-hidden="true"></span>
-					<span
-						><strong>{zoneLabel(zone)}</strong>
+					<span>
+						<strong>{zoneLabel(zone)}</strong>
 						<span class="zone-count">{inZone[i]} line{inZone[i] === 1 ? '' : 's'}</span>
-						{#if ZONE_WORDS[zone]}<span class="meaning">{ZONE_WORDS[zone].meaning}</span>{/if}</span
-					>
+						{#if ZONE_WORDS[zone]}<span class="meaning">{ZONE_WORDS[zone].meaning}</span>{/if}
+					</span>
 				</li>
 			{/each}
 		</ul>
@@ -83,11 +83,11 @@
 		<table class="grid" aria-label="{title}: {down.toLowerCase()} by {across.toLowerCase()}">
 			<thead>
 				<tr>
-					<th scope="col" class="corner"
-						><span aria-hidden="true">{down} ↓<br />{across} →</span><span class="visually-hidden"
-							>{down}</span
-						></th
-					>
+					<th scope="col" class="corner">
+						<span aria-hidden="true">{down} ↓<br />{across} →</span><span class="visually-hidden">
+							{down}
+						</span>
+					</th>
 					{#each columns as c (c)}<th scope="col">{c}</th>{/each}
 				</tr>
 			</thead>
@@ -109,8 +109,10 @@
 									: ''}"
 								aria-label={zone
 									? `${count || 'none'}, ${zoneLabel(zone).toLowerCase()}`
-									: undefined}>{count}</td
+									: undefined}
 							>
+								{count}
+							</td>
 						{/each}
 					</tr>
 				{/each}

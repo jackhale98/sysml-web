@@ -187,9 +187,9 @@
 						{#if ticked}<CircleCheck size={20} />{:else}<Circle size={20} />{/if}
 					</span>
 					<span class="text">
-						<strong
-							>{step.title}<span class="visually-hidden">{ticked ? ', done' : ''}</span></strong
-						>
+						<strong>
+							{step.title}<span class="visually-hidden">{ticked ? ', done' : ''}</span>
+						</strong>
 						{#if step.id === 'numbers' && ticked && unset}
 							<span class="follow-up">
 								Give {unset.part ? `${unset.part.label}’s` : 'the part’s'}
@@ -202,9 +202,9 @@
 					</span>
 					{#if step.id === 'numbers' && ticked && unset?.part}
 						<span class="actions">
-							<button type="button" class="action primary" onclick={giveValue}
-								>Give {unset.attribute} a value</button
-							>
+							<button type="button" class="action primary" onclick={giveValue}>
+								Give {unset.attribute} a value
+							</button>
 						</span>
 					{/if}
 					{#if !ticked}
@@ -214,8 +214,10 @@
 									type="button"
 									class="action"
 									class:primary={a.primary && current === step.id}
-									onclick={() => run(a.action)}>{a.label}</button
+									onclick={() => run(a.action)}
 								>
+									{a.label}
+								</button>
 							{/each}
 						</span>
 					{/if}

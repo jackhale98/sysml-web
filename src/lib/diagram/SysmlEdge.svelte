@@ -184,13 +184,14 @@
 			aria-label="Change {data.kind === 'transition' ? 'transition' : 'branch'}: {text}"
 			title="Change it"
 			onclick={(event) => editing.actions.editEdge?.(id, { x: event.clientX, y: event.clientY })}
-			>{text}</button
 		>
+			{text}
+		</button>
 	</EdgeLabel>
 {:else if text}
-	<EdgeLabel x={at.x} y={at.y} class={lit ? 'sysml-edge-label lit' : 'sysml-edge-label'}
-		>{text}</EdgeLabel
-	>
+	<EdgeLabel x={at.x} y={at.y} class={lit ? 'sysml-edge-label lit' : 'sysml-edge-label'}>
+		{text}
+	</EdgeLabel>
 {/if}
 
 <style>

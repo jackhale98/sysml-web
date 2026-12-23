@@ -85,9 +85,9 @@
 	class:review-changed={data.review === 'changed'}
 >
 	{#if data.review}
-		<span class="review-badge {data.review}" aria-hidden="true"
-			>{MARK_WORDS[data.review].badge}</span
-		>
+		<span class="review-badge {data.review}" aria-hidden="true">
+			{MARK_WORDS[data.review].badge}
+		</span>
 	{/if}
 	{#if n.shape === 'port'}
 		<div class="port-node" title="port {node.label}"></div>
@@ -219,8 +219,10 @@
 			class="name"
 			class:abstract={n.isAbstract}
 			title={editable ? 'Double-click to rename' : node.label}
-			ondblclick={startRename}>{node.label}</span
+			ondblclick={startRename}
 		>
+			{node.label}
+		</span>
 	{/if}
 {/snippet}
 

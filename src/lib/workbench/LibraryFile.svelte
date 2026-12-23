@@ -82,9 +82,9 @@
 	<header>
 		<BookLock size={15} aria-hidden="true" />
 		<span class="path">{path}</span>
-		<span class="badge"
-			>{standard ? 'OMG standard library' : 'sysml-toolkit package'} · read-only</span
-		>
+		<span class="badge">
+			{standard ? 'OMG standard library' : 'sysml-toolkit package'} · read-only
+		</span>
 		<details class="license">
 			<summary>{license.spdx}</summary>
 			<p>{license.notice}</p>

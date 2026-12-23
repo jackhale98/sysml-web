@@ -10,10 +10,10 @@
 
 <KindGlyph kind={element.kind} isDefinition={element.isDefinition} />
 <span class="names">
-	<span class="name"
-		>{#if element.shortName}<span class="id">{element.shortName}</span>
-		{/if}{element.label}</span
-	>
+	<span class="name">
+		{#if element.shortName}<span class="id">{element.shortName}</span>
+		{/if}{element.label}
+	</span>
 	<span class="place">{keyword}{where ? ` · ${where}` : ''}</span>
 </span>
 

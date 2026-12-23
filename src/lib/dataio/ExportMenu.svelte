@@ -151,9 +151,9 @@
 					<FileCode size={15} />
 					<span>
 						<strong>ReqIF</strong>
-						<small id="{uid}-reqif"
-							>Every requirement in the project, for DOORS, Polarion, Jama and others</small
-						>
+						<small id="{uid}-reqif">
+							Every requirement in the project, for DOORS, Polarion, Jama and others
+						</small>
 					</span>
 				</button>
 			{/if}

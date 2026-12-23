@@ -160,8 +160,9 @@
 						class="remove"
 						aria-label="Remove harm {i + 1}"
 						onclick={() => (harms = harms.filter((_, j) => j !== i))}
-						><Trash2 size={16} aria-hidden="true" /></button
 					>
+						<Trash2 size={16} aria-hidden="true" />
+					</button>
 				</div>
 				<label class="field">
 					<span class="name">Description (optional)</span>
@@ -229,8 +230,9 @@
 						class="remove"
 						aria-label="Remove risk control {control.id}"
 						onclick={() => (controls = controls.filter((_, j) => j !== i))}
-						><Trash2 size={16} aria-hidden="true" /></button
 					>
+						<Trash2 size={16} aria-hidden="true" />
+					</button>
 				</div>
 				<label class="field">
 					<span class="name">What it requires</span>

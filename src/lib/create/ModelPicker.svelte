@@ -98,9 +98,9 @@
 						<span class="text">
 							{#if e.shortName}<span class="id">{e.shortName}</span>{/if}
 							{e.label}
-							<span class="kind"
-								>{keywordOf(e.kind, e.isDefinition)}{extra ? ` · ${extra}` : ''}</span
-							>
+							<span class="kind">
+								{keywordOf(e.kind, e.isDefinition)}{extra ? ` · ${extra}` : ''}
+							</span>
 						</span>
 					</label>
 				{:else}

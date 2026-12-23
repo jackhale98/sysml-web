@@ -405,8 +405,10 @@
 						class="key sym"
 						aria-label="Type {symbol}"
 						onmousedown={(e) => e.preventDefault()}
-						onclick={() => insert(symbol)}>{symbol}</button
+						onclick={() => insert(symbol)}
 					>
+						{symbol}
+					</button>
 				{/each}
 			</span>
 		</div>

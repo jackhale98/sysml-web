@@ -292,16 +292,16 @@
 						{@const s = option.suggestion}
 						<KindGlyph kind={s.kind} isDefinition={true} size={20} />
 						<span class="text">
-							<span class="name"
-								>{#each segments(s.label, s.ranges) as seg, k (k)}{#if seg.hit}<mark
-											>{seg.text}</mark
-										>{:else}{seg.text}{/if}{/each}</span
-							>
-							<span class="description"
-								>{#if s.description}<span>{s.description}</span>{/if}<span class="detail"
-									>{s.detail}</span
-								></span
-							>
+							<span class="name">
+								{#each segments(s.label, s.ranges) as seg, k (k)}{#if seg.hit}<mark>
+											{seg.text}
+										</mark>{:else}{seg.text}{/if}{/each}
+							</span>
+							<span class="description">
+								{#if s.description}<span>{s.description}</span>{/if}<span class="detail">
+									{s.detail}
+								</span>
+							</span>
 						</span>
 					{/if}
 				</li>

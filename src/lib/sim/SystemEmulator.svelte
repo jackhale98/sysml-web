@@ -418,10 +418,10 @@
 					<details class="callout warn">
 						<summary>
 							<TriangleAlert size={16} aria-hidden="true" />
-							<span
-								>The simulator has {warnings.length} note{warnings.length > 1 ? 's' : ''} on these machines;
-								they may not run as written.</span
-							>
+							<span>
+								The simulator has {warnings.length} note{warnings.length > 1 ? 's' : ''} on these machines;
+								they may not run as written.
+							</span>
 							<ChevronDown size={14} aria-hidden="true" />
 						</summary>
 						<ul>
@@ -442,11 +442,9 @@
 						onclick={() => select(p.path)}
 					>
 						<span>{p.path}</span>
-						<small
-							>{(view?.parts[p.path]?.current ?? [])
-								.map((s) => labelOf(p.path, s))
-								.join(', ')}</small
-						>
+						<small>
+							{(view?.parts[p.path]?.current ?? []).map((s) => labelOf(p.path, s)).join(', ')}
+						</small>
 					</button>
 				{/each}
 			</div>

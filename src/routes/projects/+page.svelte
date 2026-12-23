@@ -632,8 +632,10 @@
 										onclick={() => {
 											renaming = null;
 											void focusMore(p.id);
-										}}>Cancel</button
+										}}
 									>
+										Cancel
+									</button>
 								</form>
 							{:else}
 								<a href={resolve('/p/[project]', { project: p.id })}>
@@ -641,11 +643,11 @@
 									{#if p.info.description}<span class="desc">{p.info.description}</span>{/if}
 									<span class="meta">
 										{#if p.git}
-											<span class="gh"
-												><GitHubMark size={12} />
+											<span class="gh">
+												<GitHubMark size={12} />
 												{p.git.owner}/{p.git.repo}
-												<GitBranch size={12} aria-hidden="true" />{p.git.branch}</span
-											>&nbsp;·
+												<GitBranch size={12} aria-hidden="true" />{p.git.branch}
+											</span>&nbsp;·
 										{/if}{details(p)}
 									</span>
 									{#if pendingLabel(p)}
@@ -655,15 +657,18 @@
 								{#if confirmDelete === p.id}
 									<span class="confirm" role="group" aria-label="Delete {p.info.name}">
 										<span>Delete from this browser?</span>
-										<button type="button" class="danger" onclick={() => remove(p.id)}>Delete</button
-										>
+										<button type="button" class="danger" onclick={() => remove(p.id)}>
+											Delete
+										</button>
 										<button
 											type="button"
 											onclick={() => {
 												confirmDelete = null;
 												void focusMore(p.id);
-											}}>Cancel</button
+											}}
 										>
+											Cancel
+										</button>
 									</span>
 								{:else}
 									<button

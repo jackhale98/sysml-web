@@ -50,11 +50,11 @@
 						<tr class={line.op}>
 							<td class="num">{line.old === undefined ? '' : line.old + oldStart - 1}</td>
 							<td class="num">{line.new === undefined ? '' : line.new + newStart - 1}</td>
-							<td class="sign"
-								><span aria-hidden="true">{SIGN[line.op]}</span><span class="visually-hidden"
-									>{SAY[line.op]}</span
-								></td
-							>
+							<td class="sign">
+								<span aria-hidden="true">{SIGN[line.op]}</span><span class="visually-hidden">
+									{SAY[line.op]}
+								</span>
+							</td>
 							<td class="text">{line.text.replace(/\r?\n$/, '') || ' '}</td>
 						</tr>
 					{/each}

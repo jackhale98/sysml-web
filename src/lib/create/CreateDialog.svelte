@@ -146,9 +146,9 @@
 			{/if}
 			<div class="body">
 				<h3 id="{uid}-question" tabindex="-1" bind:this={heading}>
-					{#if steps.length > 1}<span class="visually-hidden"
-							>Step {step + 1} of {steps.length}:</span
-						>{/if}
+					{#if steps.length > 1}<span class="visually-hidden">
+							Step {step + 1} of {steps.length}:
+						</span>{/if}
 					{current.question}
 				</h3>
 				{@render children()}

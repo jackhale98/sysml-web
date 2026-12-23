@@ -336,8 +336,10 @@
 								class="vote"
 								x={p.cx}
 								y={p.symbolTop + FAULT_TREE.symbolHeight - 9}
-								text-anchor="middle">{p.event.k ?? '?'}/{p.event.inputs.length}</text
+								text-anchor="middle"
 							>
+								{p.event.k ?? '?'}/{p.event.inputs.length}
+							</text>
 						{/if}
 					{/each}
 				{/each}
@@ -361,15 +363,14 @@
 								onclick={() => select(p.event)}
 								onfocus={() => reveal(p)}
 							>
-								<span class="name"
-									><span class="visually-hidden">{KIND_WORDS[p.event.kind]}: </span>{p.event
-										.name}</span
-								>
+								<span class="name">
+									<span class="visually-hidden">{KIND_WORDS[p.event.kind]}: </span>{p.event.name}
+								</span>
 								{#if p.event.description}<span class="description">{p.event.description}</span>{/if}
 								<span class="figures">
-									{#if p.event.gate}<span class="gate-word"
-											>{gateWords(p.event)}<span class="visually-hidden"> gate,</span></span
-										>{/if}
+									{#if p.event.gate}<span class="gate-word">
+											{gateWords(p.event)}<span class="visually-hidden"> gate,</span>
+										</span>{/if}
 									<span class="p">P = {probabilityText(p.event.probability)}</span>
 									{#if p.repeated}<span class="repeat">repeated</span>{/if}
 								</span>

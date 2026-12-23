@@ -166,11 +166,13 @@
 									<button
 										type="button"
 										class="small primary"
-										onclick={() => guide('add-requirement')}>Add a requirement</button
+										onclick={() => guide('add-requirement')}
 									>
-									<button type="button" class="small" onclick={() => guide('import-requirements')}
-										>Import</button
-									>
+										Add a requirement
+									</button>
+									<button type="button" class="small" onclick={() => guide('import-requirements')}>
+										Import
+									</button>
 								</span>
 							{:else}
 								<div class="meters">
@@ -235,11 +237,11 @@
 												>
 													<span class="id mono">{r.id ?? '—'}</span>
 													<span class="title">{r.title}</span>
-													<span class="missing"
-														>{r.satisfied ? '' : 'Not satisfied'}{!r.satisfied && !r.verified
+													<span class="missing">
+														{r.satisfied ? '' : 'Not satisfied'}{!r.satisfied && !r.verified
 															? ', '
-															: ''}{r.verified ? '' : r.satisfied ? 'No test' : 'no test'}</span
-													>
+															: ''}{r.verified ? '' : r.satisfied ? 'No test' : 'no test'}
+													</span>
 												</button>
 											</li>
 										{/each}
@@ -276,9 +278,10 @@
 							{:else}
 								<p class="tally">
 									<span class:bad={errors > 0}>{errors} {errors === 1 ? 'error' : 'errors'}</span>,
-									<span class:warned={warnings > 0}
-										>{warnings} {warnings === 1 ? 'warning' : 'warnings'}</span
-									>
+									<span class:warned={warnings > 0}>
+										{warnings}
+										{warnings === 1 ? 'warning' : 'warnings'}
+									</span>
 								</p>
 								<ul class="rows">
 									{#each problemGroups.slice(0, 3) as g (g.severity + g.code)}
@@ -308,9 +311,9 @@
 										onclick={() => ui.open({ kind: 'file', path })}
 									>
 										<span class="file-name">{fileName(path)}</span>
-										<span class="file-meta"
-											>{workspace.dirty.has(path) ? 'Edited' : folderOf(path)}</span
-										>
+										<span class="file-meta">
+											{workspace.dirty.has(path) ? 'Edited' : folderOf(path)}
+										</span>
 									</button>
 								</li>
 							{/each}

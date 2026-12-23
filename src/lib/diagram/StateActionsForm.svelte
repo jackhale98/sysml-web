@@ -101,9 +101,9 @@
 		</p>
 		<div class="preview">
 			<span>Writes</span>
-			<code aria-label="SysML that will be written"
-				>{typeof result === 'string' ? '…' : result.statement || '(removed)'}</code
-			>
+			<code aria-label="SysML that will be written">
+				{typeof result === 'string' ? '…' : result.statement || '(removed)'}
+			</code>
 		</div>
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		<div class="actions">

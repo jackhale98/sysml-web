@@ -272,13 +272,13 @@
 
 		{#if typed}
 			<div class="field">
-				<label class="label" for="{uid}-type"
-					>Type <small
-						>({kind === 'attribute'
+				<label class="label" for="{uid}-type">
+					Type <small>
+						({kind === 'attribute'
 							? 'a value type'
-							: `${/^[aeio]/.test(kind) ? 'an' : 'a'} ${kind} def`})</small
-					></label
-				>
+							: `${/^[aeio]/.test(kind) ? 'an' : 'a'} ${kind} def`})
+					</small>
+				</label>
 				<TypePicker
 					id="{uid}-type"
 					value={details.type ?? ''}
@@ -353,9 +353,9 @@
 						{#if computed.kind === 'undecided'}
 							<span class="result undecided">= ?</span>
 							<span class="note">Not computed.</span>
-							<button type="button" class="why" aria-expanded={why} onclick={() => (why = !why)}
-								>Why?</button
-							>
+							<button type="button" class="why" aria-expanded={why} onclick={() => (why = !why)}>
+								Why?
+							</button>
 							{#if why}<p class="reason">{computed.reason}.</p>{/if}
 						{:else}
 							<span class="result"><span class="visually-hidden">Comes to </span>= {result}</span>
@@ -392,8 +392,10 @@
 									type="button"
 									class="chip-name"
 									title="Go to {general}"
-									onclick={() => void goTo(general)}>{general}</button
+									onclick={() => void goTo(general)}
 								>
+									{general}
+								</button>
 							{:else}
 								{general}
 							{/if}
@@ -404,8 +406,10 @@
 									void apply(
 										{ specializes: details!.specializes.filter((s) => s !== general) },
 										`${element.label} no longer specializes ${general}`
-									)}>×</button
+									)}
 							>
+								×
+							</button>
 						</span>
 					{/each}
 					<div class="add-super">

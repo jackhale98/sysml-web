@@ -190,8 +190,9 @@
 	const total = $derived(counts.added + counts.removed + counts.changed);
 </script>
 
-{#snippet rich(text: string)}{#each text.split('`') as part, i (i)}{#if i % 2}<code>{part}</code
-			>{:else}{part}{/if}{/each}{/snippet}
+{#snippet rich(text: string)}{#each text.split('`') as part, i (i)}{#if i % 2}<code>
+				{part}
+			</code>{:else}{part}{/if}{/each}{/snippet}
 
 {#snippet change(item: ReviewItem)}
 	{@const diagram = diagramOf(item)}
@@ -209,8 +210,9 @@
 					class:selected={!!target && ui.selection?.key === target.key}
 					onclick={() => select(item)}
 					title={target ? `Select ${target.label}` : 'Show it in the text'}
-					>{@render rich(item.text)}</button
 				>
+					{@render rich(item.text)}
+				</button>
 			{:else}
 				<span class="sentence">{@render rich(item.text)}</span>
 			{/if}
@@ -306,13 +308,13 @@
 					onpointerdown={loadChoices}
 					onchange={(e) => choose(e.currentTarget.value)}
 				>
-					<option value="local"
-						>{git ? 'Your changes, not yet on GitHub' : `Your changes, since ${localBase}`}</option
-					>
+					<option value="local">
+						{git ? 'Your changes, not yet on GitHub' : `Your changes, since ${localBase}`}
+					</option>
 					{#if git && git.branch !== git.defaultBranch}
-						<option value="branch" disabled={!reachable}
-							>Everything on “{git.branch}”, with {git.defaultBranch}</option
-						>
+						<option value="branch" disabled={!reachable}>
+							Everything on “{git.branch}”, with {git.defaultBranch}
+						</option>
 					{/if}
 					{#if review.source.kind === 'commit'}
 						<option value={choice}>Since “{review.source.commit.title}”</option>
@@ -326,9 +328,9 @@
 					{#if baselines.length}
 						<optgroup label="Since a baseline">
 							{#each baselines as b (b.key)}
-								<option value="baseline:{b.key}"
-									>{b.name}{b.date ? ` · ${longDay(b.date)}` : ''}</option
-								>
+								<option value="baseline:{b.key}">
+									{b.name}{b.date ? ` · ${longDay(b.date)}` : ''}
+								</option>
 							{/each}
 						</optgroup>
 					{/if}
@@ -417,9 +419,9 @@
 				<nav class="jump" aria-label="Kinds of change">
 					<span>Go to</span>
 					{#each summary.groups as group (group.category)}
-						<button type="button" onclick={() => jump(group.category)}
-							>{group.title} <span class="n">{group.items.length}</span></button
-						>
+						<button type="button" onclick={() => jump(group.category)}>
+							{group.title} <span class="n">{group.items.length}</span>
+						</button>
 					{/each}
 				</nav>
 			{/if}

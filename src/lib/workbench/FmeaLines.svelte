@@ -234,15 +234,15 @@
 			<article class="line" aria-label="FMEA line {line.failureMode}">
 				<h4>{line.failureMode}</h4>
 				<p class="figures">
-					{#if line.actionPriority}<span class="chip {chip('actionPriority', line.actionPriority)}"
-							>{word(line.actionPriority)} priority</span
-						>{/if}
-					{#if line.acceptability}<span class="chip {chip('acceptability', line.acceptability)}"
-							>{ZONE_WORDS[line.acceptability]?.label ?? word(line.acceptability)}</span
-						>{/if}
-					{#if line.rpn}<span class="rpn"
-							>{`RPN ${line.rpn}${line.rpnBand ? ` (${word(line.rpnBand)} band)` : ''}`}</span
-						>{/if}
+					{#if line.actionPriority}<span class="chip {chip('actionPriority', line.actionPriority)}">
+							{word(line.actionPriority)} priority
+						</span>{/if}
+					{#if line.acceptability}<span class="chip {chip('acceptability', line.acceptability)}">
+							{ZONE_WORDS[line.acceptability]?.label ?? word(line.acceptability)}
+						</span>{/if}
+					{#if line.rpn}<span class="rpn">
+							{`RPN ${line.rpn}${line.rpnBand ? ` (${word(line.rpnBand)} band)` : ''}`}
+						</span>{/if}
 				</p>
 				<dl class="scores">
 					<dt>Now</dt>
@@ -265,29 +265,30 @@
 						{#each line.controls as control (control.element)}
 							<li>
 								<div class="name">
-									<button type="button" class="link" onclick={() => select(control.element)}
-										>{control.label}</button
-									>
+									<button type="button" class="link" onclick={() => select(control.element)}>
+										{control.label}
+									</button>
 									<button
 										type="button"
 										class="unlink"
 										aria-label="Unlink {control.label} from this line"
 										disabled={busy}
 										onclick={() => unlink(line, 'control', control.element, control.label)}
-										><X size={14} aria-hidden="true" /></button
 									>
+										<X size={14} aria-hidden="true" />
+									</button>
 								</div>
 								<p class="trace">
-									{#if control.satisfiedBy.length}<span class="ok"
-											><Check size={12} aria-hidden="true" /> Implemented by {control.satisfiedBy.join(
+									{#if control.satisfiedBy.length}<span class="ok">
+											<Check size={12} aria-hidden="true" /> Implemented by {control.satisfiedBy.join(
 												', '
-											)}</span
-										>{:else}<span class="gap">Not implemented yet</span>{/if}
-									{#if control.verifiedBy.length}<span class="ok"
-											><Check size={12} aria-hidden="true" /> Verified by {control.verifiedBy.join(
+											)}
+										</span>{:else}<span class="gap">Not implemented yet</span>{/if}
+									{#if control.verifiedBy.length}<span class="ok">
+											<Check size={12} aria-hidden="true" /> Verified by {control.verifiedBy.join(
 												', '
-											)}</span
-										>{:else}<span class="gap">Not verified yet</span>{/if}
+											)}
+										</span>{:else}<span class="gap">Not verified yet</span>{/if}
 								</p>
 							</li>
 						{/each}
@@ -301,12 +302,12 @@
 						{#each line.mitigations as m (m.element)}
 							<li>
 								<div class="name">
-									<button type="button" class="link" onclick={() => select(m.element)}
-										>{m.name}</button
-									>
-									{#if m.status}<span class="chip {chip('mitigationStatus', m.status)}"
-											>{word(m.status)}</span
-										>{/if}
+									<button type="button" class="link" onclick={() => select(m.element)}>
+										{m.name}
+									</button>
+									{#if m.status}<span class="chip {chip('mitigationStatus', m.status)}">
+											{word(m.status)}
+										</span>{/if}
 									{#if m.named}
 										<button
 											type="button"
@@ -314,8 +315,9 @@
 											aria-label="Unlink {m.name} from this line"
 											disabled={busy}
 											onclick={() => unlink(line, 'mitigation', m.element, m.name)}
-											><X size={14} aria-hidden="true" /></button
 										>
+											<X size={14} aria-hidden="true" />
+										</button>
 									{:else}
 										<span class="via">implements a control</span>
 									{/if}

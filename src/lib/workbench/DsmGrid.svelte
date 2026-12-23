@@ -239,22 +239,25 @@
 						<th scope="row" class="name" data-r={r} title={itemPathLabel(matrix, r)}>
 							<span class="name-line" style:--depth={item.depth}>
 								<span class="num">{k + 1}</span>
-								<button type="button" class="name-button" onclick={() => onselect(r)}
-									>{itemLabel(item)}</button
-								>
+								<button type="button" class="name-button" onclick={() => onselect(r)}>
+									{itemLabel(item)}
+								</button>
 								{#if unlinkedSet.has(r)}<span class="flag">No links</span>{/if}
-								{#if reach(r) === 'direct'}<span class="reach">directly</span
-									>{:else if reach(r) === 'indirect'}<span class="reach"
-										>{impact?.get(r)} steps</span
-									>{/if}
+								{#if reach(r) === 'direct'}<span class="reach">
+										directly
+									</span>{:else if reach(r) === 'indirect'}<span class="reach">
+										{impact?.get(r)} steps
+									</span>{/if}
 								<button
 									type="button"
 									class="impact"
 									aria-pressed={impactFrom === r}
 									aria-label="What a change to {itemLabel(item)} affects"
 									title="What a change to it affects"
-									onclick={() => onimpact(r)}><Zap size={13} aria-hidden="true" /></button
+									onclick={() => onimpact(r)}
 								>
+									<Zap size={13} aria-hidden="true" />
+								</button>
 							</span>
 						</th>
 						{#each order as c, j (c)}
@@ -293,10 +296,9 @@
 									{:else if links.length}
 										<span class="marks">
 											{#each cellMarks(links) as m (m.kind)}
-												<span class="mark k-{m.kind}"
-													>{KIND_WORDS[m.kind].mark}{#if m.count > 1}<small>{m.count}</small
-														>{/if}</span
-												>
+												<span class="mark k-{m.kind}">
+													{KIND_WORDS[m.kind].mark}{#if m.count > 1}<small>{m.count}</small>{/if}
+												</span>
 											{/each}
 										</span>
 									{:else if matrix.elements === 'parts'}

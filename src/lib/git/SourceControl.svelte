@@ -368,9 +368,9 @@
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
 					<a href={webUrl} target="_blank" rel="noopener noreferrer">
 						{record.owner}/{record.repo}
-						<ExternalLink size={12} aria-hidden="true" /><span class="visually-hidden"
-							>(opens GitHub in a new tab)</span
-						>
+						<ExternalLink size={12} aria-hidden="true" /><span class="visually-hidden">
+							(opens GitHub in a new tab)
+						</span>
 					</a>
 				{/if}
 			</div>
@@ -428,12 +428,12 @@
 						{notice.text}
 						{#if notice.href}
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
-							<a href={notice.href} target="_blank" rel="noopener noreferrer"
-								>{notice.link ?? 'Open'}
-								<ExternalLink size={12} aria-hidden="true" /><span class="visually-hidden"
-									>(opens in a new tab)</span
-								></a
-							>
+							<a href={notice.href} target="_blank" rel="noopener noreferrer">
+								{notice.link ?? 'Open'}
+								<ExternalLink size={12} aria-hidden="true" /><span class="visually-hidden">
+									(opens in a new tab)
+								</span>
+							</a>
 						{/if}
 					</span>
 				</p>
@@ -542,9 +542,9 @@
 						}}
 					/>
 					<div class="actions">
-						<button type="button" onclick={() => git.cancelPull()} disabled={working}
-							>Not now</button
-						>
+						<button type="button" onclick={() => git.cancelPull()} disabled={working}>
+							Not now
+						</button>
 						<button
 							type="button"
 							class="primary"
@@ -620,27 +620,30 @@
 											onclick={() => (expanded = isOpen ? null : change.path)}
 										>
 											<ChevronRight size={14} class="chev" aria-hidden="true" />
-											<span class="status {change.status}" title={STATUS[change.status].word}
-												><span aria-hidden="true">{STATUS[change.status].letter}</span><span
-													class="visually-hidden">{STATUS[change.status].word}:</span
-												></span
-											>
+											<span class="status {change.status}" title={STATUS[change.status].word}>
+												<span aria-hidden="true">{STATUS[change.status].letter}</span><span
+													class="visually-hidden"
+												>
+													{STATUS[change.status].word}:
+												</span>
+											</span>
 											<span class="path"><span class="dir">{p.dir}</span>{p.name}</span>
 											<span class="stats" aria-hidden="true">
 												{#if stats.added}<span class="plus">+{stats.added}</span>{/if}
 												{#if stats.removed}<span class="minus">−{stats.removed}</span>{/if}
 											</span>
-											<span class="visually-hidden"
-												>, {stats.added} lines added, {stats.removed} removed</span
-											>
+											<span class="visually-hidden">
+												, {stats.added} lines added, {stats.removed} removed
+											</span>
 										</button>
 										{#if confirmDiscard === change.path}
 											<span class="confirm">
-												<button type="button" class="danger" onclick={() => discard(change.path)}
-													>Discard</button
-												>
-												<button type="button" onclick={() => (confirmDiscard = null)}>Cancel</button
-												>
+												<button type="button" class="danger" onclick={() => discard(change.path)}>
+													Discard
+												</button>
+												<button type="button" onclick={() => (confirmDiscard = null)}>
+													Cancel
+												</button>
 											</span>
 										{:else}
 											<button
@@ -765,13 +768,13 @@
 						<p class="pr">
 							<GitPullRequest size={15} aria-hidden="true" />
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
-							<a href={pr.url} target="_blank" rel="noopener noreferrer"
-								>#{pr.number}
+							<a href={pr.url} target="_blank" rel="noopener noreferrer">
+								#{pr.number}
 								{pr.title}
-								<ExternalLink size={12} aria-hidden="true" /><span class="visually-hidden"
-									>(opens in a new tab)</span
-								></a
-							>
+								<ExternalLink size={12} aria-hidden="true" /><span class="visually-hidden">
+									(opens in a new tab)
+								</span>
+							</a>
 						</p>
 					{/if}
 					{#if onDefault}
@@ -811,8 +814,9 @@
 							<label>
 								<span>Merge into</span>
 								<select bind:value={prInto}>
-									{#if !branches}<option value={record.defaultBranch}>{record.defaultBranch}</option
-										>{/if}
+									{#if !branches}<option value={record.defaultBranch}>
+											{record.defaultBranch}
+										</option>{/if}
 									{#each (branches ?? []).filter((b) => b.name !== record.branch) as b (b.name)}
 										<option value={b.name}>{b.name}</option>
 									{/each}

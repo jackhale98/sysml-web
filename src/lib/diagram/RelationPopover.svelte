@@ -154,11 +154,11 @@
 			</label>
 		{:else if option.kind === 'actor' || option.kind === 'include'}
 			<label class="field">
-				<span
-					>{option.kind === 'actor'
+				<span>
+					{option.kind === 'actor'
 						? `Name of the actor in ${option.to.label}`
-						: `Name of the included use case in ${option.from.label}`}</span
-				>
+						: `Name of the included use case in ${option.from.label}`}
+				</span>
 				<input bind:value={choice.name} autocomplete="off" spellcheck="false" required />
 			</label>
 		{:else if option.kind === 'connect' && ports && (ports.from.length || ports.to.length)}
@@ -196,9 +196,9 @@
 
 		<div class="preview">
 			<span class="where">Writes {host}</span>
-			<code aria-label="SysML that will be written"
-				>{typeof plan === 'string' ? '…' : plan.statement}</code
-			>
+			<code aria-label="SysML that will be written">
+				{typeof plan === 'string' ? '…' : plan.statement}
+			</code>
 		</div>
 
 		{#if error}<p class="error" role="alert">{error}</p>{/if}

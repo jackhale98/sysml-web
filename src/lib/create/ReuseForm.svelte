@@ -158,9 +158,9 @@
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		<div class="buttons">
 			<!-- First in the form, so the Enter key in a field uses it. -->
-			<button type="submit" class="primary" disabled={busy}
-				>{choice?.id === 'show' ? 'Show' : 'Add'}</button
-			>
+			<button type="submit" class="primary" disabled={busy}>
+				{choice?.id === 'show' ? 'Show' : 'Add'}
+			</button>
 			<button type="button" class="ghost" onclick={oncancel}>Cancel</button>
 		</div>
 	{/if}

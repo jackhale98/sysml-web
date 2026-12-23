@@ -156,9 +156,9 @@
 
 {#snippet anotherNote()}
 	<p class="another" id="{uid}-another">
-		GitHub signs in whichever account is open on github.com. To add a different one, <strong
-			>sign out of GitHub in the browser first</strong
-		>, or use an <strong>access token</strong> made for that account.
+		GitHub signs in whichever account is open on github.com. To add a different one, <strong>
+			sign out of GitHub in the browser first
+		</strong>, or use an <strong>access token</strong> made for that account.
 	</p>
 {/snippet}
 

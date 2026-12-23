@@ -65,16 +65,17 @@
 						e.stopPropagation();
 						ui.select(element.key, 'table');
 					}}
-					><Link2 size={12} aria-hidden="true" /><span
-						>{#each breakable(by) as part, i (i)}{#if i}<wbr />{/if}{part}{/each}</span
-					></button
 				>
+					<Link2 size={12} aria-hidden="true" /><span>
+						{#each breakable(by) as part, i (i)}{#if i}<wbr />{/if}{part}{/each}
+					</span>
+				</button>
 			{:else}
-				<span class="ref plain"
-					><Link2 size={12} aria-hidden="true" /><span
-						>{#each breakable(by) as part, i (i)}{#if i}<wbr />{/if}{part}{/each}</span
-					></span
-				>
+				<span class="ref plain">
+					<Link2 size={12} aria-hidden="true" /><span>
+						{#each breakable(by) as part, i (i)}{#if i}<wbr />{/if}{part}{/each}
+					</span>
+				</span>
 			{/if}
 		{/each}
 	</span>

@@ -483,11 +483,11 @@
 				<select bind:value={defName} onchange={() => (reqif ? detectReqif(true) : detect(true))}>
 					<option value="">requirement (no definition)</option>
 					{#each context.defs as d (d.file + d.name)}
-						<option value={d.name}
-							>{d.label}{d.attributes.length
+						<option value={d.name}>
+							{d.label}{d.attributes.length
 								? ` · ${d.attributes.map((a) => attributeLabel(a.name).toLowerCase()).join(', ')}`
-								: ''}</option
-						>
+								: ''}
+						</option>
 					{/each}
 				</select>
 			</label>
@@ -570,19 +570,22 @@
 					{#if spec.doc}<p class="doc">{spec.doc}</p>{/if}
 					<div class="chips">
 						{#each spec.attributes as a (a.name)}
-							<span class="chip"
-								><span class="k">{attributeLabel(a.name)}</span>
+							<span class="chip">
+								<span class="k">{attributeLabel(a.name)}</span>
 								{a.value.kind === 'enum'
 									? a.value.literals.join(', ')
-									: String('value' in a.value ? a.value.value : '')}</span
-							>
+									: String('value' in a.value ? a.value.value : '')}
+							</span>
 						{/each}
-						{#if spec.status}<span class="chip"><span class="k">Status</span> {spec.status}</span
-							>{/if}
+						{#if spec.status}<span class="chip">
+								<span class="k">Status</span>
+								{spec.status}
+							</span>{/if}
 						{#if spec.owner}<span class="chip"><span class="k">Owner</span> {spec.owner}</span>{/if}
-						{#if item.parents.length}<span class="chip"
-								><span class="k">From</span> {item.parents.join(', ')}</span
-							>{/if}
+						{#if item.parents.length}<span class="chip">
+								<span class="k">From</span>
+								{item.parents.join(', ')}
+							</span>{/if}
 					</div>
 				</li>
 			{/each}
@@ -670,20 +673,18 @@
 					{:else}
 						<Upload size={26} aria-hidden="true" />
 						<strong>Choose a file</strong>
-						<span
-							>Excel (.xlsx), CSV or ReqIF (.reqif, .reqifz){ui.phone
-								? ''
-								: ' · or drop it here'}</span
-						>
+						<span>
+							Excel (.xlsx), CSV or ReqIF (.reqif, .reqifz){ui.phone ? '' : ' · or drop it here'}
+						</span>
 					{/if}
 				</label>
 
 				<div class="or" aria-hidden="true"><span>or</span></div>
 
 				<div class="paste">
-					<label for="{uid}-paste"
-						><ClipboardPaste size={15} aria-hidden="true" /> Paste cells</label
-					>
+					<label for="{uid}-paste">
+						<ClipboardPaste size={15} aria-hidden="true" /> Paste cells
+					</label>
 					<textarea
 						id="{uid}-paste"
 						rows="4"
@@ -694,19 +695,19 @@
 						type="button"
 						class="secondary"
 						disabled={!pasted.trim()}
-						onclick={() => usePasted()}>Use these cells</button
+						onclick={() => usePasted()}
 					>
+						Use these cells
+					</button>
 				</div>
 			{:else if reqif && plan && context}
 				<div class="source-line">
 					<span class="file">
 						<FileText size={16} aria-hidden="true" />
 						<strong>{reqif.name}</strong>
-						<span class="muted"
-							>· {plural(reqif.objects.size, 'object')}{reqif.tool
-								? ` · from ${reqif.tool}`
-								: ''}</span
-						>
+						<span class="muted">
+							· {plural(reqif.objects.size, 'object')}{reqif.tool ? ` · from ${reqif.tool}` : ''}
+						</span>
 					</span>
 				</div>
 
@@ -718,9 +719,9 @@
 								<div class="column">
 									<span class="name">
 										<strong>{column.name}</strong>
-										<small
-											>{columnKind(column)}{reqifSamples(c) ? ` · ${reqifSamples(c)}` : ''}</small
-										>
+										<small>
+											{columnKind(column)}{reqifSamples(c) ? ` · ${reqifSamples(c)}` : ''}
+										</small>
 									</span>
 								</div>
 								<select
@@ -733,9 +734,9 @@
 										<option value={option.value}>{option.label}</option>
 									{/each}
 									{#if reqifTargets[c]?.startsWith('attr:') && !reqifTargetOptions(def).some((o) => o.value === reqifTargets[c])}
-										<option value={reqifTargets[c]}
-											>{attributeLabel(reqifTargets[c]!.slice(5))} (not in this type)</option
-										>
+										<option value={reqifTargets[c]}>
+											{attributeLabel(reqifTargets[c]!.slice(5))} (not in this type)
+										</option>
 									{/if}
 								</select>
 							</li>
@@ -775,12 +776,12 @@
 									<div class="column">
 										<span class="name">
 											<strong>{type.name}</strong>
-											<small
-												>{plural(
+											<small>
+												{plural(
 													reqif.relations.filter((r) => r.type === type.id).length,
 													'relation'
-												)}</small
-											>
+												)}
+											</small>
 										</span>
 									</div>
 									<select
@@ -864,9 +865,9 @@
 										<option value={option.value}>{option.label}</option>
 									{/each}
 									{#if targets[c]?.startsWith('attr:') && !options.some((o) => o.value === targets[c])}
-										<option value={targets[c]}
-											>{attributeLabel(targets[c]!.slice(5))} (not in this type)</option
-										>
+										<option value={targets[c]}>
+											{attributeLabel(targets[c]!.slice(5))} (not in this type)
+										</option>
 									{/if}
 								</select>
 							</li>
@@ -901,8 +902,10 @@
 					type="button"
 					class="secondary cancel"
 					onclick={() => (open = false)}
-					disabled={busy}>Cancel</button
+					disabled={busy}
 				>
+					Cancel
+				</button>
 				<button type="button" class="primary" onclick={runImport} disabled={!canImport || busy}>
 					{#if busy}<LoaderCircle size={15} class="spin" aria-hidden="true" /> Importing…
 					{:else if plan && plan.create.length}Import {plural(plan.create.length, 'requirement')}

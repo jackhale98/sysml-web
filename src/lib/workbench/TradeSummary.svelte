@@ -72,12 +72,12 @@
 		{#if study.selected !== null}
 			<p class="pick">
 				<Award size={14} aria-hidden="true" />
-				<span
-					><strong class="mono">{study.alternatives[study.selected]!.name}</strong> is selected ({study.objective ===
+				<span>
+					<strong class="mono">{study.alternatives[study.selected]!.name}</strong> is selected ({study.objective ===
 					'minimize'
 						? 'lowest'
-						: 'highest'} score){#if study.current === study.selected}; the design uses it{/if}.</span
-				>
+						: 'highest'} score){#if study.current === study.selected}; the design uses it{/if}.
+				</span>
 			</p>
 		{:else if study.note}
 			<p class="note">{study.note}</p>
@@ -85,17 +85,17 @@
 		<ol class="scores">
 			{#each ranked as { a, i } (i)}
 				<li class:selected={i === study.selected}>
-					<span class="name"
-						><span class="mono">{a.name}</span>
-						{#if i === study.current}<span class="tag">in the design</span>{/if}</span
-					>
-					<span class="bar" aria-hidden="true"
-						><span
+					<span class="name">
+						<span class="mono">{a.name}</span>
+						{#if i === study.current}<span class="tag">in the design</span>{/if}
+					</span>
+					<span class="bar" aria-hidden="true">
+						<span
 							style:width="{a.score.kind === 'number' && top > 0
 								? Math.round(Math.max(0, a.score.value / top) * 100)
 								: 0}%"
-						></span></span
-					>
+						></span>
+					</span>
 					<span class="value">{score(a.score)}</span>
 				</li>
 			{/each}

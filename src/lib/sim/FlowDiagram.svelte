@@ -340,17 +340,20 @@
 					style:width="{n.width}px"
 					style:height="{n.height}px"
 				>
-					<span class="visually-hidden"
-						>{KIND_TEXT[n.kind]}
-						{n.label}{status ? `, ${STATUS_TEXT[status]}` : ''}{note ? `: ${note}` : ''}</span
-					>
+					<span class="visually-hidden">
+						{KIND_TEXT[n.kind]}
+						{n.label}{status ? `, ${STATUS_TEXT[status]}` : ''}{note ? `: ${note}` : ''}
+					</span>
 					{#if n.label && (n.kind === 'merge' || n.kind === 'join' || n.kind === 'decide')}
 						<span class="caption" aria-hidden="true">{n.label}</span>
 					{/if}
 					{#if joins.get(n.id)}<span class="badge" aria-hidden="true">{joins.get(n.id)}</span>{/if}
-					{#if status === 'held' || status === 'choice'}<span class="badge alert" aria-hidden="true"
-							>{status === 'choice' ? 'choose' : '!'}</span
-						>{/if}
+					{#if status === 'held' || status === 'choice'}<span
+							class="badge alert"
+							aria-hidden="true"
+						>
+							{status === 'choice' ? 'choose' : '!'}
+						</span>{/if}
 				</div>
 			{:else}
 				<button
@@ -384,8 +387,10 @@
 					style:left="{e.label.x}px"
 					style:top="{e.label.y}px"
 					style:width="{e.label.width}px"
-					style:height="{e.label.height}px">{e.label.text}</span
+					style:height="{e.label.height}px"
 				>
+					{e.label.text}
+				</span>
 			{/if}
 		{/each}
 

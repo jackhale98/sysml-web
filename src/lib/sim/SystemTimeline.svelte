@@ -66,13 +66,16 @@
 				<span class="who">
 					{e.kind === 'signal' ? e.from : e.part}
 					{#if e.kind === 'signal' && !e.lost}<ArrowRight size={12} aria-hidden="true" /><span
-							class="visually-hidden">to</span
+							class="visually-hidden"
 						>
+							to
+						</span>
 						{e.to}{/if}
 				</span>
 				<span class="what">
-					{#each text(e) as part, p (p)}{#if part.code}<code>{part.text}</code
-							>{:else}{part.text}{/if}{/each}
+					{#each text(e) as part, p (p)}{#if part.code}<code>
+								{part.text}
+							</code>{:else}{part.text}{/if}{/each}
 				</span>
 			</li>
 		{/each}

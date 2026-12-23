@@ -32,9 +32,9 @@
 	<header class="top">
 		<a class="brand" href={resolve('/')}><Logo size={26} /> <Wordmark height={19} /></a>
 		<span class="tools">
-			<a class="back" href={resolve('/projects')}
-				><ArrowLeft size={16} aria-hidden="true" /> Your projects</a
-			>
+			<a class="back" href={resolve('/projects')}>
+				<ArrowLeft size={16} aria-hidden="true" /> Your projects
+			</a>
 			<ThemeToggle />
 		</span>
 	</header>

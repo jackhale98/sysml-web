@@ -188,9 +188,10 @@
 				<!-- Libraries the model builds on: out of the way until wanted. -->
 				<li>
 					<details class="library-folder">
-						<summary class="folder"
-							><ChevronRight size={14} class="chevron" /><Folder size={14} /> {folder}</summary
-						>
+						<summary class="folder">
+							<ChevronRight size={14} class="chevron" /><Folder size={14} />
+							{folder}
+						</summary>
 						<ul class="flat">
 							{#each paths as path (path)}
 								{@render fileItem(folder, path)}

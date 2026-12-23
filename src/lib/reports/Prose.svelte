@@ -101,8 +101,9 @@
 		{#if error}<p class="error" id="{uid}-error" role="alert">{error}</p>{/if}
 		<div class="buttons">
 			<button type="button" class="quiet" onclick={() => void close()}>Cancel</button>
-			<button type="button" class="primary" disabled={busy} onclick={() => void save()}>Save</button
-			>
+			<button type="button" class="primary" disabled={busy} onclick={() => void save()}>
+				Save
+			</button>
 		</div>
 	</div>
 {:else if children || shown}
@@ -119,8 +120,8 @@
 {:else}
 	<button type="button" class="write" bind:this={opener} onclick={() => void open()}>
 		<Plus size={14} aria-hidden="true" />Write its text<span class="visually-hidden">
-			({target.of})</span
-		>
+			({target.of})
+		</span>
 	</button>
 {/if}
 

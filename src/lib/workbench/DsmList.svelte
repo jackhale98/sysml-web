@@ -143,8 +143,12 @@
 					</span>
 					{#if unlinked.includes(item)}<span class="flag">No links</span>{/if}
 					{#if impactFrom === item}<span class="reach">changed</span>{:else if reached === 1}<span
-							class="reach">affected directly</span
-						>{:else if reached !== undefined}<span class="reach">affected through others</span>{/if}
+							class="reach"
+						>
+							affected directly
+						</span>{:else if reached !== undefined}<span class="reach">
+							affected through others
+						</span>{/if}
 					<ChevronDown size={18} class="chevron" aria-hidden="true" />
 				</button>
 				{#if expanded}
@@ -154,8 +158,9 @@
 								<h3>{side.title}</h3>
 								{#each side.list as g (g.kind)}
 									<p class="kind">
-										<span class="mark k-{g.kind}" aria-hidden="true">{KIND_WORDS[g.kind].mark}</span
-										>
+										<span class="mark k-{g.kind}" aria-hidden="true">
+											{KIND_WORDS[g.kind].mark}
+										</span>
 										{KIND_WORDS[g.kind].label}
 									</p>
 									<ul class="links">
@@ -167,9 +172,9 @@
 													<span class="to">{itemLabel(matrix.items[to]!)}</span>
 													{#if text}<span class="via">{text}</span>{/if}
 													{#if link.kind === 'connection' && !link.definition}
-														<span class="flag"
-															><TriangleAlert size={12} aria-hidden="true" /> No interface definition</span
-														>
+														<span class="flag">
+															<TriangleAlert size={12} aria-hidden="true" /> No interface definition
+														</span>
 													{/if}
 													<span class="visually-hidden">, show in SysML</span>
 												</button>
@@ -197,8 +202,9 @@
 						{#if impactFrom === item && impact}
 							{@const direct = [...impact.values()].filter((d) => d === 1).length}
 							<p class="impact-line">
-								A change to it may affect <strong>{impact.size} of {matrix.items.length - 1}</strong
-								>:
+								A change to it may affect <strong>
+									{impact.size} of {matrix.items.length - 1}
+								</strong>:
 								{direct} directly, {impact.size - direct} through others.
 							</p>
 						{/if}
@@ -208,12 +214,13 @@
 								class="action"
 								aria-pressed={impactFrom === item}
 								onclick={() => onimpact(item)}
-								><Zap size={16} aria-hidden="true" /> What a change affects</button
 							>
+								<Zap size={16} aria-hidden="true" /> What a change affects
+							</button>
 							{#if canConnect(item)}
-								<button type="button" class="action" onclick={() => onconnect(item)}
-									><Plus size={16} aria-hidden="true" /> Add a connection</button
-								>
+								<button type="button" class="action" onclick={() => onconnect(item)}>
+									<Plus size={16} aria-hidden="true" /> Add a connection
+								</button>
 							{/if}
 							<button type="button" class="action" onclick={() => onselect(item)}>Details</button>
 						</div>

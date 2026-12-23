@@ -749,9 +749,9 @@
 								<Icon size={12} strokeWidth={2.25} aria-hidden="true" />«{l.keyword}»
 							</span>
 							<span class="title">
-								<span class="name">{l.name}</span>{#if l.type}<span class="type"
-										>{` : ${l.type}`}</span
-									>{/if}
+								<span class="name">{l.name}</span>{#if l.type}<span class="type">
+										{` : ${l.type}`}
+									</span>{/if}
 							</span>
 							{#if mark}
 								<span class="review-badge" data-badge={MARK_WORDS[mark].badge}></span>
@@ -798,8 +798,10 @@
 					class="tag-text"
 					x={layout.frame.x + 10}
 					y={layout.frame.y + SEQUENCE.tagHeight / 2}
-					dominant-baseline="central">{layout.tag.text}</text
+					dominant-baseline="central"
 				>
+					{layout.tag.text}
+				</text>
 				{#each layout.lifelines as l (l.node.id)}
 					<line
 						class="lifeline {lifelineState(l) ?? ''}"
@@ -888,8 +890,10 @@
 						>
 							<span class="number" aria-hidden="true">{m.index + 1}</span>
 							{#if m.name}<span class="name">{m.name}</span>{/if}
-							{#if m.payload}<span class="payload"><span class="of">of</span> {m.payload}</span
-								>{/if}
+							{#if m.payload}<span class="payload">
+									<span class="of">of</span>
+									{m.payload}
+								</span>{/if}
 							<!-- The badge is drawn by CSS, so the visible text stays the label's start. -->
 							{#if mark}<span class="review-badge" data-badge={MARK_WORDS[mark].badge}></span>{/if}
 						</button>

@@ -43,9 +43,9 @@
 		>
 			<span class="pill">
 				<item.icon size={20} strokeWidth={active ? 2.3 : 1.9} />
-				{#if item.id === 'views' && viewCount > 0}<span class="badge" aria-hidden="true"
-						>{viewCount}</span
-					>{/if}
+				{#if item.id === 'views' && viewCount > 0}<span class="badge" aria-hidden="true">
+						{viewCount}
+					</span>{/if}
 			</span>
 			<span class="label">{item.label}</span>
 		</button>

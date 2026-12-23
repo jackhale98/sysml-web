@@ -697,10 +697,10 @@
 					<details class="callout warn">
 						<summary>
 							<TriangleAlert size={16} aria-hidden="true" />
-							<span
-								>The simulator has {def.warnings.length} note{def.warnings.length > 1 ? 's' : ''} on this
-								machine; it may not run as written.</span
-							>
+							<span>
+								The simulator has {def.warnings.length} note{def.warnings.length > 1 ? 's' : ''} on this
+								machine; it may not run as written.
+							</span>
 							<ChevronDown size={14} aria-hidden="true" />
 						</summary>
 						<ul>

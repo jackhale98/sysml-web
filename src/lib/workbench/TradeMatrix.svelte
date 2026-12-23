@@ -69,15 +69,14 @@
 	{#if shown}
 		<span class="figure">{shown}</span>
 		{#if c.best.includes(i)}
-			<span class="best" title="Best {viewTitle(c.name).toLowerCase()}"
-				><span aria-hidden="true">●</span><span class="visually-hidden">(best)</span></span
-			>
+			<span class="best" title="Best {viewTitle(c.name).toLowerCase()}">
+				<span aria-hidden="true">●</span><span class="visually-hidden">(best)</span>
+			</span>
 		{/if}
 	{:else}
-		<span class="none" title={why ?? 'No value'}
-			>—<Info size={12} aria-hidden="true" /><span class="visually-hidden">{why ?? 'no value'}</span
-			></span
-		>
+		<span class="none" title={why ?? 'No value'}>
+			—<Info size={12} aria-hidden="true" /><span class="visually-hidden">{why ?? 'no value'}</span>
+		</span>
 	{/if}
 {/snippet}
 
@@ -95,10 +94,10 @@
 		{#if selected !== null}
 			<p class="lead">
 				<Award size={16} aria-hidden="true" />
-				<span
-					><strong class="mono">{alternatives[selected]!.name}</strong> is selected: it has {goalText},
-					{scoreText(selected)}.</span
-				>
+				<span>
+					<strong class="mono">{alternatives[selected]!.name}</strong> is selected: it has {goalText},
+					{scoreText(selected)}.
+				</span>
 			</p>
 			{#if current === selected}
 				<p class="sub">The design already uses it.</p>
@@ -128,25 +127,25 @@
 					class:focused={!!selectedId && a.elementId === selectedId}
 				>
 					<div class="card-head">
-						{#if a.rank !== null}<span class="rank" aria-label="Rank {ordinal(a.rank)}"
-								>#{a.rank}</span
-							>{/if}
+						{#if a.rank !== null}<span class="rank" aria-label="Rank {ordinal(a.rank)}">
+								#{a.rank}
+							</span>{/if}
 						<button type="button" class="alt" onclick={() => open(a.elementId)}>{a.name}</button>
 						{@render tags(i)}
 					</div>
 					<div class="score-line">
-						<span class="bar" aria-hidden="true"
-							><span style:width="{Math.round(share(scores[i] ?? null) * 100)}%"></span></span
-						>
+						<span class="bar" aria-hidden="true">
+							<span style:width="{Math.round(share(scores[i] ?? null) * 100)}%"></span>
+						</span>
 						<strong>{scoreText(i)}</strong><span class="unit">score</span>
 					</div>
 					<dl>
 						{#each trade.criteria as c (c.name)}
 							<div class="pair" class:unscored={c.weight === null && c.better === null}>
 								<dt>
-									{viewTitle(c.name)}{#if c.weight !== null}<span class="w"
-											>{percent(c.weight)}</span
-										>{/if}
+									{viewTitle(c.name)}{#if c.weight !== null}<span class="w">
+											{percent(c.weight)}
+										</span>{/if}
 								</dt>
 								<dd>{@render value(c, i)}</dd>
 							</div>
@@ -174,12 +173,14 @@
 										type="button"
 										class="alt"
 										title={a.doc ?? a.label}
-										onclick={() => open(a.elementId)}>{a.name}</button
+										onclick={() => open(a.elementId)}
 									>
+										{a.name}
+									</button>
 									<span class="meta">
-										{#if a.rank !== null}<span class="rank" title="Rank {ordinal(a.rank)}"
-												><span class="visually-hidden">Rank </span>#{a.rank}</span
-											>{/if}
+										{#if a.rank !== null}<span class="rank" title="Rank {ordinal(a.rank)}">
+												<span class="visually-hidden">Rank </span>#{a.rank}
+											</span>{/if}
 										{@render tags(i)}
 									</span>
 								</div>
@@ -198,8 +199,10 @@
 									type="button"
 									class="crit"
 									title={c.doc ?? undefined}
-									onclick={() => open(c.elementId)}>{viewTitle(c.name)}</button
+									onclick={() => open(c.elementId)}
 								>
+									{viewTitle(c.name)}
+								</button>
 								{#if c.better}
 									<span class="better">
 										{#if c.better === 'higher'}<ArrowUp
@@ -218,8 +221,9 @@
 											class="mini"
 											title="Scores {c.scores[i]!.toFixed(2)} on this criterion"
 											aria-hidden="true"
-											><span style:width="{Math.round(clamp(c.scores[i]!) * 100)}%"></span></span
 										>
+											<span style:width="{Math.round(clamp(c.scores[i]!) * 100)}%"></span>
+										</span>
 									{/if}
 								</td>
 							{/each}
@@ -232,18 +236,17 @@
 							<td class="num" class:selected={i === selected}>
 								{#if a.score.kind === 'number'}
 									<span class="score">
-										<span class="bar" aria-hidden="true"
-											><span style:width="{Math.round(share(scores[i] ?? null) * 100)}%"
-											></span></span
-										>
+										<span class="bar" aria-hidden="true">
+											<span style:width="{Math.round(share(scores[i] ?? null) * 100)}%"></span>
+										</span>
 										<strong>{scoreText(i)}</strong>
 									</span>
 								{:else}
-									<span class="none" title={reason(a.score) ?? 'No score'}
-										>—<Info size={12} aria-hidden="true" /><span class="visually-hidden"
-											>{reason(a.score) ?? 'no score'}</span
-										></span
-									>
+									<span class="none" title={reason(a.score) ?? 'No score'}>
+										—<Info size={12} aria-hidden="true" /><span class="visually-hidden">
+											{reason(a.score) ?? 'no score'}
+										</span>
+									</span>
 								{/if}
 							</td>
 						{/each}

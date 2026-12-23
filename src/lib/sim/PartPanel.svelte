@@ -93,8 +93,9 @@
 		<span class="part">{path}</span>
 		<span class="machine">{machine.name}</span>
 		<span class="now" data-part-state={path}>{current.map(labelOf).join(' and ') || '—'}</span>
-		{#if waiting}<span class="waiting" title="Signals waiting to be taken">{waiting} waiting</span
-			>{/if}
+		{#if waiting}<span class="waiting" title="Signals waiting to be taken">
+				{waiting} waiting
+			</span>{/if}
 		{#if session}<Pill {tone}>{statusText(session.status)}</Pill>{/if}
 	</button>
 	<div class="view">

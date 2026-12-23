@@ -363,9 +363,9 @@
 				autocomplete="off"
 				autofocus
 			/>
-			<small class="hint" id="{uid}-saved"
-				>{#if title.trim()}Saved as <code>{name}</code>, shown as “{viewTitle(name)}”.{/if}</small
-			>
+			<small class="hint" id="{uid}-saved">
+				{#if title.trim()}Saved as <code>{name}</code>, shown as “{viewTitle(name)}”.{/if}
+			</small>
 		</div>
 		<label class="field">
 			<span class="name">Description <small class="hint">(optional)</small></span>

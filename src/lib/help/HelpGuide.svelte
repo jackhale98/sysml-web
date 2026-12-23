@@ -55,9 +55,9 @@
 
 {#snippet text(line: string)}
 	{#each inlineParts(line) as part, i (i)}
-		{#if part.kind === 'bold'}<strong>{part.text}</strong>{:else if part.kind === 'code'}<code
-				>{part.text}</code
-			>{:else}{part.text}{/if}
+		{#if part.kind === 'bold'}<strong>{part.text}</strong>{:else if part.kind === 'code'}<code>
+				{part.text}
+			</code>{:else}{part.text}{/if}
 	{/each}
 {/snippet}
 
@@ -98,9 +98,9 @@
 
 {#snippet topicBody(t: HelpTopic, level: number)}
 	<section class="topic" id={topicId(t.id)} tabindex="-1" aria-labelledby="{topicId(t.id)}-title">
-		<svelte:element this={`h${level}`} id="{topicId(t.id)}-title" class="topic-title"
-			>{t.title}</svelte:element
-		>
+		<svelte:element this={`h${level}`} id="{topicId(t.id)}-title" class="topic-title">
+			{t.title}
+		</svelte:element>
 		{#each t.blocks as b, i (i)}{@render block(b)}{/each}
 		{#if t.action && onaction && canRun(t.action.action)}
 			{@const action = t.action.action}
@@ -138,9 +138,9 @@
 			<ul>
 				{#each HELP as section (section.id)}
 					<li>
-						<a href="#{topicId(section.id)}" onclick={(e) => jump(e, topicId(section.id))}
-							>{section.title}</a
-						>
+						<a href="#{topicId(section.id)}" onclick={(e) => jump(e, topicId(section.id))}>
+							{section.title}
+						</a>
 					</li>
 				{/each}
 			</ul>
@@ -152,9 +152,9 @@
 				tabindex="-1"
 				aria-labelledby="{topicId(section.id)}-title"
 			>
-				<svelte:element this={`h${headingLevel}`} id="{topicId(section.id)}-title"
-					>{section.title}</svelte:element
-				>
+				<svelte:element this={`h${headingLevel}`} id="{topicId(section.id)}-title">
+					{section.title}
+				</svelte:element>
 				<p class="intro">{section.intro}</p>
 				{#each section.topics as t (t.id)}{@render topicBody(t, headingLevel + 1)}{/each}
 			</section>

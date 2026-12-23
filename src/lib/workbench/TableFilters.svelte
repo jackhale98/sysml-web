@@ -57,8 +57,10 @@
 				type="button"
 				class="remove"
 				aria-label="Remove the filter on {heading(filter.column)}"
-				onclick={() => remove(i)}><X size={15} aria-hidden="true" /></button
+				onclick={() => remove(i)}
 			>
+				<X size={15} aria-hidden="true" />
+			</button>
 			{#if filter.kind === 'range'}
 				<div class="range">
 					<label>

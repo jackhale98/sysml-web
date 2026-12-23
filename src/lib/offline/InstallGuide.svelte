@@ -81,20 +81,20 @@
 				<span>
 					Tap {@render key('Share')}
 					{device === 'iPad' ? 'at the top of the screen' : 'in the bar at the bottom'}.
-					<small
-						>On iOS 26, tap <span class="inline-glyph"
-							><Ellipsis size={14} aria-hidden="true" /></span
-						>
-						{@render key('More')} first, then {@render key('Share')}.</small
-					>
+					<small>
+						On iOS 26, tap <span class="inline-glyph">
+							<Ellipsis size={14} aria-hidden="true" />
+						</span>
+						{@render key('More')} first, then {@render key('Share')}.
+					</small>
 				</span>
 			</li>
 			<li>
 				<span class="glyph" aria-hidden="true"><SquarePlus size={22} /></span>
-				<span
-					>Scroll down and tap {@render key('Add to Home Screen')}.
-					<small>Keep “Open as Web App” on if you see it.</small></span
-				>
+				<span>
+					Scroll down and tap {@render key('Add to Home Screen')}.
+					<small>Keep “Open as Web App” on if you see it.</small>
+				</span>
 			</li>
 			<li>
 				<span class="glyph text" aria-hidden="true">Add</span>
@@ -105,18 +105,18 @@
 		<ol class="steps">
 			<li>
 				<span class="glyph" aria-hidden="true"><Share size={22} /></span>
-				<span
-					>Tap {@render key('Share')}: in Chrome it's in the address bar; in Edge, open the
+				<span>
+					Tap {@render key('Share')}: in Chrome it's in the address bar; in Edge, open the
 					<span class="inline-glyph"><Ellipsis size={14} aria-hidden="true" /></span>
-					menu first.</span
-				>
+					menu first.
+				</span>
 			</li>
 			<li>
 				<span class="glyph" aria-hidden="true"><SquarePlus size={22} /></span>
-				<span
-					>Tap {@render key('Add to Home Screen')}.
-					<small>Scroll down the list if you don't see it.</small></span
-				>
+				<span>
+					Tap {@render key('Add to Home Screen')}.
+					<small>Scroll down the list if you don't see it.</small>
+				</span>
 			</li>
 			<li>
 				<span class="glyph text" aria-hidden="true">Add</span>
@@ -156,19 +156,19 @@
 		<ol class="steps">
 			<li>
 				<span class="glyph" aria-hidden="true"><EllipsisVertical size={22} /></span>
-				<span
-					>Open the browser's menu.
-					<small
-						>Usually <strong>⋮</strong> at the top right, or <strong>≡</strong> at the bottom.</small
-					></span
-				>
+				<span>
+					Open the browser's menu.
+					<small>
+						Usually <strong>⋮</strong> at the top right, or <strong>≡</strong> at the bottom.
+					</small>
+				</span>
 			</li>
 			<li>
 				<span class="glyph" aria-hidden="true"><SquarePlus size={22} /></span>
-				<span
-					>Tap {@render key('Add to Home screen')} or {@render key('Install app')}.
-					<small>In Samsung Internet: Add page to → Home screen.</small></span
-				>
+				<span>
+					Tap {@render key('Add to Home screen')} or {@render key('Install app')}.
+					<small>In Samsung Internet: Add page to → Home screen.</small>
+				</span>
 			</li>
 			<li>
 				<span class="glyph text" aria-hidden="true">Add</span>
@@ -179,13 +179,13 @@
 		<ol class="steps">
 			<li>
 				<span class="glyph text" aria-hidden="true">File</span>
-				<span
-					>In the menu bar, choose {@render key('File')} → {@render key('Add to Dock')}.
-					<small
-						>Or click <span class="inline-glyph"><Share size={14} aria-hidden="true" /></span> Share in
-						the toolbar, then Add to Dock.</small
-					></span
-				>
+				<span>
+					In the menu bar, choose {@render key('File')} → {@render key('Add to Dock')}.
+					<small>
+						Or click <span class="inline-glyph"><Share size={14} aria-hidden="true" /></span> Share in
+						the toolbar, then Add to Dock.
+					</small>
+				</span>
 			</li>
 			<li>
 				<span class="glyph text" aria-hidden="true">Add</span>
@@ -207,13 +207,13 @@
 			<ol class="steps">
 				<li>
 					<span class="glyph" aria-hidden="true"><MonitorDown size={20} /></span>
-					<span
-						>Click the install icon at the right of the address bar.
-						<small
-							>Or open the browser menu <strong>⋮</strong> and choose Install Tessera (in Chrome: Cast,
-							save and share → Install page as app).</small
-						></span
-					>
+					<span>
+						Click the install icon at the right of the address bar.
+						<small>
+							Or open the browser menu <strong>⋮</strong> and choose Install Tessera (in Chrome: Cast,
+							save and share → Install page as app).
+						</small>
+					</span>
 				</li>
 				<li>
 					<span class="glyph text" aria-hidden="true">Install</span>

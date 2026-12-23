@@ -431,11 +431,11 @@
 	);
 </script>
 
-{#snippet runs(text: Text)}{#each text as run, i (i)}{#if run.ref}<span class="rd-tie"
-				><button type="button" class="rd-ref" onclick={() => select(run.ref!)}
-					>{@render path(run.text)}</button
-				>{trailing(text, i)}</span
-			>{:else if run.code}<code>{run.text}</code>{:else}{@render path(
+{#snippet runs(text: Text)}{#each text as run, i (i)}{#if run.ref}<span class="rd-tie">
+				<button type="button" class="rd-ref" onclick={() => select(run.ref!)}>
+					{@render path(run.text)}
+				</button>{trailing(text, i)}
+			</span>{:else if run.code}<code>{run.text}</code>{:else}{@render path(
 				rest(text, i)
 			)}{/if}{/each}{/snippet}
 
@@ -507,13 +507,13 @@
 					{#each b.rows as row, r (r)}
 						<tr>
 							{#each row as cell, c (c)}
-								<td class:num={b.numeric?.[c]} data-label={b.columns[c]}
-									>{#if editing && b.edits?.[r]?.[c]}<EditableValue
+								<td class:num={b.numeric?.[c]} data-label={b.columns[c]}>
+									{#if editing && b.edits?.[r]?.[c]}<EditableValue
 											target={b.edits[r]![c]!}
 											onsave={change}
 											{remade}
-										/>{:else}<span>{@render runs(cell)}</span>{/if}</td
-								>
+										/>{:else}<span>{@render runs(cell)}</span>{/if}
+								</td>
 							{/each}
 						</tr>
 					{/each}
@@ -549,8 +549,10 @@
 						type="button"
 						class="rd-ref"
 						title="Open this diagram"
-						onclick={() => openDiagram(view)}>{b.caption}</button
-					>{:else}{b.caption}{/if}
+						onclick={() => openDiagram(view)}
+					>
+						{b.caption}
+					</button>{:else}{b.caption}{/if}
 				{#if b.detail}<span>{b.detail}</span>{/if}
 			</figcaption>
 		</figure>
@@ -565,12 +567,12 @@
 		<svelte:element this={headingTag(depth)} class="rd-heading" tabindex="-1">
 			<span class="rd-num">{s.number}</span>
 			{#if s.tag}<span class="rd-tag">{s.tag}</span>{/if}
-			{#if s.ref}<button type="button" class="rd-ref" onclick={() => select(s.ref!)}
-					>{s.title}</button
-				>{:else}<span>{s.title}</span>{/if}
-			{#if s.badge}<span class="rd-badge {tones.has(s.badge.tone) ? s.badge.tone : ''}"
-					>{s.badge.text}</span
-				>{/if}
+			{#if s.ref}<button type="button" class="rd-ref" onclick={() => select(s.ref!)}>
+					{s.title}
+				</button>{:else}<span>{s.title}</span>{/if}
+			{#if s.badge}<span class="rd-badge {tones.has(s.badge.tone) ? s.badge.tone : ''}">
+					{s.badge.text}
+				</span>{/if}
 		</svelte:element>
 		{#if depth === 1 && s.source}
 			{@const src = s.source}
@@ -582,9 +584,9 @@
 						type="button"
 						onclick={() => showView({ file: src.file!, name: src.name })}
 						title="Show this chapter's view in its SysML file"
-						><Code size={13} aria-hidden="true" /><code>view {src.name} : {src.definition}</code
-						></button
 					>
+						<Code size={13} aria-hidden="true" /><code>view {src.name} : {src.definition}</code>
+					</button>
 				{:else}
 					<code>view {src.name} : {src.definition}</code>
 				{/if}
@@ -604,18 +606,17 @@
 	<div class="toolbar">
 		<div class="what">
 			<span class="eyebrow">{doc?.kindLabel ?? standard?.title ?? 'Report'}</span>
-			<code class="keyword"
-				>{#if info?.isUsage}view {info.name}{info.definition
-						? ' : '
-						: ''}{#if definitionInfo}<button
+			<code class="keyword">
+				{#if info?.isUsage}view {info.name}{info.definition ? ' : ' : ''}{#if definitionInfo}<button
 							type="button"
 							class="definition"
 							onclick={() => showView(definitionInfo)}
 							title="Show {info.definition}, which gives the report its chapters, in its SysML file"
-							>{info.definition}</button
-						>{:else}{info.definition ?? ''}{/if}{:else}view def {standard?.definition ??
-						name}{/if}</code
-			>
+						>
+							{info.definition}
+						</button>{:else}{info.definition ?? ''}{/if}{:else}view def {standard?.definition ??
+						name}{/if}
+			</code>
 		</div>
 		<div class="reading">
 			<select
@@ -701,8 +702,9 @@
 								type="button"
 								onclick={() => showView(def)}
 								title="Show the view def in its SysML file"
-								><Code size={13} aria-hidden="true" /><code>view def {def.name}</code></button
 							>
+								<Code size={13} aria-hidden="true" /><code>view def {def.name}</code>
+							</button>
 						</p>
 					{/if}
 					<dl class="rd-meta">
@@ -715,8 +717,9 @@
 						<div class="rd-wide">
 							<dt>Covers</dt>
 							<dd>
-								{#if doc.scope.length}{#each doc.scope as s, i (i)}{i ? ', ' : ''}<code>{s}</code
-										>{/each}{:else}The whole model{/if}
+								{#if doc.scope.length}{#each doc.scope as s, i (i)}{i ? ', ' : ''}<code>
+											{s}
+										</code>{/each}{:else}The whole model{/if}
 							</dd>
 						</div>
 					</dl>
@@ -742,11 +745,9 @@
 									<ol>
 										{#each c.sections as s (s.id)}
 											<li>
-												<a href="#{anchor(s.id)}"
-													><span class="rd-num">{s.number}</span>{s.tag
-														? `${s.tag} `
-														: ''}{s.title}</a
-												>
+												<a href="#{anchor(s.id)}">
+													<span class="rd-num">{s.number}</span>{s.tag ? `${s.tag} ` : ''}{s.title}
+												</a>
 											</li>
 										{/each}
 									</ol>
@@ -793,8 +794,10 @@
 								onclick={(event) => {
 									event.preventDefault();
 									goTo(anchor(c.id), 'smooth');
-								}}><span class="n">{c.number}</span>{c.title}</a
+								}}
 							>
+								<span class="n">{c.number}</span>{c.title}
+							</a>
 							{#if c.sections.length && (current === anchor(c.id) || c.sections.some((s) => current === anchor(s.id)))}
 								<ol class="within">
 									{#each c.sections as s (s.id)}
@@ -806,8 +809,10 @@
 												onclick={(event) => {
 													event.preventDefault();
 													goTo(anchor(s.id));
-												}}>{s.tag ?? s.title}</a
+												}}
 											>
+												{s.tag ?? s.title}
+											</a>
 										</li>
 									{/each}
 								</ol>

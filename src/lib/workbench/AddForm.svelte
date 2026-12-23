@@ -164,10 +164,10 @@
 	</div>
 	{#if fields.includes('doc')}
 		<label>
-			<span
-				>{isRequirement ? 'Statement' : 'Description'}
-				{#if !isRequirement}<small>(optional)</small>{/if}</span
-			>
+			<span>
+				{isRequirement ? 'Statement' : 'Description'}
+				{#if !isRequirement}<small>(optional)</small>{/if}
+			</span>
 			<textarea
 				bind:value={doc}
 				rows={isRequirement ? 3 : 2}

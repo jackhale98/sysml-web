@@ -366,9 +366,9 @@
 										<label class="field">
 											<span class="name">Unit</span>
 											<select bind:value={c.cutoffUnit}>
-												{#each unitChoices(f.valueType, c.unit) as u (u)}<option value={u}
-														>{readableUnit(u)}</option
-													>{/each}
+												{#each unitChoices(f.valueType, c.unit) as u (u)}<option value={u}>
+														{readableUnit(u)}
+													</option>{/each}
 											</select>
 										</label>
 									{/if}

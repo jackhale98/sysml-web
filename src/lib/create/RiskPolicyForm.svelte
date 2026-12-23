@@ -193,11 +193,9 @@
 			{#each levels as zone (zone)}
 				<label>
 					<input type="radio" name="{uid}-brush" value={zone} bind:group={brush} />
-					<span
-						><i class="swatch zone-{zoneTone(zone, levels)}" aria-hidden="true"></i>{zoneLabel(
-							zone
-						)}</span
-					>
+					<span>
+						<i class="swatch zone-{zoneTone(zone, levels)}" aria-hidden="true"></i>{zoneLabel(zone)}
+					</span>
 				</label>
 			{/each}
 		</div>
@@ -214,14 +212,15 @@
 			<table>
 				<thead>
 					<tr>
-						<th scope="col" class="corner"
-							><span aria-hidden="true">S ↓ L →</span><span class="visually-hidden">Severity</span
-							></th
-						>
+						<th scope="col" class="corner">
+							<span aria-hidden="true">S ↓ L →</span><span class="visually-hidden">Severity</span>
+						</th>
 						{#each Array.from({ length: 10 }, (_, i) => i + 1) as l (l)}<th
 								scope="col"
-								title="Likelihood {l}: {meaning('likelihood', l)}">{l}</th
-							>{/each}
+								title="Likelihood {l}: {meaning('likelihood', l)}"
+							>
+								{l}
+							</th>{/each}
 					</tr>
 				</thead>
 				<tbody>
@@ -237,8 +236,9 @@
 										data-cell="{s},{l}"
 										aria-label="Severity {s}, likelihood {l}: {zoneLabel(zone).toLowerCase()}"
 										onclick={() => paint(s, l)}
-										><span aria-hidden="true">{zoneLabel(zone)[0]}</span></button
 									>
+										<span aria-hidden="true">{zoneLabel(zone)[0]}</span>
+									</button>
 								</td>
 							{/each}
 						</tr>
@@ -247,9 +247,13 @@
 			</table>
 		</div>
 		<div class="row-buttons">
-			<button type="button" class="reset" onclick={() => (zones = DEFAULT_ZONES.map((r) => [...r]))}
-				>Start from the library’s default</button
+			<button
+				type="button"
+				class="reset"
+				onclick={() => (zones = DEFAULT_ZONES.map((r) => [...r]))}
 			>
+				Start from the library’s default
+			</button>
 		</div>
 		<details class="words">
 			<summary>The policy in words</summary>
@@ -276,8 +280,10 @@
 						class="chip zone-{zoneTone(
 							r.level,
 							ranges.map((x) => x.level)
-						)}">{viewTitle(r.level)}</span
+						)}"
 					>
+						{viewTitle(r.level)}
+					</span>
 					{r.words}
 				</li>
 			{/each}
@@ -289,19 +295,19 @@
 				<input type="radio" name="{uid}-lead" value="actionPriority" bind:group={lead} />
 				<span>
 					<strong>Action priority</strong>
-					<small
-						>High, medium or low from the AIAG-VDA table. Lines sort by it, then by RPN. Recommended
-						by AIAG-VDA.</small
-					>
+					<small>
+						High, medium or low from the AIAG-VDA table. Lines sort by it, then by RPN. Recommended
+						by AIAG-VDA.
+					</small>
 				</span>
 			</label>
 			<label class="card">
 				<input type="radio" name="{uid}-lead" value="rpn" bind:group={lead} />
 				<span>
 					<strong>Risk priority number (RPN)</strong>
-					<small
-						>Severity × likelihood × detection, with its band. Lines sort by it, highest first.</small
-					>
+					<small>
+						Severity × likelihood × detection, with its band. Lines sort by it, highest first.
+					</small>
 				</span>
 			</label>
 		</div>

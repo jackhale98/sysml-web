@@ -127,8 +127,9 @@
 							title="Add up over its parts"
 							onclick={() =>
 								(ui.create = { kind: 'rollup', element: element.key, attribute: v.name })}
-							><Sigma size={14} aria-hidden="true" /></button
 						>
+							<Sigma size={14} aria-hidden="true" />
+						</button>
 						<button
 							type="button"
 							class="act"
@@ -136,8 +137,9 @@
 							title="Set a limit"
 							onclick={() =>
 								(ui.create = { kind: 'limit', element: element.key, attribute: v.name })}
-							><Gauge size={14} aria-hidden="true" /></button
 						>
+							<Gauge size={14} aria-hidden="true" />
+						</button>
 					{/if}
 				</dt>
 				<dd>
@@ -155,15 +157,19 @@
 							class="value"
 							class:empty={!text}
 							aria-label="{v.name}: {text || 'not set'}. Edit"
-							onclick={() => (editing = v.name)}>{text || 'Not set'}</button
+							onclick={() => (editing = v.name)}
 						>
+							{text || 'Not set'}
+						</button>
 					{:else if v.elementId}
 						<button
 							type="button"
 							class="value expression"
 							title="Open {v.name} to edit its expression"
-							onclick={() => open(v)}>{text}</button
+							onclick={() => open(v)}
 						>
+							{text}
+						</button>
 					{:else}
 						<span class="value expression">{text || '—'}</span>
 					{/if}

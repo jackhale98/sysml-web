@@ -326,9 +326,9 @@
 				{#each controlsOffered as c (c.qualifiedName)}
 					<label class="check">
 						<input type="checkbox" value={c.qualifiedName} bind:group={chosenControls} />
-						<span
-							>{c.label}{#if c.on}<span class="hint"> · on its hazard</span>{/if}</span
-						>
+						<span>
+							{c.label}{#if c.on}<span class="hint"> · on its hazard</span>{/if}
+						</span>
 					</label>
 				{/each}
 			</fieldset>
@@ -374,16 +374,15 @@
 				<select bind:value={hazardName}>
 					<option value="">None</option>
 					{#each hazards as h (h.qualifiedName)}
-						<option value={h.qualifiedName}
-							>{h.label}{h.severity ? ` (worst harm ${h.severity.literal})` : ''}</option
-						>
+						<option value={h.qualifiedName}>
+							{h.label}{h.severity ? ` (worst harm ${h.severity.literal})` : ''}
+						</option>
 					{/each}
 				</select>
 				{#if hazard?.severity}
-					<span class="hint"
-						>Its worst harm is {hazard.severity.literal}, so the severity is {hazard.severity
-							.value}.</span
-					>
+					<span class="hint">
+						Its worst harm is {hazard.severity.literal}, so the severity is {hazard.severity.value}.
+					</span>
 				{/if}
 			</label>
 		{/if}

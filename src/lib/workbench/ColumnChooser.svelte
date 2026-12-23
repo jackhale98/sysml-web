@@ -35,15 +35,19 @@
 				class="move"
 				aria-label="Move {heading(c.field)} up"
 				disabled={i === 0}
-				onclick={() => move(i, -1)}><ArrowUp size={13} /></button
+				onclick={() => move(i, -1)}
 			>
+				<ArrowUp size={13} />
+			</button>
 			<button
 				type="button"
 				class="move"
 				aria-label="Move {heading(c.field)} down"
 				disabled={i === choice.length - 1}
-				onclick={() => move(i, 1)}><ArrowDown size={13} /></button
+				onclick={() => move(i, 1)}
 			>
+				<ArrowDown size={13} />
+			</button>
 		</li>
 	{/each}
 </ul>

@@ -219,8 +219,10 @@
 		class:passed={result?.verdict === 'pass' && fresh?.state !== 'stale'}
 		class:failed={result?.verdict === 'fail' || result?.verdict === 'error'}
 		class:stale={fresh?.state === 'stale'}
-		title={fresh?.text ?? 'No result is recorded yet.'}>{resultLabel(result, fresh)}</span
+		title={fresh?.text ?? 'No result is recorded yet.'}
 	>
+		{resultLabel(result, fresh)}
+	</span>
 {/snippet}
 
 <aside class="inspector" class:phone={ui.phone} aria-label="Inspector">
@@ -236,11 +238,11 @@
 		<header style:--fam={familyColor(element.kind)} data-sheet-drag data-sheet-peek>
 			<span class="kind">
 				<KindGlyph kind={element.kind} isDefinition={element.isDefinition} size={20} />
-				<code class="keyword"
-					>{element.isDefinition && element.kind !== 'package'
+				<code class="keyword">
+					{element.isDefinition && element.kind !== 'package'
 						? `${element.kind.replace(/_/g, ' ')} def`
-						: element.kind.replace(/_/g, ' ')}</code
-				>
+						: element.kind.replace(/_/g, ' ')}
+				</code>
 				{#if concept}
 					{@const about = `What is ${article(concept.title)} ${concept.title.toLowerCase()}?`}
 					<button
@@ -345,9 +347,9 @@
 			<section>
 				<h3>Requirement</h3>
 				<p class="status">
-					<Pill tone={statusLabel(requirement.status).tone}
-						>{statusLabel(requirement.status).label}</Pill
-					>
+					<Pill tone={statusLabel(requirement.status).tone}>
+						{statusLabel(requirement.status).label}
+					</Pill>
 					{#if requirement.priority}<span>{humanize(requirement.priority)} priority</span>{/if}
 				</p>
 				{#if requirement.rationale}<p class="doc">
@@ -438,9 +440,9 @@
 								class="link member"
 								onclick={() => ui.select(child.key, 'inspector')}
 							>
-								<span class="child-kind"
-									>{child.isDefinition ? `${child.kind} def` : child.kind}</span
-								>
+								<span class="child-kind">
+									{child.isDefinition ? `${child.kind} def` : child.kind}
+								</span>
 								{child.label}
 								{#if valueOf(child)}
 									{@const v = valueOf(child)!}
@@ -453,9 +455,9 @@
 													? '?'
 													: null}
 									{#if shown && v.kind === 'undecided'}
-										<span class="child-value undecided" title={v.reason}
-											>?<span class="visually-hidden">: not computed, {v.reason}</span></span
-										>
+										<span class="child-value undecided" title={v.reason}>
+											?<span class="visually-hidden">: not computed, {v.reason}</span>
+										</span>
 									{:else if shown}
 										<span class="child-value">{shown}</span>
 									{/if}

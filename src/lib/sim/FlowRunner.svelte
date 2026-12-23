@@ -595,10 +595,10 @@
 					<details class="callout warn unsupported">
 						<summary>
 							<TriangleAlert size={16} aria-hidden="true" />
-							<span
-								>The simulator has {unsupported.length} note{unsupported.length > 1 ? 's' : ''} on this
-								action; it may not run as written.</span
-							>
+							<span>
+								The simulator has {unsupported.length} note{unsupported.length > 1 ? 's' : ''} on this
+								action; it may not run as written.
+							</span>
 							<ChevronDown size={14} aria-hidden="true" />
 						</summary>
 						<ul>
@@ -626,8 +626,10 @@
 							onclick={() => {
 								follow = i === frames.length - 1;
 								showing = f.path;
-							}}>{i ? f.label.split(' › ').pop() : f.label}</button
+							}}
 						>
+							{i ? f.label.split(' › ').pop() : f.label}
+						</button>
 					{/each}
 				</nav>
 			{/if}
@@ -681,9 +683,9 @@
 								<li class:changed={v.path in pending}>
 									<label for="var-{v.path}">
 										<span class="var-name">{v.path}</span>
-										<span class="var-type"
-											>{v.direction ? `${v.direction} ` : ''}{v.type?.split('::').pop() ?? ''}</span
-										>
+										<span class="var-type">
+											{v.direction ? `${v.direction} ` : ''}{v.type?.split('::').pop() ?? ''}
+										</span>
 									</label>
 									{#if kind === 'boolean'}
 										<select
@@ -748,18 +750,18 @@
 								>
 									<span class="num" aria-hidden="true">{s.step}</span>
 									<span class="body">
-										<span class="head"
-											><span class="cause">{s.cause}</span>{#if s.time}<span class="when"
-													>{timeText(s.time)}</span
-												>{/if}</span
-										>
+										<span class="head">
+											<span class="cause">{s.cause}</span>{#if s.time}<span class="when">
+													{timeText(s.time)}
+												</span>{/if}
+										</span>
 										{#each lines(s, i) as l, j (j)}
 											<span class="ev {l.tone}">{l.text.replace(/`/g, '')}</span>
 										{/each}
 										{#each s.notes ?? [] as n, j (j)}
-											<span class="note"
-												><TriangleAlert size={12} aria-hidden="true" />{n.replace(/`/g, '')}</span
-											>
+											<span class="note">
+												<TriangleAlert size={12} aria-hidden="true" />{n.replace(/`/g, '')}
+											</span>
 										{/each}
 									</span>
 								</button>
@@ -794,8 +796,9 @@
 											type="button"
 											disabled={busy}
 											onclick={() => void take({ choose: c.path, edge: o.edge })}
-											>Take <code>{o.text}</code></button
 										>
+											Take <code>{o.text}</code>
+										</button>
 									{/each}
 								</div>
 							</div>
@@ -825,19 +828,23 @@
 						<span>Step</span>
 					</button>
 					<button type="button" onclick={toggleAuto} disabled={!running} title="Auto-run (P)">
-						{#if auto}<Pause size={15} aria-hidden="true" /><span class:visually-hidden={!wide}
-								>Pause</span
-							>{:else}<Play size={15} aria-hidden="true" /><span class:visually-hidden={!wide}
-								>Auto-run</span
-							>{/if}
+						{#if auto}<Pause size={15} aria-hidden="true" /><span class:visually-hidden={!wide}>
+								Pause
+							</span>{:else}<Play size={15} aria-hidden="true" /><span
+								class:visually-hidden={!wide}
+							>
+								Auto-run
+							</span>{/if}
 					</button>
 					<button
 						type="button"
 						class="speed"
 						onclick={() => (speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!)}
 						aria-label="Speed {speed}×"
-						title="Auto-run speed">{speed}×</button
+						title="Auto-run speed"
 					>
+						{speed}×
+					</button>
 					<button
 						type="button"
 						onclick={() => goTo(history.cursor - 1)}

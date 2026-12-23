@@ -73,8 +73,9 @@
 	};
 </script>
 
-{#snippet rich(text: string)}{#each text.split('`') as part, i (i)}{#if i % 2}<code>{part}</code
-			>{:else}{part}{/if}{/each}{/snippet}
+{#snippet rich(text: string)}{#each text.split('`') as part, i (i)}{#if i % 2}<code>
+				{part}
+			</code>{:else}{part}{/if}{/each}{/snippet}
 
 <section class="summary" aria-labelledby="{uid}-title" aria-busy={!summary && !failed}>
 	<h4 id="{uid}-title">In the model</h4>

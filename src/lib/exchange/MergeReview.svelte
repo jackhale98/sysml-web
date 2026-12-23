@@ -50,10 +50,10 @@
 <div class="xc-stack review" data-testid="merge-review">
 	<p class="xc-note" role="status">
 		<GitMerge size={16} aria-hidden="true" />
-		<span
-			>Someone else saved to <strong>{branch}</strong>. Their changes come into this project; yours
-			go on top of theirs.</span
-		>
+		<span>
+			Someone else saved to <strong>{branch}</strong>. Their changes come into this project; yours
+			go on top of theirs.
+		</span>
 	</p>
 
 	{#if plan.conflicts.length}
@@ -63,12 +63,12 @@
 					Changed on both sides ({plan.conflicts.length})
 				</h3>
 				<div class="all">
-					<button type="button" class="xc-button xc-small" onclick={() => all('mine')}
-						>Keep all mine</button
-					>
-					<button type="button" class="xc-button xc-small" onclick={() => all('theirs')}
-						>Keep all theirs</button
-					>
+					<button type="button" class="xc-button xc-small" onclick={() => all('mine')}>
+						Keep all mine
+					</button>
+					<button type="button" class="xc-button xc-small" onclick={() => all('theirs')}>
+						Keep all theirs
+					</button>
 				</div>
 			</div>
 			<p class="xc-muted">Nothing is written until you save.</p>
@@ -77,9 +77,9 @@
 					<li class="conflict" data-testid="merge-conflict">
 						<fieldset>
 							<legend>
-								<strong>{c.what}</strong>{#if c.where && c.where !== c.what}<span class="where"
-										>{c.where}</span
-									>{/if}
+								<strong>{c.what}</strong>{#if c.where && c.where !== c.what}<span class="where">
+										{c.where}
+									</span>{/if}
 							</legend>
 							<dl class="sides">
 								<dt>Yours</dt>

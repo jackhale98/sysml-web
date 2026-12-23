@@ -459,17 +459,17 @@
 							<li>
 								<GitHubMark size={15} />
 								<span>
-									GitHub projects: also in their repository, once you choose <strong
-										>Save to GitHub</strong
-									>.
+									GitHub projects: also in their repository, once you choose <strong>
+										Save to GitHub
+									</strong>.
 								</span>
 							</li>
 							<li>
 								<HardDrive size={15} aria-hidden="true" />
 								<span>
-									Folder projects: also in the folder, once you choose <strong
-										>Save to folder</strong
-									>.
+									Folder projects: also in the folder, once you choose <strong>
+										Save to folder
+									</strong>.
 								</span>
 							</li>
 						</ul>
@@ -539,9 +539,9 @@
 								<button type="button" class="danger" onclick={wipe}>
 									<Trash2 size={15} aria-hidden="true" /> Delete everything
 								</button>
-								<button type="button" class="button" onclick={() => (confirmWipe = false)}
-									>Cancel</button
-								>
+								<button type="button" class="button" onclick={() => (confirmWipe = false)}>
+									Cancel
+								</button>
 							</div>
 						{:else}
 							<button
@@ -585,33 +585,33 @@
 													alt=""
 													width="40"
 													height="40"
-												/>{:else}<span class="avatar" aria-hidden="true"
-													>{user.login.slice(0, 1).toUpperCase()}</span
-												>{/if}
+												/>{:else}<span class="avatar" aria-hidden="true">
+													{user.login.slice(0, 1).toUpperCase()}
+												</span>{/if}
 											<div>
 												<strong>{user.name || user.login}</strong>
-												<span class="muted"
-													>@{user.login} · {signedIn ? 'signed in' : 'access token'}
-													{new Date(account.connectedAt).toLocaleDateString()}</span
-												>
+												<span class="muted">
+													@{user.login} · {signedIn ? 'signed in' : 'access token'}
+													{new Date(account.connectedAt).toLocaleDateString()}
+												</span>
 											</div>
 											{#if accounts.list.length > 1 && isDefault}
 												<span class="pill"><Check size={13} aria-hidden="true" /> Default</span>
 											{:else if accounts.list.length === 1}
-												<span class="pill"
-													><Check size={13} aria-hidden="true" />
-													{signedIn ? 'Signed in' : 'Connected'}</span
-												>
+												<span class="pill">
+													<Check size={13} aria-hidden="true" />
+													{signedIn ? 'Signed in' : 'Connected'}
+												</span>
 											{/if}
 										</div>
 										{#if signingOut?.login === user.login}
 											<div class="stranded" role="alert">
 												<p>
-													<strong
-														>{signingOut.projects.length === 1
+													<strong>
+														{signingOut.projects.length === 1
 															? 'A project has'
-															: `${signingOut.projects.length} projects have`} changes not on GitHub</strong
-													>
+															: `${signingOut.projects.length} projects have`} changes not on GitHub
+													</strong>
 													that @{user.login} would save:
 												</p>
 												<ul>
@@ -627,9 +627,9 @@
 													again, or choose another account in each project.
 												</p>
 												<div class="row">
-													<button type="button" class="button" onclick={() => (signingOut = null)}
-														>Cancel</button
-													>
+													<button type="button" class="button" onclick={() => (signingOut = null)}>
+														Cancel
+													</button>
 													<button
 														type="button"
 														class="button danger-outline"
@@ -677,16 +677,16 @@
 									href="https://github.com/settings/apps/authorizations"
 									target="_blank"
 									rel="noopener noreferrer"
-									>Settings → Applications<span class="visually-hidden">
-										(opens in a new tab)</span
-									></a
-								>, or delete the token under
+								>
+									Settings → Applications<span class="visually-hidden"> (opens in a new tab)</span>
+								</a>, or delete the token under
 								<a
 									href="https://github.com/settings/personal-access-tokens"
 									target="_blank"
 									rel="noopener noreferrer"
-									>Developer settings<span class="visually-hidden"> (opens in a new tab)</span></a
-								>.
+								>
+									Developer settings<span class="visually-hidden"> (opens in a new tab)</span>
+								</a>.
 								<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							</p>
 							{#if addingAccount}
@@ -697,9 +697,9 @@
 										another
 										onconnected={() => (addingAccount = false)}
 									/>
-									<button type="button" class="button" onclick={() => (addingAccount = false)}
-										>Cancel</button
-									>
+									<button type="button" class="button" onclick={() => (addingAccount = false)}>
+										Cancel
+									</button>
 								</section>
 							{:else}
 								<button type="button" class="button" onclick={() => (addingAccount = true)}>
@@ -744,8 +744,10 @@
 								onclick={() => {
 									open = false;
 									onhelp();
-								}}>Open the help</button
+								}}
 							>
+								Open the help
+							</button>
 						{:else}
 							<a class="button" href={resolve('/help')}>Open the help</a>
 						{/if}
@@ -785,8 +787,10 @@
 								<a
 									href="https://github.com/Open-MBEE/sysml-toolkit/releases/tag/v{toolkitRelease.version}"
 									target="_blank"
-									rel="noopener noreferrer">sysml-toolkit {toolkitRelease.version}</a
+									rel="noopener noreferrer"
 								>
+									sysml-toolkit {toolkitRelease.version}
+								</a>
 								<span class="muted">({engineVersion ?? '…'})</span>
 								<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							</dd>
@@ -799,17 +803,26 @@
 							<a
 								href="https://spdx.org/licenses/Apache-2.0.html"
 								target="_blank"
-								rel="noopener noreferrer">Apache License 2.0</a
+								rel="noopener noreferrer"
 							>
+								Apache License 2.0
+							</a>
 							or the
-							<a href="https://spdx.org/licenses/MIT.html" target="_blank" rel="noopener noreferrer"
-								>MIT License</a
-							>, at your choice. Its engine, the Open-MBEE sysml-toolkit, is free software under the
+							<a
+								href="https://spdx.org/licenses/MIT.html"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								MIT License
+							</a>, at your choice. Its engine, the Open-MBEE sysml-toolkit, is free software under
+							the
 							<a
 								href="https://spdx.org/licenses/Apache-2.0.html"
 								target="_blank"
-								rel="noopener noreferrer">Apache License 2.0</a
-							>.
+								rel="noopener noreferrer"
+							>
+								Apache License 2.0
+							</a>.
 						</p>
 						<p>
 							The OMG SysML v2 and KerML standard library is included unmodified, as bundled by the
@@ -817,8 +830,10 @@
 							<a
 								href="https://spdx.org/licenses/EPL-2.0.html"
 								target="_blank"
-								rel="noopener noreferrer">Eclipse Public License 2.0</a
-							>.
+								rel="noopener noreferrer"
+							>
+								Eclipse Public License 2.0
+							</a>.
 						</p>
 						<button
 							type="button"
@@ -836,13 +851,14 @@
 										{license.spdx}{#if license.source}
 											·
 											<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
-											<a href={license.source} target="_blank" rel="noopener noreferrer">source</a
-											>{/if}{#if license.licenseUrl}
+											<a href={license.source} target="_blank" rel="noopener noreferrer">
+												source
+											</a>{/if}{#if license.licenseUrl}
 											·
 											<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
-											<a href={license.licenseUrl} target="_blank" rel="noopener noreferrer"
-												>licence text</a
-											>{/if}
+											<a href={license.licenseUrl} target="_blank" rel="noopener noreferrer">
+												licence text
+											</a>{/if}
 									</p>
 									<!-- Focusable so keyboard users can scroll the notice. -->
 									<!-- svelte-ignore a11y_no_noninteractive_tabindex -->

@@ -60,11 +60,11 @@
 							value="mine"
 							bind:group={choices[conflict.path]}
 						/>
-						<span
-							><strong>Keep mine</strong><small
-								>{conflict.mine === null ? 'deleted here' : 'your version'}</small
-							></span
-						>
+						<span>
+							<strong>Keep mine</strong><small>
+								{conflict.mine === null ? 'deleted here' : 'your version'}
+							</small>
+						</span>
 					</label>
 					<label class="choice">
 						<input
@@ -73,11 +73,11 @@
 							value="theirs"
 							bind:group={choices[conflict.path]}
 						/>
-						<span
-							><strong>{where.take}</strong><small
-								>{conflict.theirs === null ? where.deleted : 'the newer version there'}</small
-							></span
-						>
+						<span>
+							<strong>{where.take}</strong><small>
+								{conflict.theirs === null ? where.deleted : 'the newer version there'}
+							</small>
+						</span>
 					</label>
 				</div>
 				<details>

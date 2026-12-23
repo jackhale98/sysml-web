@@ -267,8 +267,8 @@
 	{#if label.owner}
 		<span class="owner" aria-hidden="true">{label.owner}<span class="sep">›</span></span>
 	{/if}<span class="name">{label.name}</span>{#if label.owner}<span class="visually-hidden">
-			({label.owner})</span
-		>{/if}
+			({label.owner})
+		</span>{/if}
 {/snippet}
 
 <div class="trace" class:phone={ui.phone}>
@@ -276,10 +276,10 @@
 		<p class="summary" aria-live="polite">
 			<strong>{covered} of {total}</strong>
 			{total === 1 ? 'requirement' : 'requirements'}
-			{words.done}{#if covered < total}<span class="gaps"
-					><TriangleAlert size={13} aria-hidden="true" />{total - covered}
-					{words.gap.toLowerCase()}</span
-				>{/if}
+			{words.done}{#if covered < total}<span class="gaps">
+					<TriangleAlert size={13} aria-hidden="true" />{total - covered}
+					{words.gap.toLowerCase()}
+				</span>{/if}
 		</p>
 		<div class="toggles">
 			<label class="toggle">
@@ -305,22 +305,27 @@
 					type="button"
 					class="link"
 					onclick={() => select(requirementElement(pickedShown.row))}
-					><span class="mono">{r.id}</span> {r.title}</button
 				>
+					<span class="mono">{r.id}</span>
+					{r.title}
+				</button>
 				<span class="verb">{words.verb}</span>
 				{#if columnElement(pickedShown.column)}
 					<button
 						type="button"
 						class="link mono"
-						onclick={() => select(columnElement(pickedShown.column))}>{e.written}</button
+						onclick={() => select(columnElement(pickedShown.column))}
 					>
+						{e.written}
+					</button>
 				{:else}<span class="mono">{e.written}</span>{/if}
 				<button
 					type="button"
 					class="show"
 					onclick={() => showLink(pickedShown.row, pickedShown.column)}
-					><FileCode size={13} aria-hidden="true" /> Show in SysML</button
 				>
+					<FileCode size={13} aria-hidden="true" /> Show in SysML
+				</button>
 			{/if}
 		</p>
 	{/if}
@@ -461,17 +466,19 @@
 									{#if target}
 										<button type="button" class="head" onclick={() => select(target)}>
 											<span class="label">{@render columnName(c)}</span>
-											{#if result}<span class="result {result.tone}" title={result.title}
-													>{result.label}</span
-												>{/if}
+											{#if result}<span class="result {result.tone}" title={result.title}>
+													{result.label}
+												</span>{/if}
 										</button>
 									{:else}
-										<span class="head"
-											><span class="label">{@render columnName(c)}</span>{#if result}<span
+										<span class="head">
+											<span class="label">{@render columnName(c)}</span>{#if result}<span
 													class="result {result.tone}"
-													title={result.title}>{result.label}</span
-												>{/if}</span
-										>
+													title={result.title}
+												>
+													{result.label}
+												</span>{/if}
+										</span>
 									{/if}
 								</th>
 							{/each}
@@ -503,20 +510,20 @@
 									<span class="req-line">
 										{#if element}
 											<button type="button" class="req-name" onclick={() => select(element)}>
-												{#if r.id}<span class="id">{r.id}</span>{/if}<span class="title"
-													>{r.title}</span
-												>
+												{#if r.id}<span class="id">{r.id}</span>{/if}<span class="title">
+													{r.title}
+												</span>
 											</button>
 										{:else}
 											<span class="req-name">
-												{#if r.id}<span class="id">{r.id}</span>{/if}<span class="title"
-													>{r.title}</span
-												>
+												{#if r.id}<span class="id">{r.id}</span>{/if}<span class="title">
+													{r.title}
+												</span>
 											</span>
 										{/if}
-										{#if throughDerived[i] && !marked.length}<span class="through"
-												>{words.through}</span
-											>{:else if !marked.length}<span class="flag">{words.gap}</span>{/if}
+										{#if throughDerived[i] && !marked.length}<span class="through">
+												{words.through}
+											</span>{:else if !marked.length}<span class="flag">{words.gap}</span>{/if}
 									</span>
 								</th>
 								{#each columns as c, k (c)}
@@ -539,8 +546,9 @@
 												aria-label={markLabel(i, c)}
 												title={markLabel(i, c)}
 												onclick={() => pick(i, c)}
-												><Check size={15} strokeWidth={3} aria-hidden="true" /></button
 											>
+												<Check size={15} strokeWidth={3} aria-hidden="true" />
+											</button>
 										{/if}
 									</td>
 								{/each}
@@ -557,8 +565,10 @@
 									class:hot={hot.column === c}
 									class:group-first={edges[k]?.first}
 									class:group-last={edges[k]?.last}
-									data-c={c}>{columnCounts[c]}</td
+									data-c={c}
 								>
+									{columnCounts[c]}
+								</td>
 							{/each}
 							<td class="total">{rows.filter((i) => marks[i]?.length).length}</td>
 						</tr>
@@ -570,8 +580,10 @@
 					type="button"
 					class="more before"
 					aria-label="Scroll left: {hiddenLeft} more {hiddenLeft === 1 ? 'column' : 'columns'}"
-					onclick={() => page(-1)}><ChevronLeft size={14} aria-hidden="true" />{hiddenLeft}</button
+					onclick={() => page(-1)}
 				>
+					<ChevronLeft size={14} aria-hidden="true" />{hiddenLeft}
+				</button>
 			{/if}
 			{#if hiddenRight > 0}
 				<button
@@ -579,8 +591,9 @@
 					class="more after"
 					aria-label="Scroll right: {hiddenRight} more {hiddenRight === 1 ? 'column' : 'columns'}"
 					onclick={() => page(1)}
-					>{hiddenRight} more<ChevronRight size={14} aria-hidden="true" /></button
 				>
+					{hiddenRight} more<ChevronRight size={14} aria-hidden="true" />
+				</button>
 			{/if}
 		</div>
 	{/if}

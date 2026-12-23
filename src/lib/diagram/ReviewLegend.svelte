@@ -10,11 +10,11 @@
 	<span class="key added">{MARK_WORDS.added.badge}</span>
 	<span class="key changed">{MARK_WORDS.changed.badge}</span>
 	{#if removed.length}
-		<span class="removed"
-			>Removed: {removed.slice(0, 3).join(', ')}{removed.length > 3
+		<span class="removed">
+			Removed: {removed.slice(0, 3).join(', ')}{removed.length > 3
 				? ` and ${removed.length - 3} more`
-				: ''}</span
-		>
+				: ''}
+		</span>
 	{/if}
 	<button type="button" onclick={() => (reviewMarks.visible = false)}>Hide marks</button>
 </div>
