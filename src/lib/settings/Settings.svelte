@@ -267,12 +267,12 @@
 	onclick={onbackdrop}
 >
 	{#if open}
-		<header class="head">
+		<div class="head">
 			<h2 id="{uid}-title">Settings</h2>
 			<button type="button" class="icon" aria-label="Close settings" onclick={() => (open = false)}>
 				<X size={18} />
 			</button>
-		</header>
+		</div>
 		<div class="layout">
 			<div
 				class="tabs"

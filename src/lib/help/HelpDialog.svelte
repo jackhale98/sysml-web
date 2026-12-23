@@ -54,7 +54,7 @@
 	onclick={onbackdrop}
 >
 	{#if ui.helpOpen}
-		<header class="head">
+		<div class="head">
 			<h2 id="{uid}-title">Help</h2>
 			<a class="page-link" href={resolve('/help')} target="_blank" rel="noopener">
 				Open as a page <ExternalLink size={14} aria-hidden="true" />
@@ -67,7 +67,7 @@
 			>
 				<X size={18} />
 			</button>
-		</header>
+		</div>
 		<div class="body">
 			<HelpGuide topic={ui.helpTopic} onaction={run} headingLevel={3} focusSearch={!ui.phone} />
 		</div>

@@ -632,7 +632,7 @@
 	oncancel={(e) => busy && e.preventDefault()}
 >
 	{#if open}
-		<header>
+		<div class="head">
 			<span class="mark"><KindGlyph kind="requirement" isDefinition={false} size={30} /></span>
 			<div class="titles">
 				<h2 id="{uid}-title">Import requirements</h2>
@@ -644,7 +644,7 @@
 			<button type="button" class="close" aria-label="Close" onclick={() => (open = false)}>
 				<X size={18} />
 			</button>
-		</header>
+		</div>
 
 		<div class="body">
 			{#if !source && !reqif}
@@ -883,7 +883,7 @@
 		</div>
 
 		{#if source || reqif}
-			<footer>
+			<div class="foot">
 				<button
 					type="button"
 					class="secondary back"
@@ -909,7 +909,7 @@
 					{:else if plan && plan.update.length}Update {plural(plan.update.length, 'requirement')}
 					{:else}Import{/if}
 				</button>
-			</footer>
+			</div>
 		{/if}
 	{/if}
 </dialog>
@@ -942,7 +942,7 @@
 			transform: translateY(8px) scale(0.98);
 		}
 	}
-	header {
+	.head {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
@@ -1327,7 +1327,7 @@
 		background: var(--danger-weak);
 		font-size: var(--text-sm);
 	}
-	footer {
+	.foot {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -1338,7 +1338,7 @@
 	.grow {
 		flex: 1;
 	}
-	footer button,
+	.foot button,
 	.secondary {
 		display: inline-flex;
 		align-items: center;
@@ -1351,12 +1351,12 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
-	footer .primary {
+	.foot .primary {
 		border: 0;
 		background: var(--accent);
 		color: var(--accent-text);
 	}
-	footer button:disabled,
+	.foot button:disabled,
 	.secondary:disabled {
 		opacity: 0.55;
 		cursor: default;
@@ -1378,7 +1378,7 @@
 			border: 0;
 			border-radius: 0;
 		}
-		header {
+		.head {
 			padding: var(--space-3) var(--space-2) var(--space-2) var(--space-4);
 		}
 		.body {
@@ -1392,19 +1392,19 @@
 		.inline select {
 			height: 2.75rem;
 		}
-		footer {
+		.foot {
 			padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
 		}
-		footer button,
+		.foot button,
 		.secondary {
 			min-height: 2.75rem;
 			padding: 0 var(--space-3);
 		}
-		footer .back {
+		.foot .back {
 			padding: 0 var(--space-2);
 		}
 		/* The close button does the same, and the footer is narrow. */
-		footer .cancel {
+		.foot .cancel {
 			display: none;
 		}
 	}

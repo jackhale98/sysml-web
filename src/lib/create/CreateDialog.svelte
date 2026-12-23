@@ -118,12 +118,12 @@
 >
 	{#if open && current}
 		<form class="frame" onsubmit={next} oninput={() => (problem = null)} novalidate>
-			<header class="head">
+			<div class="head">
 				<h2 id="{uid}-title">{title}</h2>
 				<button type="button" class="icon" aria-label="Close" onclick={() => (open = false)}>
 					<X size={18} />
 				</button>
-			</header>
+			</div>
 			{#if steps.length > 1}
 				<ol class="steps" aria-label="Steps">
 					{#each steps as s, i (s.id)}

@@ -360,7 +360,7 @@
 	onclick={onbackdrop}
 >
 	{#if open}
-		<header class="head">
+		<div class="head">
 			<span class="mark"><GitHubMark size={20} /></span>
 			<div class="title">
 				<h2 id="{uid}-title">{record ? record.repo : 'Save to GitHub'}</h2>
@@ -377,7 +377,7 @@
 			<button type="button" class="icon" aria-label="Close" onclick={() => (open = false)}>
 				<X size={18} />
 			</button>
-		</header>
+		</div>
 
 		{#if record}
 			<div class="branchbar">
@@ -832,7 +832,7 @@
 
 				{@render baselines()}
 
-				<footer class="foot">
+				<div class="foot">
 					<span class="muted small">
 						Based on version <code title={record.base}>{record.base.slice(0, 7)}</code>
 						{@render term('commit')}
@@ -845,7 +845,7 @@
 					>
 						Disconnect
 					</button>
-				</footer>
+				</div>
 			{/if}
 		</div>
 	{/if}

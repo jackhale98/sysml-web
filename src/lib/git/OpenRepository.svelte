@@ -221,13 +221,13 @@
 	oncancel={(e) => busy && e.preventDefault()}
 >
 	{#if open}
-		<header>
+		<div class="head">
 			<span class="mark"><GitHubMark size={20} /></span>
 			<h2 id="{uid}-title">{title}</h2>
 			<button type="button" class="close" aria-label="Close" onclick={() => (open = false)}>
 				<X size={18} />
 			</button>
-		</header>
+		</div>
 
 		<div class="body">
 			{#if !pwa.online && connected}
@@ -361,7 +361,7 @@
 		</div>
 
 		{#if connected}
-			<footer>
+			<div class="foot">
 				{#if busy}
 					<div class="progress" role="status">
 						<span>
@@ -390,7 +390,7 @@
 				>
 					{action}
 				</button>
-			</footer>
+			</div>
 		{/if}
 	{/if}
 </dialog>
@@ -423,13 +423,13 @@
 			transform: translateY(8px) scale(0.98);
 		}
 	}
-	header {
+	.head {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
 		padding: var(--space-4) var(--space-4) var(--space-3) var(--space-5);
 	}
-	header h2 {
+	.head h2 {
 		flex: 1;
 		font-size: var(--text-xl);
 	}
@@ -644,7 +644,7 @@
 	.offline {
 		background: var(--warn-weak);
 	}
-	footer {
+	.foot {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -712,7 +712,7 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
-	footer button {
+	.foot button {
 		min-height: 2.5rem;
 		padding: 0 var(--space-4);
 		border: 1px solid var(--border-strong);
@@ -721,12 +721,12 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
-	footer .primary {
+	.foot .primary {
 		border: 0;
 		background: var(--accent);
 		color: var(--accent-text);
 	}
-	footer button:disabled {
+	.foot button:disabled {
 		opacity: 0.55;
 		cursor: default;
 	}
@@ -756,7 +756,7 @@
 		.who {
 			display: none;
 		}
-		footer {
+		.foot {
 			justify-content: flex-end;
 			padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
 		}

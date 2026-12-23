@@ -122,13 +122,13 @@
 			{@attach drag}
 		>
 			<div class="grip" data-sheet-drag aria-hidden="true"><span></span></div>
-			<header data-sheet-drag>
+			<div class="head" data-sheet-drag>
 				<h2>{title ?? label}</h2>
 				{@render actions?.()}
 				<button type="button" class="close" aria-label="Close" onclick={close}>
 					<X size={20} />
 				</button>
-			</header>
+			</div>
 			<div class="body">
 				{@render children()}
 			</div>
@@ -201,7 +201,7 @@
 		border-radius: 999px;
 		background: var(--border-strong);
 	}
-	header {
+	.head {
 		display: flex;
 		align-items: center;
 		flex: none;
