@@ -706,8 +706,8 @@
 				{:else if tab.kind === 'requirements'}
 					<ViewTable name="RequirementsTable" {workspace} {ui} {engine} />
 				{:else if tab.kind === 'view'}
-					{@const info = viewNamed(workspace.views, tab.name)}
-					{@const presentation = info ? presentationOf(info) : { kind: 'table' as const }}
+					{const info = $derived(viewNamed(workspace.views, tab.name))}
+					{const presentation = $derived(info ? presentationOf(info) : { kind: 'table' as const })}
 					{#if !info && !workspace.settled}
 						<!-- Just made: opened at once, shown once the model has it. -->
 						<p class="empty" role="status">Opening the view…</p>

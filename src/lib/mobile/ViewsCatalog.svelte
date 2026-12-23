@@ -66,7 +66,7 @@
 	detail?: string | number,
 	tone = 'var(--kind-view)'
 )}
-	{@const Icon = icon}
+	{const Icon = $derived(icon)}
 	<li>
 		<button type="button" class="row" onclick={() => go(tab)}>
 			<span class="tile" style:--tone={tone}><Icon size={18} /></span>

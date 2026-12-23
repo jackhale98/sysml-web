@@ -49,7 +49,7 @@
 		{...shared}
 	/>
 {:else if form?.kind === 'state'}
-	{@const state = behavior.fresh(form.state)}
+	{const state = $derived(behavior.fresh(form.state))}
 	<StateActionsForm
 		stateName={state.label}
 		current={stateActions(state, canvas.ctx)}
@@ -69,7 +69,7 @@
 		{...shared}
 	/>
 {:else if form?.kind === 'step'}
-	{@const step = behavior.fresh(form.step)}
+	{const step = $derived(behavior.fresh(form.step))}
 	<StepForm
 		name={step.label}
 		kind={form.does}

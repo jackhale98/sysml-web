@@ -189,7 +189,7 @@
 						<span class="axis down">From ↓</span>
 					</th>
 					{#each order as c, j (c)}
-						{@const item = matrix.items[c]!}
+						{const item = $derived(matrix.items[c]!)}
 						<th
 							scope="col"
 							class="col"
@@ -217,8 +217,8 @@
 			</thead>
 			<tbody>
 				{#each order as r, k (r)}
-					{@const item = matrix.items[r]!}
-					{@const mod = moduleOf[r]!}
+					{const item = $derived(matrix.items[r]!)}
+					{const mod = $derived(moduleOf[r]!)}
 					<tr
 						data-row={r}
 						class:hot={hot.row === r}
@@ -229,7 +229,7 @@
 						class:reach-indirect={reach(r) === 'indirect'}
 					>
 						{#if clustered && moduleStart[k]}
-							{@const size = modules[mod]!.length}
+							{const size = $derived(modules[mod]!.length)}
 							<th scope="rowgroup" class="band" rowspan={size}>
 								<span class="band-label">Suggested module {mod + 1}</span>
 							</th>
@@ -261,8 +261,8 @@
 							</span>
 						</th>
 						{#each order as c, j (c)}
-							{@const links = r === c ? [] : (cells.get(`${r}:${c}`) ?? [])}
-							{@const chosen = picked?.row === r && picked.column === c}
+							{const links = $derived(r === c ? [] : (cells.get(`${r}:${c}`) ?? []))}
+							{const chosen = $derived(picked?.row === r && picked.column === c)}
 							<td
 								class="cell {blockEdges(r, c, k, j)}"
 								class:diag={r === c}

@@ -287,7 +287,7 @@
 	{:else if steps[step]?.id === 'criteria'}
 		<p class="hint">Each criterion scores from 0 (worst) to 1 (best), times its weight.</p>
 		{#each shared as f (f.name)}
-			{@const c = choices[f.name]}
+			{const c = $derived(choices[f.name])}
 			{#if c}
 				<fieldset class="criterion" class:off={!c.include}>
 					<legend class="visually-hidden">{words(f.name)}</legend>

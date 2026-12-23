@@ -33,7 +33,7 @@
 
 <div class="empty-state" class:compact>
 	{#if icon}
-		{@const Icon = icon}
+		{const Icon = $derived(icon)}
 		<span class="icon" aria-hidden="true"><Icon size={compact ? 18 : 22} /></span>
 	{/if}
 	<p class="title">{title}</p>

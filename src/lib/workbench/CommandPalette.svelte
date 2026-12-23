@@ -277,8 +277,8 @@
 					<div role="group" aria-labelledby={groupId(section.group)}>
 						<div class="heading" id={groupId(section.group)}>{GROUP_HEADINGS[section.group]}</div>
 						{#each section.rows as { result, index } (result.item.id)}
-							{@const item = result.item}
-							{@const ranges = result.match?.ranges}
+							{const item = $derived(result.item)}
+							{const ranges = $derived(result.match?.ranges)}
 							<!-- Options are driven from the combobox input, which keeps keyboard focus. -->
 							<!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
 							<div

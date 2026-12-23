@@ -187,7 +187,7 @@
 
 <!-- What satisfies or verifies the requirement, as a link to it when the model resolved it. -->
 {#snippet traced(by: string, kind: 'satisfy' | 'verify')}
-	{@const target = traceTarget(by)}
+	{const target = $derived(traceTarget(by))}
 	{#if target}
 		<button type="button" class="link" onclick={() => ui.select(target.key, 'inspector')}>
 			<Link2 size={13} aria-hidden="true" />
@@ -213,7 +213,7 @@
 
 <!-- How a verifying case's run went: its recorded result, and whether it still holds. -->
 {#snippet outcome(result: RecordedResult | null)}
-	{@const fresh = result ? freshness(result, workspace.revision) : null}
+	{const fresh = $derived(result ? freshness(result, workspace.revision) : null)}
 	<span
 		class="outcome"
 		class:passed={result?.verdict === 'pass' && fresh?.state !== 'stale'}
@@ -244,7 +244,9 @@
 						: element.kind.replace(/_/g, ' ')}
 				</code>
 				{#if concept}
-					{@const about = `What is ${article(concept.title)} ${concept.title.toLowerCase()}?`}
+					{const about = $derived(
+						`What is ${article(concept.title)} ${concept.title.toLowerCase()}?`
+					)}
 					<button
 						type="button"
 						class="about"
@@ -445,15 +447,16 @@
 								</span>
 								{child.label}
 								{#if valueOf(child)}
-									{@const v = valueOf(child)!}
-									{@const shown =
+									{const v = $derived(valueOf(child)!)}
+									{const shown = $derived(
 										v.kind === 'number'
 											? valueText(v)
 											: v.kind === 'text'
 												? v.text
 												: v.kind === 'undecided'
 													? '?'
-													: null}
+													: null
+									)}
 									{#if shown && v.kind === 'undecided'}
 										<span class="child-value undecided" title={v.reason}>
 											?<span class="visually-hidden">: not computed, {v.reason}</span>

@@ -20,7 +20,7 @@
 		<h3 id="open-views-heading">Open · {ui.tabs.length}</h3>
 		<ul>
 			{#each ui.tabs as t, i (tabId(t))}
-				{@const current = i === ui.active}
+				{const current = $derived(i === ui.active)}
 				<li class:current>
 					<button
 						type="button"

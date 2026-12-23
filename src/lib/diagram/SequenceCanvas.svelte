@@ -723,9 +723,9 @@
 		>
 			<ul aria-label="Lifelines">
 				{#each layout.lifelines as l (l.node.id)}
-					{@const Icon = iconOf(l.keyword.replace(/^ref\s+/, '').replace(/ /g, '_'))}
-					{@const state = lifelineState(l)}
-					{@const mark = reviewOf(l.node)}
+					{const Icon = $derived(iconOf(l.keyword.replace(/^ref\s+/, '').replace(/ /g, '_')))}
+					{const state = $derived(lifelineState(l))}
+					{const mark = $derived(reviewOf(l.node))}
 					<li>
 						<button
 							type="button"
@@ -829,7 +829,7 @@
 					{/if}
 				{/each}
 				{#each layout.messages as m (m.index)}
-					{@const state = messageState(m)}
+					{const state = $derived(messageState(m))}
 					<!-- The arrow is easier to hit than its label; the label is the keyboard's way. -->
 					<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 					<path class="hit" d={m.path} onclick={() => select(m.edge)} />
@@ -855,7 +855,7 @@
 					{/if}
 				{/each}
 				{#if line?.moved}
-					{@const x1 = layout.lifelines[line.from]?.x ?? line.x}
+					{const x1 = $derived(layout.lifelines[line.from]?.x ?? line.x)}
 					<path
 						class="drawing"
 						d="M {x1} {line.y} H {lineTo && lineTo.index !== line.from ? lineTo.x : line.x}"
@@ -867,8 +867,8 @@
 
 			<ol class="messages" aria-label="Messages, in time order">
 				{#each layout.messages as m (m.index)}
-					{@const state = messageState(m)}
-					{@const mark = reviewOf(m.edge)}
+					{const state = $derived(messageState(m))}
+					{const mark = $derived(reviewOf(m.edge))}
 					<li>
 						<button
 							type="button"

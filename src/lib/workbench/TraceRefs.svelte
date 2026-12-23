@@ -55,7 +55,7 @@
 {#if names.length}
 	<span class="refs">
 		{#each names as by (by)}
-			{@const element = target(by)}
+			{const element = $derived(target(by))}
 			{#if element}
 				<button
 					type="button"

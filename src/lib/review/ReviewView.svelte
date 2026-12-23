@@ -195,11 +195,11 @@
 			</code>{:else}{part}{/if}{/each}{/snippet}
 
 {#snippet change(item: ReviewItem)}
-	{@const diagram = diagramOf(item)}
-	{@const isOpen = open === item.key}
-	{@const target = elementById(item.target)}
+	{const diagram = $derived(diagramOf(item))}
+	{const isOpen = $derived(open === item.key)}
+	{const target = $derived(elementById(item.target))}
 	<!-- A check, value or total changed because of other changes: its own text didn't. -->
-	{@const textual = /^(element|relation):/.test(item.key)}
+	{const textual = $derived(/^(element|relation):/.test(item.key))}
 	<li class="item {TONE_LABEL[item.tone]}" data-change={item.key}>
 		<div class="line">
 			<span class="badge {TONE_LABEL[item.tone]}">{item.badge}</span>
@@ -248,13 +248,11 @@
 			</div>
 		{/if}
 		{#if isOpen && textual}
-			{@const before = excerpt(
-				item.before ? review.baseFiles[item.before.path] : undefined,
-				item.before
+			{const before = $derived(
+				excerpt(item.before ? review.baseFiles[item.before.path] : undefined, item.before)
 			)}
-			{@const after = excerpt(
-				item.after ? review.currentText(item.after.path) : undefined,
-				item.after
+			{const after = $derived(
+				excerpt(item.after ? review.currentText(item.after.path) : undefined, item.after)
 			)}
 			<div class="snippet" id="{uid}-snippet-{item.key}">
 				<DiffView

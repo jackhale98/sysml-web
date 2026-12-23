@@ -366,13 +366,13 @@
 </script>
 
 {#snippet tree(nodes: TreeNode[], depth: number, owner: string)}
-	{@const listed = nodes.filter(matches)}
-	{@const limit = shownCount[owner] ?? PAGE}
+	{const listed = $derived(nodes.filter(matches))}
+	{const limit = $derived(shownCount[owner] ?? PAGE)}
 	<ul role={depth === 0 ? 'tree' : 'group'} aria-label={depth === 0 ? 'Model' : undefined}>
 		{#each listed.length > limit ? listed.slice(0, limit) : listed as node (node.element.key)}
-			{@const place = placeIn(owner, node.element)}
-			{@const open = isOpen(place, depth)}
-			{@const hasChildren = node.children.length > 0}
+			{const place = $derived(placeIn(owner, node.element))}
+			{const open = $derived(isOpen(place, depth))}
+			{const hasChildren = $derived(node.children.length > 0)}
 			<li
 				role="treeitem"
 				aria-expanded={hasChildren ? open : undefined}
@@ -452,7 +452,7 @@
 			</li>
 		{/each}
 		{#if listed.length > limit}
-			{@const rest = listed.length - limit}
+			{const rest = $derived(listed.length - limit)}
 			<li role="treeitem" aria-selected="false">
 				<div class="row" style:padding-left="{0.375 + depth * 0.875}rem">
 					<span class="twisty" aria-hidden="true"></span>

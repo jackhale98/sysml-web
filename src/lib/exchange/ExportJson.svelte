@@ -80,7 +80,7 @@
 >
 	{#snippet icon()}<FileJson size={20} aria-hidden="true" />{/snippet}
 	{#if phase.kind === 'done'}
-		{@const r = phase.result}
+		{const r = $derived(phase.result)}
 		<div class="xc-stack" data-testid="export-result">
 			<p class="xc-note ok" role="status">
 				<CircleCheck size={16} aria-hidden="true" />

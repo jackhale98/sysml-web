@@ -311,11 +311,11 @@
 {/snippet}
 
 {#snippet cellDetail(row: number, column: number)}
-	{@const m = matrix!}
-	{@const here = cells.get(`${row}:${column}`) ?? []}
+	{const m = $derived(matrix!)}
+	{const here = $derived(cells.get(`${row}:${column}`) ?? [])}
 	{#if row === column}
-		{@const item = m.items[row]!}
-		{@const outside = m.outside.filter((o) => o.item === row && kinds.includes(o.kind))}
+		{const item = $derived(m.items[row]!)}
+		{const outside = $derived(m.outside.filter((o) => o.item === row && kinds.includes(o.kind)))}
 		<p class="detail-head">
 			<strong>{itemPathLabel(m, row)}</strong>
 			{#if item.type}<span class="muted">{item.type}</span>{/if}
@@ -353,7 +353,7 @@
 		</p>
 		<ul class="detail-links">
 			{#each here as link (link)}
-				{@const items = passes(link, row)}
+				{const items = $derived(passes(link, row))}
 				<li>
 					{@render mark(link.kind)}
 					<span>
@@ -373,7 +373,7 @@
 			{/each}
 		</ul>
 	{:else}
-		{@const why = cannotConnect(row, column)}
+		{const why = $derived(cannotConnect(row, column))}
 		<p class="detail-head">
 			No link from <strong>{itemPathLabel(m, row)}</strong> to
 			<strong>{itemPathLabel(m, column)}</strong>{kinds.length < m.available.length
@@ -405,7 +405,7 @@
 		<div class="kinds" role="group" aria-label="What counts as a link">
 			<span class="tools-label" aria-hidden="true">Counts</span>
 			{#each matrix.available as kind (kind)}
-				{@const on = kinds.includes(kind)}
+				{const on = $derived(kinds.includes(kind))}
 				<button
 					type="button"
 					class="chip"
@@ -653,7 +653,7 @@
 		<ul class="targets">
 			{#each arrangement?.order ?? [] as i (i)}
 				{#if i !== connectFrom && connectFrom !== null}
-					{@const why = cannotConnect(connectFrom, i)}
+					{const why = $derived(cannotConnect(connectFrom, i))}
 					<li>
 						<button
 							type="button"

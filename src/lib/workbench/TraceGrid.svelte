@@ -262,8 +262,8 @@
 </script>
 
 {#snippet columnName(c: number)}
-	{@const e = matrix.elements[c]!}
-	{@const label = elementLabel(e)}
+	{const e = $derived(matrix.elements[c]!)}
+	{const label = $derived(elementLabel(e))}
 	{#if label.owner}
 		<span class="owner" aria-hidden="true">{label.owner}<span class="sep">›</span></span>
 	{/if}<span class="name">{label.name}</span>{#if label.owner}<span class="visually-hidden">
@@ -298,8 +298,8 @@
 	{#if !ui.phone}
 		<p class="picked" aria-live="polite">
 			{#if pickedShown}
-				{@const r = matrix.requirements[pickedShown.row]!}
-				{@const e = matrix.elements[pickedShown.column]!}
+				{const r = $derived(matrix.requirements[pickedShown.row]!)}
+				{const e = $derived(matrix.elements[pickedShown.column]!)}
 				<Check size={14} aria-hidden="true" class="tick" />
 				<button
 					type="button"
@@ -357,9 +357,9 @@
 		<div class="cards-scroll" data-table={name}>
 			<ul class="cards" aria-label="Requirements and what they are {words.by.toLowerCase()}">
 				{#each rows as i (i)}
-					{@const r = matrix.requirements[i]!}
-					{@const marked = marks[i] ?? []}
-					{@const element = requirementElement(i)}
+					{const r = $derived(matrix.requirements[i]!)}
+					{const marked = $derived(marks[i] ?? [])}
+					{const element = $derived(requirementElement(i))}
 					<li
 						class="card"
 						class:gap={isGap(i)}
@@ -384,9 +384,9 @@
 							<p class="by-label">{words.by}</p>
 							<ul class="chips">
 								{#each marked as c (c)}
-									{@const e = matrix.elements[c]!}
-									{@const label = elementLabel(e)}
-									{@const target = columnElement(c)}
+									{const e = $derived(matrix.elements[c]!)}
+									{const label = $derived(elementLabel(e))}
+									{const target = $derived(columnElement(c))}
 									<li>
 										{#if target}
 											<button
@@ -450,9 +450,9 @@
 								</button>
 							</th>
 							{#each columns as c, k (c)}
-								{@const e = matrix.elements[c]!}
-								{@const target = columnElement(c)}
-								{@const result = resultOf(c)}
+								{const e = $derived(matrix.elements[c]!)}
+								{const target = $derived(columnElement(c))}
+								{const result = $derived(resultOf(c))}
 								<th
 									scope="col"
 									class="col"
@@ -496,9 +496,9 @@
 					</thead>
 					<tbody>
 						{#each rows as i (i)}
-							{@const r = matrix.requirements[i]!}
-							{@const marked = marks[i] ?? []}
-							{@const element = requirementElement(i)}
+							{const r = $derived(matrix.requirements[i]!)}
+							{const marked = $derived(marks[i] ?? [])}
+							{const element = $derived(requirementElement(i))}
 							<tr
 								data-row={i}
 								class:gap={isGap(i)}
@@ -527,8 +527,8 @@
 									</span>
 								</th>
 								{#each columns as c, k (c)}
-									{@const on = marked.includes(c)}
-									{@const chosen = pickedShown?.row === i && pickedShown.column === c}
+									{const on = $derived(marked.includes(c))}
+									{const chosen = $derived(pickedShown?.row === i && pickedShown.column === c)}
 									<td
 										class="cell"
 										class:hot={hot.column === c}

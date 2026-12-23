@@ -561,7 +561,7 @@
 		{/if}
 		<ul class="cards" aria-label="The first requirements to be added">
 			{#each plan.create.slice(0, 4) as item (item.line)}
-				{@const spec = item.spec}
+				{const spec = $derived(item.spec)}
 				<li class="card">
 					<div class="card-title">
 						{#if spec.id}<code class="id">{spec.id}</code>{/if}
@@ -846,7 +846,7 @@
 					<h3 id="{uid}-columns">What each column holds</h3>
 					<ul class="columns">
 						{#each Array.from({ length: columnCount }, (_, c) => c) as c (c)}
-							{@const heading = (headers[c] ?? '').trim()}
+							{const heading = $derived((headers[c] ?? '').trim())}
 							<li class:skipped={!targets[c]}>
 								<div class="column">
 									<span class="letter" aria-hidden="true">{letter(c)}</span>

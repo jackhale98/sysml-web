@@ -120,7 +120,7 @@
 	{#if baselines.list.length}
 		<ul class="list" aria-label="Baselines">
 			{#each baselines.list as b (b.key)}
-				{@const current = status?.baseline.key === b.key}
+				{const current = $derived(status?.baseline.key === b.key)}
 				<li data-baseline={b.name}>
 					<div class="line">
 						<strong>{b.name}</strong>

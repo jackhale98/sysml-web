@@ -50,7 +50,7 @@
 
 <div class="filters">
 	{#each filters as filter, i (filter.column)}
-		{@const shape = filterShape(table, table.columns.indexOf(filter.column))}
+		{const shape = $derived(filterShape(table, table.columns.indexOf(filter.column)))}
 		<fieldset class="filter">
 			<legend>{heading(filter.column)}</legend>
 			<button

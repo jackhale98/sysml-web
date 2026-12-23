@@ -116,10 +116,12 @@
 				: 'part'} and its links"
 	>
 		{#each order as item, k (item)}
-			{@const expanded = open.has(item)}
-			{@const sides = SIDES.map((x) => ({ ...x, list: groups(item, x.side) }))}
-			{@const outside = matrix.outside.filter((o) => o.item === item && kinds.includes(o.kind))}
-			{@const reached = impact?.get(item)}
+			{const expanded = $derived(open.has(item))}
+			{const sides = $derived(SIDES.map((x) => ({ ...x, list: groups(item, x.side) })))}
+			{const outside = $derived(
+				matrix.outside.filter((o) => o.item === item && kinds.includes(o.kind))
+			)}
+			{const reached = $derived(impact?.get(item))}
 			{#if moduleOf[item]! >= 0 && moduleOf[order[k - 1] ?? -1] !== moduleOf[item]}
 				<li class="module-head" aria-hidden="true">Suggested module {moduleOf[item]! + 1}</li>
 			{/if}
@@ -165,8 +167,8 @@
 									</p>
 									<ul class="links">
 										{#each g.links as link (link)}
-											{@const to = other(link, item)}
-											{@const text = linkText(link, item)}
+											{const to = $derived(other(link, item))}
+											{const text = $derived(linkText(link, item))}
 											<li>
 												<button type="button" class="link" onclick={() => onshowlink(link)}>
 													<span class="to">{itemLabel(matrix.items[to]!)}</span>
@@ -200,7 +202,7 @@
 							</p>
 						{/if}
 						{#if impactFrom === item && impact}
-							{@const direct = [...impact.values()].filter((d) => d === 1).length}
+							{const direct = $derived([...impact.values()].filter((d) => d === 1).length)}
 							<p class="impact-line">
 								A change to it may affect <strong>
 									{impact.size} of {matrix.items.length - 1}

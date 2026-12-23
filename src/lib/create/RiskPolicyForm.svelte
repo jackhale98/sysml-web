@@ -228,7 +228,7 @@
 						<tr>
 							<th scope="row" title="Severity {s}: {meaning('severity', s)}">{s}</th>
 							{#each Array.from({ length: 10 }, (_, i) => i + 1) as l (l)}
-								{@const zone = zones[s - 1]![l - 1]!}
+								{const zone = $derived(zones[s - 1]![l - 1]!)}
 								<td>
 									<button
 										type="button"

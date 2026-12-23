@@ -83,8 +83,8 @@
 		<fieldset class="tree">
 			<legend class="visually-hidden">{label}</legend>
 			{#each rows.list as r (r.qualifiedName)}
-				{@const e = r.node.element}
-				{@const extra = r.choosable ? note?.(e) : null}
+				{const e = $derived(r.node.element)}
+				{const extra = $derived(r.choosable ? note?.(e) : null)}
 				{#if r.choosable}
 					<label class="item check" style:padding-left="{0.5 + r.depth}rem">
 						<input

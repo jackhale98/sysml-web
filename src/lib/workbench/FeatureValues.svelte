@@ -112,7 +112,7 @@
 {#if values.length}
 	<dl class="values">
 		{#each values as v (v.name)}
-			{@const text = shown(v)}
+			{const text = $derived(shown(v))}
 			<div class="row" class:inherited={!v.own}>
 				<dt>
 					<span class="dt-name">

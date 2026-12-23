@@ -521,7 +521,7 @@
 					</label>
 				{/if}
 			{:else if plan}
-				{@const c = plan.changes}
+				{const c = $derived(plan.changes)}
 				{#if changeCount(c) === 0}
 					<p class="xc-note ok" role="status">The server already has this version.</p>
 				{:else}

@@ -468,8 +468,8 @@
 			</dl>
 		{/if}
 		{#if editing && 'edit' in b && b.edit}
-			{@const target = b.edit}
-			{@const same = s.blocks.filter((o) => 'edit' in o && o.edit === target)}
+			{const target = $derived(b.edit)}
+			{const same = $derived(s.blocks.filter((o) => 'edit' in o && o.edit === target))}
 			<!-- The paragraphs of one text are edited together. -->
 			{#if same[0] === b}
 				<Prose {target} onsave={change} {remade}>
@@ -545,7 +545,7 @@
 				</div>
 			</div>
 			<figcaption>
-				{#if b.view}{@const view = b.view}<button
+				{#if b.view}{const view = $derived(b.view)}<button
 						type="button"
 						class="rd-ref"
 						title="Open this diagram"
@@ -575,7 +575,7 @@
 				</span>{/if}
 		</svelte:element>
 		{#if depth === 1 && s.source}
-			{@const src = s.source}
+			{const src = $derived(s.source)}
 			<!-- Where the chapter comes from in the model: on screen only. -->
 			<p class="rd-source">
 				<span>From</span>
@@ -694,7 +694,7 @@
 						</Prose>
 					{:else if doc.description}<p class="rd-description">{doc.description}</p>{/if}
 					{#if info?.isUsage && definitionInfo}
-						{@const def = definitionInfo}
+						{const def = $derived(definitionInfo)}
 						<!-- Where the chapters are defined: on screen only. -->
 						<p class="rd-source">
 							<span>Chapters from</span>

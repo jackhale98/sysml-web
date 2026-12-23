@@ -328,8 +328,8 @@
 		</svg>
 
 		{#each layout.nodes as n (n.id)}
-			{@const status = statuses.get(n.id)}
-			{@const note = notes.get(n.id)}
+			{const status = $derived(statuses.get(n.id))}
+			{const note = $derived(notes.get(n.id))}
 			{#if n.kind === 'start' || n.kind === 'done' || n.kind === 'fork' || n.kind === 'join' || n.kind === 'decide' || n.kind === 'merge'}
 				<div
 					class="control {n.kind} {status ? `is-${status}` : ''}"

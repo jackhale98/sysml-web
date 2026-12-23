@@ -255,7 +255,7 @@
 		<form class="values" onsubmit={sendValues} aria-label="Values of {editing}">
 			<p class="values-title">Values of <code>{editing}</code></p>
 			{#each editFields as f (f.name)}
-				{@const kind = inputKind(f)}
+				{const kind = $derived(inputKind(f))}
 				<label class="field">
 					<span>
 						{f.name}{#if f.type}<small> : {f.type.split('::').pop()}</small>{/if}

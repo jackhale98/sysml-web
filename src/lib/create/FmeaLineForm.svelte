@@ -387,7 +387,7 @@
 			</label>
 		{/if}
 		{#each RATINGS as r (r.field)}
-			{@const value = numbers[r.field]}
+			{const value = $derived(numbers[r.field])}
 			<label class="field">
 				<span class="name">{r.label}: {r.question}</span>
 				<select bind:value={ratings[r.field]}>

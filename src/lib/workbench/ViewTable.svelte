@@ -828,7 +828,7 @@
 			</span>{:else if value === '1' || value.toLowerCase() === 'x'}<span class="dot" title={value}
 			></span>{:else}{value}{/if}
 	{:else if kind === 'status' && value}
-		{@const state = statusLabel(value)}
+		{const state = $derived(statusLabel(value))}
 		<span class="chip {state.tone === 'danger' ? 'bad' : state.tone}">{state.label}</span>
 	{:else if kind === 'level'}
 		<span class="chip {levelTone('actionPriority', value)}">{levelWord(value)}</span>
@@ -845,9 +845,9 @@
 	{:else if kind === 'quantity' && (/ \(.+\)$/.test(value) || value.includes(' – '))}
 		<!-- `0.23 kg (5.8 %)`: the part in brackets moves under the value when the table is narrow;
 		     so does a range's upper end (`3.752 – 3.808 kg (100 % within limit)`). -->
-		{@const at = / \(.+\)$/.test(value) ? value.lastIndexOf(' (') : value.length}
-		{@const main = value.slice(0, at)}
-		{@const dash = main.indexOf(' – ')}
+		{const at = $derived(/ \(.+\)$/.test(value) ? value.lastIndexOf(' (') : value.length)}
+		{const main = $derived(value.slice(0, at))}
+		{const dash = $derived(main.indexOf(' – '))}
 		{#if dash >= 0}{main.slice(0, dash)} –&#32;<span class="upto">
 				{main.slice(dash + 3)}
 			</span>{:else}{main}{/if}{#if at < value.length}<span
@@ -903,16 +903,18 @@
 
 <!-- An FMEA line's risk controls: each a link to the control, with whether it is implemented and verified. -->
 {#snippet controlList(index: number)}
-	{@const controls = infoOf(index).controls ?? []}
+	{const controls = $derived(infoOf(index).controls ?? [])}
 	{#if controls.length}
 		<ul class="line-controls">
 			{#each controls as control (control.element)}
-				{@const element = elementNamed(workspace, control.label)}
-				{@const state = control.verifiedBy.length
-					? 'verified'
-					: control.satisfiedBy.length
-						? 'implemented'
-						: 'open'}
+				{const element = $derived(elementNamed(workspace, control.label))}
+				{const state = $derived(
+					control.verifiedBy.length
+						? 'verified'
+						: control.satisfiedBy.length
+							? 'implemented'
+							: 'open'
+				)}
 				<li>
 					{#if element}
 						<button
@@ -1245,7 +1247,7 @@
 			{flash}
 		/>
 	{:else if table.rows.length === 0}
-		{@const definition = (info?.definition ?? name).split('::').pop()}
+		{const definition = $derived((info?.definition ?? name).split('::').pop())}
 		{#if fmea}
 			<EmptyState
 				icon={ShieldAlert}
@@ -1298,7 +1300,7 @@
 		{/if}
 	{:else if ui.phone}
 		<!-- Phones: one card per row, full width, scrolling down rather than sideways. -->
-		{@const subtitled = !isPivot && table.columns.length > 2 && !table.editable?.[1]}
+		{const subtitled = $derived(!isPivot && table.columns.length > 2 && !table.editable?.[1])}
 		<div class="scroll cards-scroll" data-table={name}>
 			{#if fmea}
 				<div class="card-actions">
@@ -1327,10 +1329,10 @@
 					aria-label={section.value === null ? `${title} rows` : groupLabel(section.value)}
 				>
 					{#each section.rows as row (row.index)}
-						{@const selectable = !isPivot && !!table.sources[row.index]}
-						{@const kind0 = cellKind(table.columns[0] ?? '', row.cells[0] ?? '', 0)}
-						{@const compact = listsRequirements && !openCards.includes(row.index)}
-						{@const mark = selectable ? markOf(row.index) : null}
+						{const selectable = $derived(!isPivot && !!table.sources[row.index])}
+						{const kind0 = $derived(cellKind(table.columns[0] ?? '', row.cells[0] ?? '', 0))}
+						{const compact = $derived(listsRequirements && !openCards.includes(row.index))}
+						{const mark = $derived(selectable ? markOf(row.index) : null)}
 						<li
 							class="card"
 							data-row={row.index}
@@ -1383,13 +1385,16 @@
 								{/if}
 							</div>
 							{#if isTree}
-								{@const columns = table.columns}
-								{@const at = (field: string) => columns.indexOf(field)}
-								{@const [q, each, total, share] = ['quantity', 'each', 'total', 'share'].map((f) =>
-									at(f) >= 0 ? (row.cells[at(f)] ?? '') : ''
+								{const columns = $derived(table.columns)}
+								{const at = $derived((field: string) => columns.indexOf(field))}
+								{const [q, each, total, share] = $derived(
+									['quantity', 'each', 'total', 'share'].map((f) =>
+										at(f) >= 0 ? (row.cells[at(f)] ?? '') : ''
+									)
 								)}
-								{@const note =
-									infoOf(row.index).notes?.[at('each')] ?? infoOf(row.index).notes?.[at('total')]}
+								{const note = $derived(
+									infoOf(row.index).notes?.[at('each')] ?? infoOf(row.index).notes?.[at('total')]
+								)}
 								{#if total || each || note}
 									<p class="budget-line">
 										{#if total}
@@ -1406,13 +1411,14 @@
 							{#if compact}{@render summary(row.cells, row.index)}{:else}
 								<dl>
 									{#each row.cells as value, c (c)}
-										{@const column = table.columns[c] ?? ''}
-										{@const kind = cellKind(column, value, c)}
-										{@const edit = table.editable?.[c] ?? null}
-										{@const canEdit = selectable && !!edit}
-										{@const note = infoOf(row.index).notes?.[c]}
-										{@const inLine =
-											isTree && ['quantity', 'each', 'total', 'share', 'extended'].includes(column)}
+										{const column = $derived(table.columns[c] ?? '')}
+										{const kind = $derived(cellKind(column, value, c))}
+										{const edit = $derived(table.editable?.[c] ?? null)}
+										{const canEdit = $derived(selectable && !!edit)}
+										{const note = $derived(infoOf(row.index).notes?.[c])}
+										{const inLine = $derived(
+											isTree && ['quantity', 'each', 'total', 'share', 'extended'].includes(column)
+										)}
 										{#if c > 0 && !inLine && !(subtitled && c === 1) && (canEdit || note || kind === 'trace' || kind === 'controls' || (value !== '' && !(isPivot && value === '0')))}
 											<div class="pair {kind}">
 												<dt>{isPivot ? column : heading(column)}</dt>
@@ -1478,7 +1484,7 @@
 				<thead>
 					<tr>
 						{#each table.columns as column, c (c)}
-							{@const declared = table.columnKinds?.[c]}
+							{const declared = $derived(table.columnKinds?.[c])}
 							<th
 								scope="col"
 								class:end={declared === 'quantity' ||
@@ -1519,9 +1525,9 @@
 							</tr>
 						{/if}
 						{#each section.rows as row, r (row.index)}
-							{@const selectable = !isPivot && !!table.sources[row.index]}
-							{@const info = infoOf(row.index)}
-							{@const mark = selectable ? markOf(row.index) : null}
+							{const selectable = $derived(!isPivot && !!table.sources[row.index])}
+							{const info = $derived(infoOf(row.index))}
+							{const mark = $derived(selectable ? markOf(row.index) : null)}
 							<!-- The first cell's button is the keyboard way to open a row. -->
 							<tr
 								data-row={row.index}
@@ -1539,10 +1545,10 @@
 								onclick={() => selectable && openRow(row.index)}
 							>
 								{#each row.cells as value, c (c)}
-									{@const kind = cellKind(table.columns[c] ?? '', value, c)}
-									{@const edit = table.editable?.[c] ?? null}
-									{@const canEdit = selectable && !!edit}
-									{@const problem = info.problems?.[c]}
+									{const kind = $derived(cellKind(table.columns[c] ?? '', value, c))}
+									{const edit = $derived(table.editable?.[c] ?? null)}
+									{const canEdit = $derived(selectable && !!edit)}
+									{const problem = $derived(info.problems?.[c])}
 									<td
 										class={kind}
 										class:problem={!!problem}
@@ -1597,7 +1603,7 @@
 										{:else if kind === 'controls'}
 											{@render controlList(row.index)}{@render flag(problem)}
 										{:else if kind === 'result'}
-											{@const result = resultOf(row.index, value)}
+											{const result = $derived(resultOf(row.index, value))}
 											<span class="chip {result.tone}">{result.label}</span>
 										{:else}
 											{@render cell(
@@ -1673,15 +1679,17 @@
 
 <!-- A requirement's card at a glance: its statement, status and what it still lacks. -->
 {#snippet summary(cells: string[], index: number)}
-	{@const at = (column: string) => cells[table?.columns.indexOf(column) ?? -1] ?? ''}
-	{@const key = elementFor(index)?.key}
-	{@const requirement = workspace.requirements.find((r) => r.key === key)}
-	{@const missing = requirement
-		? [
-				...(requirement.satisfied ? [] : ['not satisfied']),
-				...(requirement.verified ? [] : ['no test'])
-			].join(', ')
-		: ''}
+	{const at = $derived((column: string) => cells[table?.columns.indexOf(column) ?? -1] ?? '')}
+	{const key = $derived(elementFor(index)?.key)}
+	{const requirement = $derived(workspace.requirements.find((r) => r.key === key))}
+	{const missing = $derived(
+		requirement
+			? [
+					...(requirement.satisfied ? [] : ['not satisfied']),
+					...(requirement.verified ? [] : ['no test'])
+				].join(', ')
+			: ''
+	)}
 	{#if at('text')}<p class="statement">{at('text')}</p>{/if}
 	<p class="gist">
 		{#if at('status')}{@render display('status', at('status'))}{/if}

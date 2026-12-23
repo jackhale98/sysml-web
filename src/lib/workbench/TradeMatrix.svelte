@@ -64,8 +64,8 @@
 </script>
 
 {#snippet value(c: TradeStudy['criteria'][number], i: number)}
-	{@const shown = c.shown[i] ?? ''}
-	{@const why = reason(c.values[i])}
+	{const shown = $derived(c.shown[i] ?? '')}
+	{const why = $derived(reason(c.values[i]))}
 	{#if shown}
 		<span class="figure">{shown}</span>
 		{#if c.best.includes(i)}
@@ -119,7 +119,7 @@
 	{#if ui.phone}
 		<ul class="cards" aria-label="Alternatives, best first">
 			{#each ranked as i (i)}
-				{@const a = alternatives[i]!}
+				{const a = $derived(alternatives[i]!)}
 				<li
 					class="card"
 					data-row={i}

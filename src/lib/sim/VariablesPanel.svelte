@@ -60,9 +60,9 @@
 {#if rows.length}
 	<ul class="vars">
 		{#each rows as { v, kind, range } (v.name)}
-			{@const value = valueOf(v.name)}
-			{@const changed = v.name in pending}
-			{@const affects = uses.get(v.name) ?? []}
+			{const value = $derived(valueOf(v.name))}
+			{const changed = $derived(v.name in pending)}
+			{const affects = $derived(uses.get(v.name) ?? [])}
 			<li
 				class="var"
 				class:changed
@@ -149,7 +149,7 @@
 					<div class="uses">
 						<span class="uses-label">Affects</span>
 						{#each affects as use (use.index + use.kind)}
-							{@const state = readiness.get(use.index)}
+							{const state = $derived(readiness.get(use.index))}
 							<button
 								type="button"
 								class="use {state ?? ''}"

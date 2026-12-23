@@ -37,7 +37,7 @@
 
 <ul class="conflict-list">
 	{#each conflicts as conflict (conflict.path)}
-		{@const p = parts(conflict.path)}
+		{const p = $derived(parts(conflict.path))}
 		<li>
 			<fieldset>
 				<legend><span class="dir">{p.dir}</span><strong>{p.name}</strong></legend>

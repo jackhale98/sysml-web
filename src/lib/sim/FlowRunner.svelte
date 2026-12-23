@@ -678,8 +678,8 @@
 					{#if variables.length}
 						<ul class="vars">
 							{#each variables as v (v.path)}
-								{@const value = shownValue(v.path, v.value)}
-								{@const kind = kindOf(v.type, parseLiteral(value))}
+								{const value = $derived(shownValue(v.path, v.value))}
+								{const kind = $derived(kindOf(v.type, parseLiteral(value)))}
 								<li class:changed={v.path in pending}>
 									<label for="var-{v.path}">
 										<span class="var-name">{v.path}</span>

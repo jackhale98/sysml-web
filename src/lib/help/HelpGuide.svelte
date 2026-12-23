@@ -103,7 +103,7 @@
 		</svelte:element>
 		{#each t.blocks as b, i (i)}{@render block(b)}{/each}
 		{#if t.action && onaction && canRun(t.action.action)}
-			{@const action = t.action.action}
+			{const action = $derived(t.action.action)}
 			<button type="button" class="do" onclick={() => onaction(action)}>
 				{t.action.label}
 				<ArrowRight size={16} aria-hidden="true" />

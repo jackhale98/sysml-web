@@ -100,7 +100,7 @@
 			<legend class="visually-hidden">Kind of FMEA</legend>
 			<div class="cards">
 				{#each FMEA_KINDS as k (k.id)}
-					{@const Icon = ICONS[k.id]}
+					{const Icon = $derived(ICONS[k.id])}
 					<label class="card">
 						<input type="radio" name="{uid}-kind" value={k.id} bind:group={kindId} />
 						<span class="glyph"><Icon size={18} aria-hidden="true" /></span>

@@ -45,7 +45,7 @@
 </script>
 
 {#if editing.form}
-	{@const { form } = editing}
+	{const { form } = $derived(editing)}
 	{#key form}
 		<MessageForm
 			title={form.title}
@@ -71,7 +71,7 @@
 {/if}
 
 {#if editing.adding && editing.subject}
-	{@const owner = editing.subject}
+	{const owner = $derived(editing.subject)}
 	<FormPanel
 		label="Add a lifeline"
 		{mode}
@@ -112,7 +112,7 @@
 {/if}
 
 {#if editing.renaming}
-	{@const element = editing.renaming}
+	{const element = $derived(editing.renaming)}
 	<FormPanel
 		label="Rename {element.label}"
 		{mode}
@@ -133,7 +133,7 @@
 {/if}
 
 {#if editing.menu}
-	{@const { menu } = editing}
+	{const { menu } = $derived(editing)}
 	<NodeMenu
 		title={menu.title}
 		items={menu.items}
@@ -148,7 +148,7 @@
 {/if}
 
 {#if editing.confirm}
-	{@const ask = editing.confirm}
+	{const ask = $derived(editing.confirm)}
 	<ConfirmBox
 		{ask}
 		oncancel={() => {

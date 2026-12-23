@@ -513,7 +513,7 @@
 					<div class="switch" role="group" aria-labelledby="switch-heading">
 						<p class="group-label" id="switch-heading">Switch project</p>
 						{#each others as p (p.id)}
-							{@const pending = pendingLabel(p)}
+							{const pending = $derived(pendingLabel(p))}
 							<button
 								type="button"
 								role="menuitem"

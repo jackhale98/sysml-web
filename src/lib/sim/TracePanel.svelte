@@ -87,8 +87,8 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <ol class="trace" bind:this={list} {onkeydown}>
 	{#each trace as s (s.step)}
-		{@const future = s.step > current}
-		{@const here = s.step === current}
+		{const future = $derived(s.step > current)}
+		{const here = $derived(s.step === current)}
 		<li class:future class:here>
 			<button
 				type="button"

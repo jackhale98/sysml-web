@@ -2147,7 +2147,7 @@
 	</SvelteFlow>
 
 	{#if editing.connectingFrom}
-		{@const source = nodes.find((n) => n.id === editing.connectingFrom)}
+		{const source = $derived(nodes.find((n) => n.id === editing.connectingFrom))}
 		<ConnectPicker
 			source={source?.data.node.label ?? editing.connectingFrom}
 			targets={connectTargets}
@@ -2158,7 +2158,7 @@
 	{/if}
 
 	{#if connecting.relation}
-		{@const { source, target, options, x, y } = connecting.relation}
+		{const { source, target, options, x, y } = $derived(connecting.relation)}
 		<RelationPopover
 			{source}
 			{target}

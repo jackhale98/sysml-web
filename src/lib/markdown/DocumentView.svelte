@@ -74,14 +74,14 @@
 					rel="noopener noreferrer"
 				>
 					{@render inline(node.children)}
-				</a>{:else if actionOf(node.href)}{@const action = actionOf(node.href)!}<button
+				</a>{:else if actionOf(node.href)}{const action = $derived(actionOf(node.href)!)}<button
 					type="button"
 					class="do"
 					onclick={() => void runGuideAction(action, { ui, workspace })}
 				>
 					{@render inline(node.children)}
 				</button>{:else}{@render inline(node.children)}{/if}{:else}
-			{@const reference = resolve(node.text)}
+			{const reference = $derived(resolve(node.text))}
 			{#if reference}
 				<button type="button" class="ref" onclick={() => follow(reference)}>
 					{#if reference.kind === 'element'}

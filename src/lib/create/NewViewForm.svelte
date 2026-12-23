@@ -270,8 +270,8 @@
 				<legend><h4>{g.title}</h4></legend>
 				<div class="cards">
 					{#each g.kinds as k (k.id)}
-						{@const Icon = ICONS[k.id] ?? Network}
-						{@const none = missing.get(k.id)}
+						{const Icon = $derived(ICONS[k.id] ?? Network)}
+						{const none = $derived(missing.get(k.id))}
 						{#if none}
 							<div class="card missing">
 								<span class="glyph"><Icon size={18} aria-hidden="true" /></span>
@@ -279,7 +279,7 @@
 								<div class="first">
 									<small>{none.label}</small>
 									{#if none.add}
-										{@const first = none.add}
+										{const first = $derived(none.add)}
 										<button type="button" onclick={() => ui.add({ kind: first.kind })}>
 											{first.label}
 										</button>

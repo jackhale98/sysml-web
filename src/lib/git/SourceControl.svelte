@@ -607,9 +607,9 @@
 						/>
 						<ul class="changes" aria-label="Changed files">
 							{#each changes as change (change.path)}
-								{@const p = parts(change.path)}
-								{@const stats = statsOf(change.before, change.after)}
-								{@const isOpen = expanded === change.path}
+								{const p = $derived(parts(change.path))}
+								{const stats = $derived(statsOf(change.before, change.after))}
+								{const isOpen = $derived(expanded === change.path)}
 								<li class:open={isOpen}>
 									<div class="row">
 										<button

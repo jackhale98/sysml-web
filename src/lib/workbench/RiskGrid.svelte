@@ -96,7 +96,7 @@
 					<tr>
 						<th scope="row">{row[0]}</th>
 						{#each row.slice(1) as count, i (i)}
-							{@const zone = levels?.[r]?.[i] ?? ''}
+							{const zone = $derived(levels?.[r]?.[i] ?? '')}
 							<td
 								class:filled={count !== ''}
 								class="zone-{zone ? zoneTone(zone, zones) : 'none'}"

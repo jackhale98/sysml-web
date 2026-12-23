@@ -451,7 +451,7 @@
 
 		{#each layout.edges as e (e.index)}
 			{#if e.label}
-				{@const key = shortcuts.get(e.index)}
+				{const key = $derived(shortcuts.get(e.index))}
 				<button
 					type="button"
 					class="label {edgeState.get(e.index) ?? ''}"

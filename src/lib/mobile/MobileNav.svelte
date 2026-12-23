@@ -34,7 +34,7 @@
 
 <nav class="mobile-nav" aria-label="Sections">
 	{#each items as item (item.id)}
-		{@const active = current === item.id && !detailsOpen}
+		{const active = $derived(current === item.id && !detailsOpen)}
 		<button
 			type="button"
 			class:active

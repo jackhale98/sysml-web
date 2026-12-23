@@ -490,9 +490,9 @@
 					<section class="block">
 						<h3>Storage</h3>
 						{#if estimate}
-							{@const share = estimate.quota
-								? Math.max(0.5, (estimate.usage / estimate.quota) * 100)
-								: 0}
+							{const share = $derived(
+								estimate.quota ? Math.max(0.5, (estimate.usage / estimate.quota) * 100) : 0
+							)}
 							<div
 								class="meter"
 								role="meter"
@@ -575,9 +575,9 @@
 							{/if}
 							<ul class="accounts" aria-label="GitHub accounts">
 								{#each accounts.list as account (account.user.login)}
-									{@const user = account.user}
-									{@const signedIn = account.via === 'app'}
-									{@const isDefault = sameLogin(accounts.active, user.login)}
+									{const user = $derived(account.user)}
+									{const signedIn = $derived(account.via === 'app')}
+									{const isDefault = $derived(sameLogin(accounts.active, user.login))}
 									<li class="account-item">
 										<div class="account">
 											{#if user.avatarUrl}<img

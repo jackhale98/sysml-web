@@ -242,12 +242,13 @@
 			}}
 		>
 			{#each options as option, i (option.type === 'create' ? 'create' : option.suggestion.id)}
-				{@const first =
+				{const first = $derived(
 					option.type === 'suggestion' &&
-					(i === 0 ||
-						options[i - 1]?.type !== 'suggestion' ||
-						(options[i - 1] as { suggestion: TypeSuggestion }).suggestion.source !==
-							option.suggestion.source)}
+						(i === 0 ||
+							options[i - 1]?.type !== 'suggestion' ||
+							(options[i - 1] as { suggestion: TypeSuggestion }).suggestion.source !==
+								option.suggestion.source)
+				)}
 				{#if first && option.type === 'suggestion'}
 					<li class="heading" role="presentation">
 						{option.suggestion.source === 'project'
@@ -289,7 +290,7 @@
 							<span class="name">{create?.label(option.name)}</span>
 						</span>
 					{:else}
-						{@const s = option.suggestion}
+						{const s = $derived(option.suggestion)}
 						<KindGlyph kind={s.kind} isDefinition={true} size={20} />
 						<span class="text">
 							<span class="name">

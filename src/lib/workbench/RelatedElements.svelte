@@ -86,15 +86,15 @@
 	{#if part.length}
 		<h4 {id}>{title}</h4>
 		{#each part as group (group.kind)}
-			{@const key = `${group.direction}:${group.kind}`}
-			{@const shown = expanded[key] ? group.rows : group.rows.slice(0, FEW)}
+			{const key = $derived(`${group.direction}:${group.kind}`)}
+			{const shown = $derived(expanded[key] ? group.rows : group.rows.slice(0, FEW))}
 			<div class="group" role="group" aria-label="{group.title} ({group.rows.length})">
 				<p class="kind">{group.title} <span class="count">{group.rows.length}</span></p>
 				<ul class="rows">
 					{#each shown as row, i (`${row.element?.key ?? row.name}-${i}`)}
 						<li>
 							{#if row.element}
-								{@const target = row.element}
+								{const target = $derived(row.element)}
 								<button
 									type="button"
 									class="row"
