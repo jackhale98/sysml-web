@@ -74,8 +74,10 @@ copy you are running.
 - On a tablet the details panel sits under the view; on a phone requirements
   are short cards that open.
 - The projects page lists your projects first, with search, sorting, rename
-  and duplicate; the landing page shows the app itself. Forms, settings and
-  messages say less.
+  and duplicate. Forms, settings and messages say less.
+- The landing page shows the app at work in the demo: text beside its diagram,
+  requirements, a simulation, a fault tree and documents on a phone, each with
+  a link that opens it. `#view=name` after a project's address opens a view.
 
 ### Standard
 
@@ -136,6 +138,8 @@ copy you are running.
 
 ### Fixes
 
+- On a phone, going to a place in a document no longer hides the bar above it
+  and leaves an empty strip below.
 - Names in a document's tables are no longer split in the middle of a word.
 - A chapter of a document shows only what its own `expose` names, when it has
   one, and is called what its view is.

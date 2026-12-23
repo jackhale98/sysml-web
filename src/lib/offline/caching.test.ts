@@ -10,7 +10,12 @@ import {
 } from './caching.ts';
 
 const manifest = {
-	immutable: ['_app/immutable/entry/app.abc.js', '_app/immutable/assets/inter.def.woff2'],
+	immutable: [
+		'_app/immutable/entry/app.abc.js',
+		'_app/immutable/assets/inter.def.woff2',
+		// A picture of the landing page: not kept.
+		'_app/immutable/assets/simulation-desk-light.ghi.webp'
+	],
 	assets: [
 		'.nojekyll',
 		'favicon.svg',

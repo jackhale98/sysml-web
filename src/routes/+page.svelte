@@ -4,11 +4,7 @@
 	import Logo from '#lib/ui/Logo.svelte';
 	import ThemeToggle from '#lib/ui/ThemeToggle.svelte';
 	import { LANDING_REDIRECT } from '#lib/offline/launch.ts';
-	// The app itself, taken by scripts/landing-pictures.mjs.
-	import deskDark from '#lib/landing/shots/desk-dark.webp';
-	import deskLight from '#lib/landing/shots/desk-light.webp';
-	import phoneDark from '#lib/landing/shots/phone-dark.webp';
-	import phoneLight from '#lib/landing/shots/phone-light.webp';
+	import Shot from '#lib/landing/Shot.svelte';
 
 	/** The installed app opens on the projects page, never here (run before the page paints). */
 	const launchScript = `<script>${LANDING_REDIRECT}</` + 'script>';
@@ -18,23 +14,44 @@
 	const demo = resolve('/p/[project]', { project: 'demo' });
 	const newProject = resolve('/projects?new');
 
-	const pictures = [
-		{ theme: 'light', desk: deskLight, phone: phoneLight },
-		{ theme: 'dark', desk: deskDark, phone: phoneDark }
-	];
-
 	const features = [
-		['Diagrams', 'Structure, interconnection, action flow, states, sequence and use cases.'],
-		['Requirements', 'Traced to parts and tests. Import them from Excel, CSV or ReqIF.'],
-		['Interfaces', 'Every port and what it connects to.'],
-		['Budgets', 'Add up mass, power or cost; check it against a limit.'],
-		['Trade studies', 'Rank options on weighted criteria.'],
-		['Simulation', 'Step through states, timers and flows.'],
-		['Risk', 'FMEA, hazard log, fault trees and a risk matrix.'],
-		['Reports', 'Specification and interface control document; any table to Excel.'],
-		['Your files', 'Plain .sysml text, in a folder or a GitHub repository.'],
-		['Anywhere', 'On a computer or a phone, with or without a connection.']
-	];
+		{
+			id: 'requirements',
+			title: 'Requirements',
+			text: 'Trace each one to the parts that satisfy it and the tests that verify it. Gaps stand out.',
+			shot: 'requirements',
+			alt: 'The drone’s requirements in a table, each with what satisfies and what verifies it, or “Not yet”.',
+			link: 'See the coverage',
+			at: '#view=requirementCoverage'
+		},
+		{
+			id: 'simulation',
+			title: 'Simulation',
+			text: 'Run a state machine: send events, let time pass, change a value and see where it goes.',
+			shot: 'simulation',
+			alt: 'The drone’s flight modes running: cruising, fifteen minutes into a flight, its battery at 55 %.',
+			link: 'Fly the drone',
+			at: '#emulate=FlightControl::FlightModes'
+		},
+		{
+			id: 'risk',
+			title: 'Risk',
+			text: 'Fault trees with the probability worked out, FMEA, a hazard log and a risk matrix.',
+			shot: 'fault-tree',
+			alt: 'The fault tree of the drone falling: its probability, 8.5E-6, is within the limit of 1E-5.',
+			link: 'Open the fault tree',
+			at: '#view=droneFallsTree'
+		}
+	] as const;
+
+	const pages = [
+		{
+			shot: 'document-text',
+			alt: 'The requirement “Flight endurance” in the document, on a phone.'
+		},
+		{ shot: 'document-diagram', alt: 'The sequence of a delivery, in the document.' },
+		{ shot: 'document-matrix', alt: 'Which parts of the drone connect to which, in the document.' }
+	] as const;
 
 	const starts = [
 		{
@@ -93,29 +110,47 @@
 		</div>
 	</section>
 
-	{#each pictures as p (p.theme)}
-		<picture class={p.theme}>
-			<source media="(max-width: 40rem)" srcset={p.phone} width="780" height="1280" />
-			<img
-				src={p.desk}
-				width="2032"
-				height="1076"
-				loading="lazy"
-				alt="A small drone model open in Tessera, as SysML text and as a diagram."
-			/>
-		</picture>
+	<Shot
+		name="text-diagram"
+		alt="The demo’s drone as SysML text and as a diagram, its battery selected in both."
+	/>
+
+	{#each features as f (f.id)}
+		<section class="block" aria-labelledby={f.id}>
+			<div class="about">
+				<h2 id={f.id}>{f.title}</h2>
+				<p>{f.text}</p>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `demo` comes from resolve() -->
+				<a href={demo + f.at}>{f.link}</a>
+			</div>
+			<Shot name={f.shot} alt={f.alt} />
+		</section>
 	{/each}
 
-	<section class="block" aria-labelledby="features-title">
-		<h2 id="features-title">What it does</h2>
-		<dl>
-			{#each features as [name, text] (name)}
-				<div>
-					<dt>{name}</dt>
-					<dd>{text}</dd>
-				</div>
+	<section class="block" aria-labelledby="documents">
+		<div class="about">
+			<h2 id="documents">Documents</h2>
+			<p>
+				Read the whole model as a document and edit it there, on a phone too. Print it, or save it
+				as PDF, HTML or Markdown.
+			</p>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `demo` comes from resolve() -->
+			<a href="{demo}#view=SystemDescription">Read the drone’s</a>
+		</div>
+		<div class="phones">
+			{#each pages as p (p.shot)}
+				<div><Shot name={p.shot} alt={p.alt} phoneOnly /></div>
 			{/each}
-		</dl>
+		</div>
+	</section>
+
+	<section class="block" aria-labelledby="also">
+		<h2 id="also">Also</h2>
+		<p class="also">
+			Action flows, sequences and use cases. Interface tables. Mass, power and cost budgets. Trade
+			studies. Excel, CSV and ReqIF in and out. Files in a folder or a GitHub repository. Works
+			without a connection.
+		</p>
 	</section>
 
 	<section class="block" aria-labelledby="start-title">
@@ -238,75 +273,62 @@
 		color: var(--text-3);
 	}
 
-	/* One picture for each theme; the one not shown is never fetched. */
-	picture {
-		display: block;
-	}
-	picture.dark {
-		display: none;
-	}
-	:global(:root[data-theme='dark']) picture.dark {
-		display: block;
-	}
-	:global(:root[data-theme='dark']) picture.light {
-		display: none;
-	}
-	@media (prefers-color-scheme: dark) {
-		:global(:root:not([data-theme='light'])) picture.dark {
-			display: block;
-		}
-		:global(:root:not([data-theme='light'])) picture.light {
-			display: none;
-		}
-	}
-	img {
-		display: block;
-		width: 100%;
-		height: auto;
-		border: 1px solid var(--border-strong);
-		border-radius: var(--radius-md);
-		background: var(--surface);
-	}
-
 	.block {
 		display: grid;
 		grid-template-columns: 16rem minmax(0, 1fr);
 		gap: var(--space-4) var(--space-6);
-		padding-top: clamp(2.5rem, 7vw, 5rem);
+		padding-top: clamp(3rem, 7vw, 5.5rem);
 	}
 	h2 {
 		font-size: 1.375rem;
 		letter-spacing: -0.02em;
-		/* On the first row's line. */
-		padding-top: var(--space-2);
+		line-height: 1.25;
 	}
-	dl,
+	.about p {
+		margin: var(--space-2) 0 var(--space-3);
+		color: var(--text-2);
+		font-size: var(--text-lg);
+		text-wrap: pretty;
+	}
+	.about a {
+		font-size: var(--text-lg);
+		font-weight: 600;
+	}
+	.phones {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--space-4);
+	}
+	.also {
+		max-width: 44rem;
+		color: var(--text-2);
+		font-size: var(--text-lg);
+		text-wrap: pretty;
+	}
 	ul {
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
-	dl div,
 	li {
 		display: grid;
 		grid-template-columns: 13rem minmax(0, 1fr);
 		gap: 0 var(--space-4);
 		align-items: baseline;
-		padding: 0.6875rem 0;
+		padding: 0.5rem 0;
 		border-top: 1px solid var(--border);
-		font-size: var(--text-lg);
 	}
-	dl div:last-child,
+	li:first-child {
+		padding-top: 0;
+		border-top: 0;
+	}
 	li:last-child {
 		border-bottom: 1px solid var(--border);
 	}
-	dt,
 	li a {
 		font-weight: 600;
 	}
-	dd,
 	li span {
-		margin: 0;
 		color: var(--text-2);
 	}
 
@@ -328,8 +350,8 @@
 		.block {
 			grid-template-columns: minmax(0, 1fr);
 		}
-		h2 {
-			padding-top: 0;
+		.about p {
+			max-width: 40rem;
 		}
 	}
 	@media (max-width: 40rem) {
@@ -342,11 +364,17 @@
 		nav a {
 			min-height: 2.75rem;
 		}
-		picture {
-			max-width: 24rem;
-			margin-inline: auto;
+		/* One page of the document is enough on a phone. */
+		.phones {
+			grid-template-columns: minmax(0, 1fr);
 		}
-		dl div,
+		.phones div + div {
+			display: none;
+		}
+		.about a {
+			display: inline-block;
+			padding: var(--space-2) 0;
+		}
 		li {
 			grid-template-columns: minmax(0, 1fr);
 		}

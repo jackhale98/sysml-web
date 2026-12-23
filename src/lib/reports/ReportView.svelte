@@ -829,6 +829,8 @@
 		white-space: normal;
 	}
 	.report-screen {
+		/* What is hidden for the eye in a table stays inside, and can't scroll the app around it. */
+		position: relative;
 		container: report / inline-size;
 		height: 100%;
 		overflow-y: auto;

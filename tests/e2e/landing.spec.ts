@@ -15,40 +15,38 @@ async function expectAccessible(page: Page) {
 
 test('says what it does, shows it, and links to each place it names', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.locator('main h2')).toHaveText(['What it does', 'Get started']);
+	await expect(page.locator('main h2')).toHaveText([
+		'Requirements',
+		'Simulation',
+		'Risk',
+		'Documents',
+		'Also',
+		'Get started'
+	]);
 	const site = page.getByRole('navigation', { name: 'Site' });
 	for (const [name, path] of [
 		['Projects', /\/projects$/],
 		['Help', /\/help$/]
 	] as const)
 		await expect(site.getByRole('link', { name })).toHaveAttribute('href', path);
-	const features = page.getByRole('region', { name: 'What it does' });
-	for (const name of [
-		'Diagrams',
-		'Requirements',
-		'Interfaces',
-		'Budgets',
-		'Trade studies',
-		'Simulation',
-		'Risk',
-		'Reports'
-	])
-		await expect(features.getByRole('term').filter({ hasText: name })).toBeVisible();
+	const also = page.getByRole('region', { name: 'Also' });
+	for (const name of ['Interface tables', 'budgets', 'Trade studies', 'ReqIF'])
+		await expect(also).toContainText(name);
 	// Nothing on offer is "coming soon".
 	await expect(page.getByText('Coming soon')).toHaveCount(0);
 });
 
 test('shows the app in the theme of the page, on a computer and on a phone', async ({ page }) => {
 	for (const [scheme, width, file] of [
-		['light', 1280, 'desk-light'],
-		['dark', 1280, 'desk-dark'],
-		['light', 390, 'phone-light'],
-		['dark', 390, 'phone-dark']
+		['light', 1280, 'text-diagram-desk-light'],
+		['dark', 1280, 'text-diagram-desk-dark'],
+		['light', 390, 'text-diagram-phone-light'],
+		['dark', 390, 'text-diagram-phone-dark']
 	] as const) {
 		await page.setViewportSize({ width, height: 900 });
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.goto('/');
-		const picture = page.getByRole('img', { name: /^A small drone model/ });
+		const picture = page.getByRole('img', { name: /^The demo’s drone/ });
 		await expect(picture).toHaveCount(1);
 		await expect
 			.poll(() =>
@@ -57,6 +55,49 @@ test('shows the app in the theme of the page, on a computer and on a phone', asy
 			.toContain(file);
 	}
 });
+
+test('fetches one picture of each: for this screen, in this theme', async ({ page }) => {
+	const fetched = new Set<string>();
+	page.on('request', (request) => {
+		const file = /([\w-]+)\.[\w-]+\.webp$/.exec(request.url());
+		if (file) fetched.add(file[1]!);
+	});
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto('/');
+	// How near is near enough is the browser's to say.
+	await expect(page.locator('main img:not([loading="lazy"])')).toHaveCount(0);
+
+	for (const section of ['Requirements', 'Simulation', 'Risk', 'Documents']) {
+		const picture = page.getByRole('region', { name: section }).getByRole('img').first();
+		await picture.scrollIntoViewIfNeeded();
+		await expect
+			.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+			.toBeGreaterThan(0);
+	}
+	expect([...fetched].sort()).toEqual(
+		['document-text', 'fault-tree', 'requirements', 'simulation', 'text-diagram'].map(
+			(name) => `${name}-phone-light`
+		)
+	);
+});
+
+for (const [link, opened] of [
+	['See the coverage', (page: Page) => page.getByRole('heading', { name: 'Requirement coverage' })],
+	['Fly the drone', (page: Page) => page.getByText(/Started in idle/)],
+	['Open the fault tree', (page: Page) => page.getByText(/^droneFalls: probability/)],
+	[
+		'Read the drone’s',
+		(page: Page) => page.getByRole('article', { name: 'Drone UAV system description' })
+	]
+] as const) {
+	test(`“${link}” opens what its picture shows`, async ({ page }) => {
+		await page.goto('/');
+		await page.getByRole('link', { name: link }).click();
+		await expect(opened(page).first()).toBeVisible({ timeout: 45_000 });
+		await expect(page).toHaveURL(/\/p\/demo$/);
+	});
+}
 
 test('every way to start goes where it says', async ({ page }) => {
 	await page.goto('/');

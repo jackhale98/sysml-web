@@ -1,0 +1,60 @@
+{
+	"text-diagram": {
+		"phone": {
+			"width": 780,
+			"height": 1280
+		},
+		"desk": {
+			"width": 2000,
+			"height": 1224
+		}
+	},
+	"requirements": {
+		"desk": {
+			"width": 2272,
+			"height": 1204
+		},
+		"phone": {
+			"width": 780,
+			"height": 1280
+		}
+	},
+	"simulation": {
+		"desk": {
+			"width": 2272,
+			"height": 1324
+		},
+		"phone": {
+			"width": 780,
+			"height": 1440
+		}
+	},
+	"fault-tree": {
+		"desk": {
+			"width": 2000,
+			"height": 934
+		},
+		"phone": {
+			"width": 780,
+			"height": 1120
+		}
+	},
+	"document-text": {
+		"phone": {
+			"width": 780,
+			"height": 1400
+		}
+	},
+	"document-diagram": {
+		"phone": {
+			"width": 780,
+			"height": 1400
+		}
+	},
+	"document-matrix": {
+		"phone": {
+			"width": 780,
+			"height": 1400
+		}
+	}
+}

@@ -42,7 +42,7 @@
 	import { duplicateAndSelect } from './actions.ts';
 	import DocumentView from '#lib/markdown/DocumentView.svelte';
 	import ViewTable from './ViewTable.svelte';
-	import { presentationOf, viewNamed } from './views.ts';
+	import { presentationOf, viewNamed, viewTitle } from './views.ts';
 	import { reportKindOf, standardReport } from '#lib/reports/kinds.ts';
 	import { tabId, tabTitle, type FileLayout, type WorkbenchUi } from './ui.svelte.ts';
 	import { shownElement } from './addPlaces.ts';
@@ -164,6 +164,18 @@
 		const action = decodeURIComponent(match[1]!);
 		history.replaceState(null, '', location.pathname + location.search);
 		ui.open({ kind: 'flow', action, title: action.split('::').pop() ?? action });
+	});
+
+	// Deep link: `#view=name` opens a view, by the name or qualified name it has in the model.
+	$effect(() => {
+		if (workspace.state.phase !== 'ready') return;
+		const match = /^#view=(.+)$/.exec(location.hash);
+		if (!match) return;
+		const view = viewNamed(workspace.views, decodeURIComponent(match[1]!));
+		if (!view) return;
+		history.replaceState(null, '', location.pathname + location.search);
+		const name = viewNamed(workspace.views, view.name) === view ? view.name : view.qualifiedName!;
+		ui.open({ kind: 'view', name, title: viewTitle(view.name) });
 	});
 
 	const tab = $derived(ui.activeTab);

@@ -14,6 +14,8 @@
  * - The toolkit's library snapshots (`*.prepared.gz`, 10 MB, and
  *   `*.libcache.gz`) are never cached here: the toolkit worker downloads the
  *   prepared one into its own cache (`SNAPSHOT_CACHE`) once the app is idle.
+ * - The landing page's pictures (`.webp`) are not kept: the installed app
+ *   never opens there.
  * - Anything else (other origins such as api.github.com, non-GET requests,
  *   unknown files) goes to the network and is never cached.
  */
@@ -98,7 +100,10 @@ export function planCaches(input: {
 		base,
 		pages: input.prerendered.map(at),
 		fallback: at('404.html'),
-		shell: [...input.immutable.map(at), ...statics.filter((path) => !engineFile(path)).map(at)],
+		shell: [
+			...input.immutable.filter((path) => !path.endsWith('.webp')).map(at),
+			...statics.filter((path) => !engineFile(path)).map(at)
+		],
 		engine: statics.filter(engineFile).map(at),
 		engineStamp: at(`${ENGINE_DIR}stdlib/manifest.json`)
 	};

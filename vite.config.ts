@@ -66,6 +66,12 @@ export default defineConfig({
 			// src/service-worker is registered by #lib/offline/pwa.svelte.ts, which also
 			// handles updates (a "new version" notice instead of a surprise reload).
 			serviceWorker: { register: false },
+			prerender: {
+				// `/p/demo#view=…` opens a view in the app; any other `#id` must be on its page.
+				handleMissingId: ({ id, message }) => {
+					if (!/^(view|emulate|run)=/.test(id)) throw new Error(message);
+				}
+			},
 			paths: {
 				// The deploy takes it from the Pages settings: /sysml-web at jackhale98.github.io, empty at tessera-engineering.com.
 				base: (process.env.BASE_PATH ?? '') as '' | `/${string}`

@@ -167,6 +167,23 @@ test('a document shows the diagrams of the model, and takes another as a chapter
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
+	test('only the document scrolls, not the app around it', async ({ page }) => {
+		const report = await openDocument(page);
+		// Going to a place in it (a search in the page, a link) once left the bar
+		// above it out of sight and an empty strip below.
+		await report.getByRole('heading', { name: 'Drone architecture' }).evaluate((heading) => {
+			heading.scrollIntoView({ block: 'start' });
+		});
+		await expect(page.getByRole('combobox', { name: 'Go to section' })).toBeInViewport();
+		const around = await page
+			.locator('.report-screen')
+			.evaluate((e) => [
+				e.parentElement!.scrollTop,
+				e.parentElement!.scrollHeight - e.clientHeight
+			]);
+		expect(around).toEqual([0, 0]);
+	});
+
 	test('a section of the document is found and edited in place', async ({ page }) => {
 		test.setTimeout(90_000);
 		const report = await openDocument(page);
