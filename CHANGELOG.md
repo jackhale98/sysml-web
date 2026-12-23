@@ -138,6 +138,9 @@ copy you are running.
 
 ### Fixes
 
+- Closing a menu, a question or a rename on a sequence diagram puts the keyboard
+  back where it was.
+- Screen readers hear one page banner, also with a dialog open.
 - On a phone, going to a place in a document no longer hides the bar above it
   and leaves an empty strip below.
 - Names in a document's tables are no longer split in the middle of a word.

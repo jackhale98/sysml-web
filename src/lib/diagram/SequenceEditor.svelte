@@ -45,7 +45,7 @@
 </script>
 
 {#if editing.form}
-	{const { form } = $derived(editing)}
+	{const form = $derived(editing.form)}
 	{#key form}
 		<MessageForm
 			title={form.title}
@@ -118,8 +118,9 @@
 		{mode}
 		{...right}
 		onclose={() => {
+			const { label } = element;
 			editing.renaming = null;
-			stage.focus(element.label);
+			stage.focus(label);
 		}}
 	>
 		<div class="renaming">
@@ -133,7 +134,7 @@
 {/if}
 
 {#if editing.menu}
-	{const { menu } = $derived(editing)}
+	{const menu = $derived(editing.menu)}
 	<NodeMenu
 		title={menu.title}
 		items={menu.items}
@@ -141,8 +142,10 @@
 		y={menu.y}
 		sheet={narrow}
 		onclose={(restore) => {
+			// Read first: with the menu closed there is nothing to read.
+			const { focus } = menu;
 			editing.menu = null;
-			if (restore) stage.focus(menu.focus);
+			if (restore) stage.focus(focus);
 		}}
 	/>
 {/if}
@@ -152,8 +155,9 @@
 	<ConfirmBox
 		{ask}
 		oncancel={() => {
+			const back = ask.focus ?? null;
 			editing.confirm = null;
-			stage.focus(ask.focus ?? null);
+			stage.focus(back);
 		}}
 		ondone={() => {
 			editing.confirm = null;

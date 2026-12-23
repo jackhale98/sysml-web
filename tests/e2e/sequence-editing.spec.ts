@@ -148,6 +148,37 @@ test('a lifeline is added from what the project has, and goes with its messages'
 	await noNewProblems(page);
 });
 
+test('closing a menu, a question or a form puts the focus back in the diagram', async ({
+	page
+}) => {
+	const failures: string[] = [];
+	page.on('pageerror', (error) => failures.push(error.message));
+	const diagram = await openSequence(page);
+	const message = diagram.getByRole('button', { name: /^Message 2:/ });
+	await message.focus();
+	await page.keyboard.press('Shift+F10');
+	await expect(page.getByRole('menu')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await expect(message).toBeFocused();
+
+	await page.keyboard.press('Delete');
+	const question = page.getByRole('alertdialog');
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	await expect(question).toHaveCount(0);
+	await expect(message).toBeFocused();
+
+	const drone = diagram.getByRole('button', { name: /^Lifeline «ref part» drone/ });
+	await drone.focus();
+	await page.keyboard.press('F2');
+	const rename = page.getByRole('dialog', { name: /^Rename/ });
+	await expect(rename).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(rename).toHaveCount(0);
+	await expect(drone).toBeFocused();
+	expect(failures).toEqual([]);
+});
+
 test('an interaction is started from nothing', async ({ page }) => {
 	await openSequence(page);
 	const explorer = page.getByRole('navigation', { name: 'Explorer' });
