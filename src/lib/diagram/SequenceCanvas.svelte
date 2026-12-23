@@ -673,8 +673,7 @@
 <!-- A pannable canvas: focusable so arrow keys pan and +/− zoom, like a scrollable region. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <div
-	class="viewport"
-	class:smooth
+	class={['viewport', { smooth }]}
 	bind:this={viewport}
 	bind:clientWidth={width}
 	bind:clientHeight={height}
@@ -716,8 +715,7 @@
 
 	{#if layout}
 		<div
-			class="heads"
-			class:stuck
+			class={['heads', { stuck }]}
 			style:width="{layout.width}px"
 			style:transform="translate({view.x}px, {headsY}px) scale({view.k})"
 		>
@@ -872,8 +870,10 @@
 					<li>
 						<button
 							type="button"
-							class="message {state ?? ''} {mark ? `review-${mark}` : ''}"
-							class:self={m.self}
+							class={[
+								['message ', state ?? '', ' ', mark ? `review-${mark}` : ''].join(''),
+								{ self: m.self }
+							]}
 							style:left="{m.label.x}px"
 							style:top="{m.label.y}px"
 							style:width="{m.label.width}px"

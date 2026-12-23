@@ -88,7 +88,7 @@
 		<button
 			type="button"
 			role="menuitem"
-			class:danger={item.danger}
+			class={{ danger: item.danger }}
 			onclick={() => {
 				onclose(false);
 				item.run();
@@ -119,11 +119,10 @@
 	</SheetDialog>
 {:else}
 	<div
-		class="menu"
+		class={['menu', { 'from-right': alignRight }]}
 		role="menu"
 		tabindex="-1"
 		aria-label={title}
-		class:from-right={alignRight}
 		style:left={alignRight ? undefined : `${x}px`}
 		style:right={alignRight ? `${x}px` : undefined}
 		style:top="{y}px"

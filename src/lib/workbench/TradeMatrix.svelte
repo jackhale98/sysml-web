@@ -89,7 +89,7 @@
 	{/if}
 {/snippet}
 
-<div class="trade" class:phone={ui.phone} class:cards-scroll={ui.phone} data-table={name}>
+<div class={['trade', { phone: ui.phone, 'cards-scroll': ui.phone }]} data-table={name}>
 	<div class="verdict" aria-live="polite">
 		{#if selected !== null}
 			<p class="lead">
@@ -121,10 +121,11 @@
 			{#each ranked as i (i)}
 				{const a = $derived(alternatives[i]!)}
 				<li
-					class="card"
+					class={[
+						'card',
+						{ selected: i === selected, focused: !!selectedId && a.elementId === selectedId }
+					]}
 					data-row={i}
-					class:selected={i === selected}
-					class:focused={!!selectedId && a.elementId === selectedId}
 				>
 					<div class="card-head">
 						{#if a.rank !== null}<span class="rank" aria-label="Rank {ordinal(a.rank)}">
@@ -141,7 +142,7 @@
 					</div>
 					<dl>
 						{#each trade.criteria as c (c.name)}
-							<div class="pair" class:unscored={c.weight === null && c.better === null}>
+							<div class={['pair', { unscored: c.weight === null && c.better === null }]}>
 								<dt>
 									{viewTitle(c.name)}{#if c.weight !== null}<span class="w">
 											{percent(c.weight)}
@@ -164,9 +165,10 @@
 						{#each alternatives as a, i (i)}
 							<th
 								scope="col"
-								class="alt-col"
-								class:selected={i === selected}
-								class:focused={!!selectedId && a.elementId === selectedId}
+								class={[
+									'alt-col',
+									{ selected: i === selected, focused: !!selectedId && a.elementId === selectedId }
+								]}
 							>
 								<div class="alt-head">
 									<button
@@ -191,8 +193,10 @@
 				<tbody>
 					{#each trade.criteria as c (c.name)}
 						<tr
-							class:unscored={c.weight === null && c.better === null}
-							class:focused={!!selectedId && c.elementId === selectedId}
+							class={{
+								unscored: c.weight === null && c.better === null,
+								focused: !!selectedId && c.elementId === selectedId
+							}}
 						>
 							<th scope="row">
 								<button
@@ -214,7 +218,7 @@
 							</th>
 							{#if weighted}<td class="w-col">{c.weight !== null ? percent(c.weight) : ''}</td>{/if}
 							{#each alternatives, i (i)}
-								<td class="num" class:selected={i === selected}>
+								<td class={['num', { selected: i === selected }]}>
 									{@render value(c, i)}
 									{#if c.scores && c.scores[i] !== null}
 										<span
@@ -233,7 +237,7 @@
 						<th scope="row"><span class="crit-static">Score</span></th>
 						{#if weighted}<td class="w-col">{totalWeight ? percent(totalWeight) : ''}</td>{/if}
 						{#each alternatives as a, i (i)}
-							<td class="num" class:selected={i === selected}>
+							<td class={['num', { selected: i === selected }]}>
 								{#if a.score.kind === 'number'}
 									<span class="score">
 										<span class="bar" aria-hidden="true">

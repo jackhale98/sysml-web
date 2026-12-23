@@ -56,7 +56,7 @@
 {#if timeline.length}
 	<ol class="timeline" bind:this={list} aria-label="Timeline of every part">
 		{#each timeline as e, i (i)}
-			<li class={e.kind} class:lost={e.kind === 'signal' && !!e.lost}>
+			<li class={[e.kind, { lost: e.kind === 'signal' && !!e.lost }]}>
 				<span class="time">{timeText(e.time)}</span>
 				<span class="icon" aria-hidden="true">
 					{#if e.kind === 'step'}<CircleDot size={13} />{:else if e.kind === 'note'}<Info

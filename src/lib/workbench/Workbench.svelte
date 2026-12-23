@@ -488,11 +488,15 @@
 <svelte:window {onkeydown} />
 
 <div
-	class="workbench"
-	class:no-inspector={!inspectorShown}
-	class:problems-open={ui.problemsOpen}
-	class:phone
-	class:editing={phone && ui.editingText}
+	class={[
+		'workbench',
+		{
+			'no-inspector': !inspectorShown,
+			'problems-open': ui.problemsOpen,
+			phone,
+			editing: phone && ui.editingText
+		}
+	]}
 	data-section={section}
 	data-details={phone ? ui.details : undefined}
 >
@@ -643,7 +647,7 @@
 				<div class="tabbar">
 					<ul class="tabs" aria-label="Open editors" bind:this={tabList}>
 						{#each ui.tabs as t, i (tabId(t))}
-							<li class="tab" class:active={i === ui.active}>
+							<li class={['tab', { active: i === ui.active }]}>
 								<button
 									type="button"
 									class="tab-button"
@@ -827,14 +831,12 @@
 					{/key}
 				{:else}
 					<div
-						class="split"
-						class:single={!showText || !showDiagram}
-						class:dragging={splitDragging}
+						class={['split', { single: !showText || !showDiagram, dragging: splitDragging }]}
 						style:--split="{splitShare}%"
 						bind:this={splitBox}
 					>
 						{#key tab.path}
-							<div class="text" class:hidden={!showText}>
+							<div class={['text', { hidden: !showText }]}>
 								{#await loadTextEditor()}
 									<p class="empty">Loading the editor…</p>
 								{:then TextEditor}

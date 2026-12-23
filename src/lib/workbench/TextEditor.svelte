@@ -356,7 +356,7 @@
 	});
 </script>
 
-<div class="text-editor" class:phone>
+<div class={['text-editor', { phone }]}>
 	<!-- A tap on read-only text only explains; the keyboard has its own way in (Edit text). -->
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="editor" bind:this={host} onclick={onreadtap}></div>

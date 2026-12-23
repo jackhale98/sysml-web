@@ -135,7 +135,7 @@
 									<span class="visually-hidden">(done, go back)</span>
 								</button>
 							{:else}
-								<span class="step" class:now={i === step}>
+								<span class={['step', { now: i === step }]}>
 									<span class="dot">{i + 1}</span>
 									<span class="label">{s.label}</span>
 								</span>

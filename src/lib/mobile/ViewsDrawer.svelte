@@ -21,7 +21,7 @@
 		<ul>
 			{#each ui.tabs as t, i (tabId(t))}
 				{const current = $derived(i === ui.active)}
-				<li class:current>
+				<li class={{ current }}>
 					<button
 						type="button"
 						class="switch"

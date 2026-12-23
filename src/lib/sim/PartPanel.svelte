@@ -80,12 +80,11 @@
 	);
 </script>
 
-<section class="panel" class:selected aria-label="{path}: {machine.name}">
+<section class={['panel', { selected }]} aria-label="{path}: {machine.name}">
 	<!-- On a phone the part's tab above names it and its state. -->
 	<button
 		type="button"
-		class="panel-head"
-		class:visually-hidden={!wide}
+		class={['panel-head', { 'visually-hidden': !wide }]}
 		aria-pressed={selected}
 		onclick={onselect}
 	>

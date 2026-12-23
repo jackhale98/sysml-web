@@ -206,8 +206,7 @@
 			{#if target || (item.after && review.currentFiles === null)}
 				<button
 					type="button"
-					class="sentence"
-					class:selected={!!target && ui.selection?.key === target.key}
+					class={['sentence', { selected: !!target && ui.selection?.key === target.key }]}
 					onclick={() => select(item)}
 					title={target ? `Select ${target.label}` : 'Show it in the text'}
 				>

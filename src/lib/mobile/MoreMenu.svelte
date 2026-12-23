@@ -48,10 +48,10 @@
 		</li>
 		<li>
 			<button type="button" onclick={() => then(() => (ui.problemsSheet = true))}>
-				<span class="tile" class:bad={errors > 0}><TriangleAlert size={18} /></span>
+				<span class={['tile', { bad: errors > 0 }]}><TriangleAlert size={18} /></span>
 				<span class="label">Problems</span>
 				<span class="value">
-					<span class="count" class:bad={errors > 0}>{errors + warnings}</span>
+					<span class={['count', { bad: errors > 0 }]}>{errors + warnings}</span>
 					<span class="visually-hidden">: {errors} errors, {warnings} warnings</span>
 				</span>
 				<ChevronRight size={16} class="chev" />

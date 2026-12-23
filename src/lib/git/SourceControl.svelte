@@ -610,7 +610,7 @@
 								{const p = $derived(parts(change.path))}
 								{const stats = $derived(statsOf(change.before, change.after))}
 								{const isOpen = $derived(expanded === change.path)}
-								<li class:open={isOpen}>
+								<li class={{ open: isOpen }}>
 									<div class="row">
 										<button
 											type="button"

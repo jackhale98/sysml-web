@@ -434,7 +434,7 @@
 	{/if}
 {/snippet}
 
-<section class="dsm" class:phone={ui.phone} aria-label="{title} view" bind:this={root}>
+<section class={['dsm', { phone: ui.phone }]} aria-label="{title} view" bind:this={root}>
 	<!-- The page scrolls; the grid scrolls inside it when it is taller than the screen. -->
 	<div class="page">
 		<header class="head">
@@ -576,7 +576,7 @@
 				onconnect={chooseTarget}
 			/>
 		{:else}
-			<div class="detail" class:idle={!shown} aria-live="polite">
+			<div class={['detail', { idle: !shown }]} aria-live="polite">
 				{#if shown}
 					{@render cellDetail(shown.row, shown.column)}
 				{:else}

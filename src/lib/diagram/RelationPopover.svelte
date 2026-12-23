@@ -105,8 +105,7 @@
 </script>
 
 <div
-	class="pop"
-	class:sheet
+	class={['pop', { sheet }]}
 	style:left={sheet ? undefined : `${x}px`}
 	style:top={sheet ? undefined : `${y}px`}
 	role="dialog"
@@ -132,7 +131,7 @@
 		<fieldset class="choices">
 			<legend class="visually-hidden">Relationship</legend>
 			{#each options as o, i (i)}
-				<label class="choice" class:active={i === index}>
+				<label class={['choice', { active: i === index }]}>
 					<input type="radio" name="relationship" value={i} bind:group={index} />
 					<span class="verb">{o.label}</span>
 					<span class="sentence">

@@ -269,8 +269,7 @@
 <!-- A pannable canvas: focusable so arrow keys pan and +/− zoom, like a scrollable region. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
-	class="viewport"
-	class:smooth
+	class={['viewport', { smooth }]}
 	bind:this={viewport}
 	bind:clientWidth={width}
 	bind:clientHeight={height}
@@ -318,9 +317,7 @@
 			</defs>
 			{#each layout.edges as e (e.index)}
 				<path
-					class="edge"
-					class:succession={e.kind === 'succession'}
-					class:last={lastEdges.has(e.index)}
+					class={['edge', { succession: e.kind === 'succession', last: lastEdges.has(e.index) }]}
 					d={e.path}
 					marker-end="url(#{uid}-{e.kind})"
 				/>
@@ -358,8 +355,7 @@
 			{:else}
 				<button
 					type="button"
-					class="action {status ? `is-${status}` : ''}"
-					class:step={!!n.keyword}
+					class={[['action ', status ? `is-${status}` : ''].join(''), { step: !!n.keyword }]}
 					data-node={n.id}
 					title={note ?? undefined}
 					style:left="{n.x}px"
@@ -381,9 +377,7 @@
 		{#each layout.edges as e (e.index)}
 			{#if e.label}
 				<span
-					class="label"
-					class:flow={e.kind === 'flow'}
-					class:last={lastEdges.has(e.index)}
+					class={['label', { flow: e.kind === 'flow', last: lastEdges.has(e.index) }]}
 					style:left="{e.label.x}px"
 					style:top="{e.label.y}px"
 					style:width="{e.label.width}px"

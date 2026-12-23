@@ -83,7 +83,7 @@
 </script>
 
 {#snippet tokenForm(fallback: boolean)}
-	<form class="connect" class:fallback onsubmit={connect}>
+	<form class={['connect', { fallback }]} onsubmit={connect}>
 		{#if !fallback}
 			<p class="intro">GitHub needs an access token to open and save your models.</p>
 		{/if}

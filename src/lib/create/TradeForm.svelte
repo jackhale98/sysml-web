@@ -289,7 +289,7 @@
 		{#each shared as f (f.name)}
 			{const c = $derived(choices[f.name])}
 			{#if c}
-				<fieldset class="criterion" class:off={!c.include}>
+				<fieldset class={['criterion', { off: !c.include }]}>
 					<legend class="visually-hidden">{words(f.name)}</legend>
 					<label class="check head">
 						<input type="checkbox" bind:checked={c.include} />

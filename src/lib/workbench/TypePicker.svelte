@@ -264,7 +264,7 @@
 					id={optionId(i)}
 					role="option"
 					aria-selected={i === active}
-					class:active={i === active}
+					class={{ active: i === active }}
 					onpointerdown={(e) => {
 						e.preventDefault();
 						press = { index: i, x: e.clientX, y: e.clientY };

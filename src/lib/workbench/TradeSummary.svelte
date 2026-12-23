@@ -84,7 +84,7 @@
 		{/if}
 		<ol class="scores">
 			{#each ranked as { a, i } (i)}
-				<li class:selected={i === study.selected}>
+				<li class={{ selected: i === study.selected }}>
 					<span class="name">
 						<span class="mono">{a.name}</span>
 						{#if i === study.current}<span class="tag">in the design</span>{/if}

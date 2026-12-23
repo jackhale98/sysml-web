@@ -1879,8 +1879,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-	class="canvas"
-	class:unplaced={!placed}
+	class={['canvas', { unplaced: !placed }]}
 	aria-label={label}
 	role="region"
 	tabindex="-1"

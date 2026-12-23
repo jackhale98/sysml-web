@@ -134,7 +134,7 @@
 {/snippet}
 
 {#if outgoing.length || incoming.length || owners.length}
-	<section class="related" class:phone={ui.phone} aria-labelledby="{uid}-heading">
+	<section class={['related', { phone: ui.phone }]} aria-labelledby="{uid}-heading">
 		<h3 id="{uid}-heading">Related elements</h3>
 		{@render list('What it refers to', outgoing, `${uid}-out`)}
 		{@render list('What refers to it', incoming, `${uid}-in`)}

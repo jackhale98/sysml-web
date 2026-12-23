@@ -482,7 +482,7 @@
 
 {#snippet block(b: Block, without: string[] = [])}
 	{#if b.type === 'paragraph'}
-		<p class:rd-muted={b.muted}>{@render runs(b.text)}</p>
+		<p class={{ 'rd-muted': b.muted }}>{@render runs(b.text)}</p>
 	{:else if b.type === 'statement'}
 		<p class="rd-statement">{@render runs(b.text)}</p>
 	{:else if b.type === 'facts'}
@@ -499,7 +499,7 @@
 				<thead>
 					<tr>
 						{#each b.columns as column, c (c)}
-							<th scope="col" class:num={b.numeric?.[c]}>{column}</th>
+							<th scope="col" class={{ num: b.numeric?.[c] }}>{column}</th>
 						{/each}
 					</tr>
 				</thead>
@@ -507,7 +507,7 @@
 					{#each b.rows as row, r (r)}
 						<tr>
 							{#each row as cell, c (c)}
-								<td class:num={b.numeric?.[c]} data-label={b.columns[c]}>
+								<td class={{ num: b.numeric?.[c] }} data-label={b.columns[c]}>
 									{#if editing && b.edits?.[r]?.[c]}<EditableValue
 											target={b.edits[r]![c]!}
 											onsave={change}
@@ -536,7 +536,7 @@
 	{:else if b.type === 'note'}
 		<p class="rd-note {b.tone}"><strong>{b.label}</strong>{@render runs(b.text)}</p>
 	{:else if b.type === 'diagram'}
-		<figure class="rd-figure" class:rd-sideways={isWide(b)}>
+		<figure class={['rd-figure', { 'rd-sideways': isWide(b) }]}>
 			<div class="rd-diagram" role="img" aria-label={b.alt} {@attach scrollable(b)}>
 				<div class="rd-picture" style={figureSize(b)}>
 					<!-- Built by diagram.ts and export/svg.ts with every name escaped. -->
@@ -789,7 +789,7 @@
 						<li>
 							<a
 								href="#{anchor(c.id)}"
-								class:current={current === anchor(c.id)}
+								class={{ current: current === anchor(c.id) }}
 								aria-current={current === anchor(c.id) ? 'location' : undefined}
 								onclick={(event) => {
 									event.preventDefault();
@@ -804,7 +804,7 @@
 										<li>
 											<a
 												href="#{anchor(s.id)}"
-												class:current={current === anchor(s.id)}
+												class={{ current: current === anchor(s.id) }}
 												aria-current={current === anchor(s.id) ? 'location' : undefined}
 												onclick={(event) => {
 													event.preventDefault();

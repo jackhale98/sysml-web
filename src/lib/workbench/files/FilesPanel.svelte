@@ -111,7 +111,7 @@
 {/snippet}
 
 {#snippet fileItem(folder: string, path: string)}
-	<li class="file" class:menu-open={menuFor === path}>
+	<li class={['file', { 'menu-open': menuFor === path }]}>
 		<button
 			type="button"
 			class="item"
@@ -166,7 +166,7 @@
 	</li>
 {/snippet}
 
-<div class="files" class:phone={ui.phone}>
+<div class={['files', { phone: ui.phone }]}>
 	<div class="files-head">
 		<h2 id="{uid}-heading">Files</h2>
 		<button type="button" class="mini" onclick={() => (ui.fileRequest = { kind: 'new' })}>

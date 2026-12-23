@@ -317,8 +317,7 @@
 <!-- A pannable canvas: focusable so arrow keys pan and +/− zoom, like a scrollable region. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
-	class="viewport"
-	class:smooth
+	class={['viewport', { smooth }]}
 	bind:this={viewport}
 	bind:clientWidth={width}
 	bind:clientHeight={height}
@@ -341,11 +340,15 @@
 	>
 		{#each composites as s (s.id)}
 			<div
-				class="composite"
-				class:region={s.kind === 'region'}
-				class:active={active.has(s.id)}
-				class:exiting={exiting !== null && s.id === exiting}
-				class:selected={selectedState === s.id}
+				class={[
+					'composite',
+					{
+						region: s.kind === 'region',
+						active: active.has(s.id),
+						exiting: exiting !== null && s.id === exiting,
+						selected: selectedState === s.id
+					}
+				]}
 				style:left="{s.x}px"
 				style:top="{s.y}px"
 				style:width="{s.width}px"
@@ -399,8 +402,7 @@
 		{#each simples as s (s.id)}
 			{#if s.kind === 'initial'}
 				<div
-					class="initial"
-					class:active={active.has(s.id)}
+					class={['initial', { active: active.has(s.id) }]}
 					title="initial pseudostate"
 					style:left="{s.x}px"
 					style:top="{s.y}px"
@@ -410,12 +412,16 @@
 			{:else}
 				<button
 					type="button"
-					class={s.kind === 'final' ? 'final' : 'state'}
-					class:active={active.has(s.id)}
-					class:leaf={leaves.has(s.id)}
-					class:exiting={exiting !== null && s.id === exiting}
-					class:arrived={arrived === s.id}
-					class:selected={selectedState === s.id}
+					class={[
+						s.kind === 'final' ? 'final' : 'state',
+						{
+							active: active.has(s.id),
+							leaf: leaves.has(s.id),
+							exiting: exiting !== null && s.id === exiting,
+							arrived: arrived === s.id,
+							selected: selectedState === s.id
+						}
+					]}
 					style:left="{s.x}px"
 					style:top="{s.y}px"
 					style:width="{s.width}px"
@@ -454,10 +460,14 @@
 				{const key = $derived(shortcuts.get(e.index))}
 				<button
 					type="button"
-					class="label {edgeState.get(e.index) ?? ''}"
-					class:last={lastEdge === e.index}
-					class:highlight={highlight.has(e.index)}
-					class:selected={selectedEdge === e.index}
+					class={[
+						`label ${edgeState.get(e.index) ?? ''}`,
+						{
+							last: lastEdge === e.index,
+							highlight: highlight.has(e.index),
+							selected: selectedEdge === e.index
+						}
+					]}
 					style:left="{e.label.x}px"
 					style:top="{e.label.y}px"
 					style:width="{e.label.width}px"
@@ -467,7 +477,7 @@
 					<span class="visually-hidden">Transition {names[e.index] ?? ''}:</span>
 					{#each e.label.lines as line, i (i)}
 						<span class="line">
-							{#each line as part, j (j)}<span class={part.part} class:spaced={j > 0}>
+							{#each line as part, j (j)}<span class={[part.part, { spaced: j > 0 }]}>
 									{part.text}
 								</span>{/each}
 						</span>

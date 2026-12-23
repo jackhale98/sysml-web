@@ -652,8 +652,7 @@
 		<div class="body">
 			{#if !source && !reqif}
 				<label
-					class="drop"
-					class:dragging
+					class={['drop', { dragging }]}
 					ondragover={(e) => {
 						e.preventDefault();
 						dragging = true;
@@ -715,7 +714,7 @@
 					<h3 id="{uid}-attributes">What each attribute holds</h3>
 					<ul class="columns">
 						{#each columns as column, c (column.name)}
-							<li class:skipped={!reqifTargets[c]}>
+							<li class={{ skipped: !reqifTargets[c] }}>
 								<div class="column">
 									<span class="name">
 										<strong>{column.name}</strong>
@@ -749,7 +748,7 @@
 						<h3 id="{uid}-types">What each type is</h3>
 						<ul class="columns">
 							{#each objectTypes as type (type.id)}
-								<li class:skipped={objectRoles[type.id] === 'skip'}>
+								<li class={{ skipped: objectRoles[type.id] === 'skip' }}>
 									<div class="column">
 										<span class="name">
 											<strong>{type.name}</strong>
@@ -772,7 +771,7 @@
 								</li>
 							{/each}
 							{#each relationTypes as type (type.id)}
-								<li class:skipped={relationRoles[type.id] === 'skip'}>
+								<li class={{ skipped: relationRoles[type.id] === 'skip' }}>
 									<div class="column">
 										<span class="name">
 											<strong>{type.name}</strong>
@@ -847,7 +846,7 @@
 					<ul class="columns">
 						{#each Array.from({ length: columnCount }, (_, c) => c) as c (c)}
 							{const heading = $derived((headers[c] ?? '').trim())}
-							<li class:skipped={!targets[c]}>
+							<li class={{ skipped: !targets[c] }}>
 								<div class="column">
 									<span class="letter" aria-hidden="true">{letter(c)}</span>
 									<span class="name">

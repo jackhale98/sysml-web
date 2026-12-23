@@ -48,9 +48,7 @@
 {:else}
 	<button
 		type="button"
-		class="value"
-		class:none={!value}
-		class:choice={target.edit.kind.startsWith('enum')}
+		class={['value', { none: !value, choice: target.edit.kind.startsWith('enum') }]}
 		bind:this={opener}
 		onclick={() => (editing = true)}
 		aria-label="{value ? 'Edit' : 'Add'} {target.label} of {target.of}{value ? `: ${value}` : ''}"

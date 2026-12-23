@@ -114,13 +114,10 @@
 	<!-- Escape lowers the sheet; its buttons are the keyboard way to resize it. -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
-		class="panel"
-		class:dragging={drag !== null}
-		class:open={snap !== 'closed'}
+		class={['panel', { dragging: drag !== null, open: snap !== 'closed', gone }]}
 		data-snap={snap}
 		role="group"
 		aria-label={label}
-		class:gone
 		bind:this={panel}
 		style:transform="translateY({offset}px)"
 		style:--sheet-hidden="{hidden}px"

@@ -126,11 +126,15 @@
 				<li class="module-head" aria-hidden="true">Suggested module {moduleOf[item]! + 1}</li>
 			{/if}
 			<li
-				class="card"
-				class:selected={selectedIndex === item}
-				class:in-module={moduleOf[item]! >= 0}
-				class:reach-start={impactFrom === item}
-				class:reached={reached !== undefined}
+				class={[
+					'card',
+					{
+						selected: selectedIndex === item,
+						'in-module': moduleOf[item]! >= 0,
+						'reach-start': impactFrom === item,
+						reached: reached !== undefined
+					}
+				]}
 			>
 				<button
 					type="button"

@@ -89,7 +89,7 @@
 	{#each trace as s (s.step)}
 		{const future = $derived(s.step > current)}
 		{const here = $derived(s.step === current)}
-		<li class:future class:here>
+		<li class={{ future, here }}>
 			<button
 				type="button"
 				class="step"
@@ -117,12 +117,12 @@
 					</span>
 					<span class="details">
 						{#if s.trigger}
-							<span class="chip" class:change={isChangeTrigger(s.trigger)}>{s.trigger}</span>
+							<span class={['chip', { change: isChangeTrigger(s.trigger) }]}>{s.trigger}</span>
 						{:else if s.step > 0}
 							<span class="chip muted">completion</span>
 						{/if}
 						{#if s.guard_result !== null}
-							<span class="guard" class:false={!s.guard_result}>
+							<span class={['guard', { false: !s.guard_result }]}>
 								{#if s.guard_result}<Check size={11} aria-hidden="true" />{:else}<X
 										size={11}
 										aria-hidden="true"

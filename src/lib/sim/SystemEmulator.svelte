@@ -354,9 +354,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section
-	class="emulator system"
-	class:wide
-	class:empty={!sys}
+	class={['emulator system', { wide, empty: !sys }]}
 	bind:this={root}
 	bind:clientWidth={width}
 	bind:clientHeight={rootHeight}
@@ -375,7 +373,7 @@
 		</div>
 	{:else}
 		<header class="header" bind:clientHeight={headerHeight}>
-			<div class="ident" class:visually-hidden={!wide}>
+			<div class={['ident', { 'visually-hidden': !wide }]}>
 				<span class="glyph" aria-hidden="true"><Boxes size={18} /></span>
 				<div class="titles">
 					<h2>{sys.name}</h2>

@@ -139,7 +139,7 @@
 			<p class="hint">{choice.label}</p>
 		{/if}
 		{#if way?.named}
-			<div class="fields" class:two={way.kind === 'part' || way.kind === 'item'}>
+			<div class={['fields', { two: way.kind === 'part' || way.kind === 'item' }]}>
 				<label for="{uid}-name">
 					<span>Name</span>
 					<input id="{uid}-name" bind:value={name} autocomplete="off" required />

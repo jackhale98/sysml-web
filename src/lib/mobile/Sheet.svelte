@@ -106,8 +106,7 @@
 <!-- The backdrop click is a pointer shortcut; Escape and the close button do the same. -->
 <dialog
 	bind:this={dialog}
-	class="sheet"
-	class:closing
+	class={['sheet', { closing }]}
 	aria-label={label}
 	onclose={onDialogClose}
 	{oncancel}
@@ -115,8 +114,7 @@
 >
 	{#if open || closing}
 		<div
-			class="panel"
-			class:dragging
+			class={['panel', { dragging }]}
 			bind:this={panel}
 			style:transform={offset ? `translateY(${offset}px)` : undefined}
 			{@attach drag}

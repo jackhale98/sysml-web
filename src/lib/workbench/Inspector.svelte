@@ -215,17 +215,21 @@
 {#snippet outcome(result: RecordedResult | null)}
 	{const fresh = $derived(result ? freshness(result, workspace.revision) : null)}
 	<span
-		class="outcome"
-		class:passed={result?.verdict === 'pass' && fresh?.state !== 'stale'}
-		class:failed={result?.verdict === 'fail' || result?.verdict === 'error'}
-		class:stale={fresh?.state === 'stale'}
+		class={[
+			'outcome',
+			{
+				passed: result?.verdict === 'pass' && fresh?.state !== 'stale',
+				failed: result?.verdict === 'fail' || result?.verdict === 'error',
+				stale: fresh?.state === 'stale'
+			}
+		]}
 		title={fresh?.text ?? 'No result is recorded yet.'}
 	>
 		{resultLabel(result, fresh)}
 	</span>
 {/snippet}
 
-<aside class="inspector" class:phone={ui.phone} aria-label="Inspector">
+<aside class={['inspector', { phone: ui.phone }]} aria-label="Inspector">
 	{#if !element}
 		<div class="empty">
 			<BookOpen size={22} />

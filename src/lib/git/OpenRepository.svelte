@@ -304,7 +304,7 @@
 							</p>
 						{:else}
 							{#each results as repo (repo.fullName)}
-								<label class="repo" class:on={selected?.fullName === repo.fullName}>
+								<label class={['repo', { on: selected?.fullName === repo.fullName }]}>
 									<input
 										type="radio"
 										name="{uid}-repo"

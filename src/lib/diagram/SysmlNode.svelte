@@ -75,14 +75,18 @@
 	isConnectable={false}
 />
 <div
-	class="node"
+	class={[
+		'node',
+		{
+			selected: data.selected,
+			linked: !!editing?.linked.has(id),
+			source: editing?.connectingFrom === id,
+			pickable: !!editing?.connectingFrom && editing.connectingFrom !== id,
+			'review-added': data.review === 'added',
+			'review-changed': data.review === 'changed'
+		}
+	]}
 	style:--fam="var(--kind-{n.family})"
-	class:selected={data.selected}
-	class:linked={!!editing?.linked.has(id)}
-	class:source={editing?.connectingFrom === id}
-	class:pickable={!!editing?.connectingFrom && editing.connectingFrom !== id}
-	class:review-added={data.review === 'added'}
-	class:review-changed={data.review === 'changed'}
 >
 	{#if data.review}
 		<span class="review-badge {data.review}" aria-hidden="true">
@@ -108,7 +112,7 @@
 		</svg>
 		<div class="actor-name">{@render name()}</div>
 	{:else if n.shape === 'usecase'}
-		<div class="usecase" class:definition={n.isDefinition}>
+		<div class={['usecase', { definition: n.isDefinition }]}>
 			<span class="keyword">«{n.isAbstract ? 'abstract ' : ''}{n.keyword}»</span>
 			{@render name()}
 			{#if objective}<p class="objective" title="Objective: {objective}">{objective}</p>{/if}
@@ -116,11 +120,15 @@
 	{:else}
 		{#if n.shape === 'package'}<div class="tab" aria-hidden="true"></div>{/if}
 		<div
-			class="box"
-			class:definition={n.isDefinition || n.shape === 'package'}
-			class:usage={!n.isDefinition && n.shape !== 'package'}
-			class:package={n.shape === 'package'}
-			class:reference={n.isReference}
+			class={[
+				'box',
+				{
+					definition: n.isDefinition || n.shape === 'package',
+					usage: !n.isDefinition && n.shape !== 'package',
+					package: n.shape === 'package',
+					reference: n.isReference
+				}
+			]}
 		>
 			<div class="head">
 				<span class="keyword">
@@ -216,8 +224,7 @@
 	{:else}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<span
-			class="name"
-			class:abstract={n.isAbstract}
+			class={['name', { abstract: n.isAbstract }]}
 			title={editable ? 'Double-click to rename' : node.label}
 			ondblclick={startRename}
 		>

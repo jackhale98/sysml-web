@@ -163,11 +163,11 @@
 	});
 </script>
 
-<div class="frame" class:touch class:names>
+<div class={['frame', { touch, names }]}>
 	<div class="scroll" data-table={name}>
 		<table
 			bind:this={table}
-			class:clustered
+			class={{ clustered }}
 			onpointerover={track}
 			onpointerleave={cool}
 			onfocusin={track}
@@ -192,12 +192,16 @@
 						{const item = $derived(matrix.items[c]!)}
 						<th
 							scope="col"
-							class="col"
-							class:hot={hot.column === c}
-							class:selected={selectedIndex === c}
-							class:reach-start={reach(c) === 'start'}
-							class:reach-direct={reach(c) === 'direct'}
-							class:reach-indirect={reach(c) === 'indirect'}
+							class={[
+								'col',
+								{
+									hot: hot.column === c,
+									selected: selectedIndex === c,
+									'reach-start': reach(c) === 'start',
+									'reach-direct': reach(c) === 'direct',
+									'reach-indirect': reach(c) === 'indirect'
+								}
+							]}
 							data-c={c}
 							title={itemPathLabel(matrix, c)}
 						>
@@ -221,12 +225,14 @@
 					{const mod = $derived(moduleOf[r]!)}
 					<tr
 						data-row={r}
-						class:hot={hot.row === r}
-						class:selected={selectedIndex === r}
-						class:module-start={moduleStart[k]}
-						class:reach-start={reach(r) === 'start'}
-						class:reach-direct={reach(r) === 'direct'}
-						class:reach-indirect={reach(r) === 'indirect'}
+						class={{
+							hot: hot.row === r,
+							selected: selectedIndex === r,
+							'module-start': moduleStart[k],
+							'reach-start': reach(r) === 'start',
+							'reach-direct': reach(r) === 'direct',
+							'reach-indirect': reach(r) === 'indirect'
+						}}
 					>
 						{#if clustered && moduleStart[k]}
 							{const size = $derived(modules[mod]!.length)}
@@ -263,19 +269,20 @@
 						{#each order as c, j (c)}
 							{const links = $derived(r === c ? [] : (cells.get(`${r}:${c}`) ?? []))}
 							{const chosen = $derived(picked?.row === r && picked.column === c)}
+							{const edges = $derived(blockEdges(r, c, k, j))}
+							{const untyped = $derived(links.some((l) => untypedSet.has(l)))}
 							<td
-								class="cell {blockEdges(r, c, k, j)}"
-								class:diag={r === c}
-								class:filled={links.length > 0}
-								class:hot={hot.column === c}
-								class:untyped={links.some((l) => untypedSet.has(l))}
+								class={[
+									'cell',
+									edges,
+									{ diag: r === c, filled: links.length > 0, hot: hot.column === c, untyped }
+								]}
 								data-r={r}
 								data-c={c}
 							>
 								<button
 									type="button"
-									class="cell-button"
-									class:chosen
+									class={['cell-button', { chosen }]}
 									data-k={k}
 									data-j={j}
 									tabindex={focusAt.k === k && focusAt.j === j ? 0 : -1}

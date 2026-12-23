@@ -34,8 +34,7 @@
 </script>
 
 <div
-	class="toolbar"
-	class:many={tools.length > 8}
+	class={['toolbar', { many: tools.length > 8 }]}
 	role="toolbar"
 	aria-label="Diagram tools"
 	bind:clientWidth={width}
@@ -47,8 +46,7 @@
 		{:else}
 			<button
 				type="button"
-				class:strong={tool.strong}
-				class:familiar={tool.familiar}
+				class={{ strong: tool.strong, familiar: tool.familiar }}
 				title={tool.title}
 				disabled={tool.disabled}
 				aria-expanded={tool.expanded}

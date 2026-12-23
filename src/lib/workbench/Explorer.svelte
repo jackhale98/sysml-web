@@ -382,8 +382,7 @@
 					{#if hasChildren}
 						<button
 							type="button"
-							class="twisty"
-							class:open
+							class={['twisty', { open }]}
 							aria-label="{open ? 'Collapse' : 'Expand'} {node.element.label}"
 							onclick={() => (expanded[place] = !open)}
 						>
@@ -394,8 +393,7 @@
 					{/if}
 					<button
 						type="button"
-						class="item"
-						class:selected={ui.selection?.key === node.element.key}
+						class={['item', { selected: ui.selection?.key === node.element.key }]}
 						onclick={(e) => {
 							if (press.fired()) e.preventDefault();
 							else ui.select(node.element.key, 'explorer');
@@ -469,7 +467,7 @@
 	</ul>
 {/snippet}
 
-<nav bind:this={pane} class="explorer" class:phone={ui.phone} aria-label="Explorer">
+<nav bind:this={pane} class={['explorer', { phone: ui.phone }]} aria-label="Explorer">
 	<div class="head">
 		<div class="tabs" role="tablist" aria-label="Explorer mode">
 			<button role="tab" aria-selected={mode === 'model'} onclick={() => (mode = 'model')}>
@@ -514,9 +512,13 @@
 						<li>
 							<button
 								type="button"
-								class="item result"
-								class:selected={item.action.type === 'element' &&
-									ui.selection?.key === item.action.key}
+								class={[
+									'item result',
+									{
+										selected:
+											item.action.type === 'element' && ui.selection?.key === item.action.key
+									}
+								]}
 								onclick={() => openResult(item)}
 							>
 								<KindGlyph kind={item.kind ?? 'part'} isDefinition={!!item.isDefinition} />
@@ -563,7 +565,7 @@
 								aria-controls="explorer-views"
 								onclick={() => rememberViewsOpen(!viewsOpen)}
 							>
-								<span class="twisty" class:open={viewsOpen} aria-hidden="true">
+								<span class={['twisty', { open: viewsOpen }]} aria-hidden="true">
 									<ChevronRight size={14} />
 								</span>Views
 							</button>

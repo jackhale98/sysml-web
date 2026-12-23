@@ -411,7 +411,7 @@
 				{/if}
 			</div>
 			{#if verdict}
-				<p class="verdict" class:met={verdict.met}>
+				<p class={['verdict', { met: verdict.met }]}>
 					Now {verdict.now}: {verdict.met ? 'it meets' : 'it does not meet'}
 					{limit ? limitWords(limit) : ''}.
 				</p>

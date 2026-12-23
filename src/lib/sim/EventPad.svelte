@@ -174,8 +174,8 @@
 	}
 </script>
 
-<section class="pad" class:compact aria-labelledby="{uid}-title">
-	<div class="pad-head" class:visually-hidden={compact && !pendingCount}>
+<section class={['pad', { compact }]} aria-labelledby="{uid}-title">
+	<div class={['pad-head', { 'visually-hidden': compact && !pendingCount }]}>
 		<h3 id="{uid}-title"><Zap size={14} aria-hidden="true" /> Events</h3>
 		{#if pendingCount}
 			<span class="pending">
@@ -192,14 +192,12 @@
 	</div>
 
 	{#if events.length}
-		<ul class="events" class:strip={compact} data-scroll-x={compact ? '' : undefined}>
+		<ul class={['events', { strip: compact }]} data-scroll-x={compact ? '' : undefined}>
 			{#each events as o, i (o.trigger)}
 				<li>
 					<button
 						type="button"
-						class="event"
-						class:blocked={!o.ready}
-						class:nudged={nudged === o.trigger}
+						class={['event', { blocked: !o.ready, nudged: nudged === o.trigger }]}
 						aria-disabled={!o.ready || busy || !running}
 						aria-describedby={o.ready ? undefined : `${uid}-why-${i}`}
 						aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
@@ -349,8 +347,7 @@
 		</button>
 		<button
 			type="button"
-			class="step"
-			class:ready={step.ready}
+			class={['step', { ready: step.ready }]}
 			onclick={() => onfire(null)}
 			aria-disabled={busy || !running}
 			aria-keyshortcuts="S"
@@ -383,8 +380,7 @@
 		<div class="auto">
 			<button
 				type="button"
-				class="play"
-				class:on={auto}
+				class={['play', { on: auto }]}
 				onclick={onauto}
 				aria-pressed={auto}
 				aria-keyshortcuts="P"

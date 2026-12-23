@@ -137,7 +137,7 @@
 			{/if}
 		</select>
 	</label>
-	<div class="names" class:with-id={fields.includes('id')}>
+	<div class={['names', { 'with-id': fields.includes('id') }]}>
 		{#if fields.includes('id')}
 			<label>
 				<span>ID</span>

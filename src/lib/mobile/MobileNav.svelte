@@ -37,7 +37,7 @@
 		{const active = $derived(current === item.id && !detailsOpen)}
 		<button
 			type="button"
-			class:active
+			class={{ active }}
 			aria-current={current === item.id ? 'page' : undefined}
 			onclick={() => onnavigate(item.id)}
 		>
@@ -50,7 +50,12 @@
 			<span class="label">{item.label}</span>
 		</button>
 	{/each}
-	<button type="button" class:active={detailsOpen} aria-expanded={detailsOpen} onclick={ondetails}>
+	<button
+		type="button"
+		class={{ active: detailsOpen }}
+		aria-expanded={detailsOpen}
+		onclick={ondetails}
+	>
 		<span class="pill">
 			<PanelBottomOpen size={20} strokeWidth={detailsOpen ? 2.3 : 1.9} />
 			{#if hasSelection && !detailsOpen}<span class="dot" aria-hidden="true"></span>{/if}

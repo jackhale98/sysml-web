@@ -277,8 +277,11 @@
 								<p class="empty">No problems</p>
 							{:else}
 								<p class="tally">
-									<span class:bad={errors > 0}>{errors} {errors === 1 ? 'error' : 'errors'}</span>,
-									<span class:warned={warnings > 0}>
+									<span class={{ bad: errors > 0 }}>
+										{errors}
+										{errors === 1 ? 'error' : 'errors'}
+									</span>,
+									<span class={{ warned: warnings > 0 }}>
 										{warnings}
 										{warnings === 1 ? 'warning' : 'warnings'}
 									</span>

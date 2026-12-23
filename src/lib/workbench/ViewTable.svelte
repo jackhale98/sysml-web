@@ -851,8 +851,7 @@
 		{#if dash >= 0}{main.slice(0, dash)} –&#32;<span class="upto">
 				{main.slice(dash + 3)}
 			</span>{:else}{main}{/if}{#if at < value.length}<span
-				class="aside"
-				class:within={value.endsWith(' within limit)')}
+				class={['aside', { within: value.endsWith(' within limit)') }]}
 			>
 				{value.slice(at)}
 			</span>{/if}
@@ -1047,8 +1046,7 @@
 				>
 					<button
 						type="button"
-						class="source"
-						class:on={active.length > 0 || (ui.phone && (!!sort || !!group))}
+						class={['source', { on: active.length > 0 || (ui.phone && (!!sort || !!group)) }]}
 						aria-expanded={filtersOpen}
 						aria-haspopup="dialog"
 						onclick={() => (filtersOpen = !filtersOpen)}
@@ -1092,8 +1090,7 @@
 				>
 					<button
 						type="button"
-						class="source"
-						class:on={!!sort || !!group}
+						class={['source', { on: !!sort || !!group }]}
 						aria-expanded={orderOpen}
 						aria-haspopup="dialog"
 						onclick={() => (orderOpen = !orderOpen)}
@@ -1334,16 +1331,19 @@
 						{const compact = $derived(listsRequirements && !openCards.includes(row.index))}
 						{const mark = $derived(selectable ? markOf(row.index) : null)}
 						<li
-							class="card"
+							class={[
+								'card',
+								{
+									'review-added': mark === 'added',
+									'review-changed': mark === 'changed',
+									flash: flash === row.index,
+									selected:
+										selectable && !!ui.selection && elementFor(row.index)?.key === ui.selection.key
+								}
+							]}
 							data-row={row.index}
-							class:review-added={mark === 'added'}
-							class:review-changed={mark === 'changed'}
-							class:flash={flash === row.index}
-							class:selected={selectable &&
-								!!ui.selection &&
-								elementFor(row.index)?.key === ui.selection.key}
 						>
-							<div class="card-title" class:verdict-title={kind0 === 'verdict'}>
+							<div class={['card-title', { 'verdict-title': kind0 === 'verdict' }]}>
 								{#if selectable}
 									<button
 										type="button"
@@ -1434,8 +1434,7 @@
 													{:else if canEdit}
 														<button
 															type="button"
-															class="cell"
-															class:problem={!!infoOf(row.index).problems?.[c]}
+															class={['cell', { problem: !!infoOf(row.index).problems?.[c] }]}
 															onclick={() => (editing = { row: row.index, column: c })}
 														>
 															<span class="visually-hidden">
@@ -1479,17 +1478,17 @@
 			{@render more()}
 		</div>
 	{:else}
-		<div class="scroll" class:statements={listsRequirements} data-table={name}>
-			<table class:pivot={isPivot}>
+		<div class={['scroll', { statements: listsRequirements }]} data-table={name}>
+			<table class={{ pivot: isPivot }}>
 				<thead>
 					<tr>
 						{#each table.columns as column, c (c)}
 							{const declared = $derived(table.columnKinds?.[c])}
 							<th
 								scope="col"
-								class:end={declared === 'quantity' ||
-									declared === 'percent' ||
-									declared === 'number'}
+								class={{
+									end: declared === 'quantity' || declared === 'percent' || declared === 'number'
+								}}
 								aria-sort={!isTree && sort === column
 									? descending
 										? 'descending'
@@ -1531,17 +1530,19 @@
 							<!-- The first cell's button is the keyboard way to open a row. -->
 							<tr
 								data-row={row.index}
-								class:flash={flash === row.index}
-								class:rollup={info.role === 'rollup'}
-								class:own={info.role === 'attribute'}
-								class:first-own={info.role === 'attribute' &&
-									infoOf(section.rows[r - 1]?.index ?? -1).role !== 'attribute'}
-								class:checks={table.opensText}
-								class:review-added={mark === 'added'}
-								class:review-changed={mark === 'changed'}
-								class:selected={!!ui.selection &&
-									selectable &&
-									elementFor(row.index)?.key === ui.selection.key}
+								class={{
+									flash: flash === row.index,
+									rollup: info.role === 'rollup',
+									own: info.role === 'attribute',
+									'first-own':
+										info.role === 'attribute' &&
+										infoOf(section.rows[r - 1]?.index ?? -1).role !== 'attribute',
+									checks: table.opensText,
+									'review-added': mark === 'added',
+									'review-changed': mark === 'changed',
+									selected:
+										!!ui.selection && selectable && elementFor(row.index)?.key === ui.selection.key
+								}}
 								onclick={() => selectable && openRow(row.index)}
 							>
 								{#each row.cells as value, c (c)}
@@ -1550,8 +1551,7 @@
 									{const canEdit = $derived(selectable && !!edit)}
 									{const problem = $derived(info.problems?.[c])}
 									<td
-										class={kind}
-										class:problem={!!problem}
+										class={[kind, { problem: !!problem }]}
 										style:--depth={kind === 'tree' ? (info.depth ?? 0) : undefined}
 									>
 										{#if c === 0 && selectable}

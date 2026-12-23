@@ -271,7 +271,7 @@
 		</span>{/if}
 {/snippet}
 
-<div class="trace" class:phone={ui.phone}>
+<div class={['trace', { phone: ui.phone }]}>
 	<div class="bar">
 		<p class="summary" aria-live="polite">
 			<strong>{covered} of {total}</strong>
@@ -361,10 +361,14 @@
 					{const marked = $derived(marks[i] ?? [])}
 					{const element = $derived(requirementElement(i))}
 					<li
-						class="card"
-						class:gap={isGap(i)}
-						class:flash={flash === i}
-						class:selected={!!element && element.key === selectedKey}
+						class={[
+							'card',
+							{
+								gap: isGap(i),
+								flash: flash === i,
+								selected: !!element && element.key === selectedKey
+							}
+						]}
 						data-row={i}
 					>
 						<div class="card-head">
@@ -420,14 +424,12 @@
 		</div>
 	{:else}
 		<div
-			class="frame"
-			class:left={hiddenLeft > 0}
-			class:right={hiddenRight > 0}
+			class={['frame', { left: hiddenLeft > 0, right: hiddenRight > 0 }]}
 			bind:clientWidth={width}
 		>
 			<div class="scroll" data-table={name} bind:this={scroller} onscroll={onScroll}>
 				<table
-					class:upright
+					class={{ upright }}
 					onpointerover={track}
 					onpointerleave={cool}
 					onfocusin={track}
@@ -455,11 +457,15 @@
 								{const result = $derived(resultOf(c))}
 								<th
 									scope="col"
-									class="col"
-									class:hot={hot.column === c}
-									class:selected={!!target && target.key === selectedKey}
-									class:group-first={edges[k]?.first}
-									class:group-last={edges[k]?.last}
+									class={[
+										'col',
+										{
+											hot: hot.column === c,
+											selected: !!target && target.key === selectedKey,
+											'group-first': edges[k]?.first,
+											'group-last': edges[k]?.last
+										}
+									]}
 									data-c={c}
 									title={e.qualifiedName || e.written}
 								>
@@ -501,10 +507,12 @@
 							{const element = $derived(requirementElement(i))}
 							<tr
 								data-row={i}
-								class:gap={isGap(i)}
-								class:hot={hot.row === i}
-								class:flash={flash === i}
-								class:selected={!!element && element.key === selectedKey}
+								class={{
+									gap: isGap(i),
+									hot: hot.row === i,
+									flash: flash === i,
+									selected: !!element && element.key === selectedKey
+								}}
 							>
 								<th scope="row" class="req" data-r={i} title={requirementText(r)}>
 									<span class="req-line">
@@ -530,19 +538,22 @@
 									{const on = $derived(marked.includes(c))}
 									{const chosen = $derived(pickedShown?.row === i && pickedShown.column === c)}
 									<td
-										class="cell"
-										class:hot={hot.column === c}
-										class:selected={!!columnElement(c) && columnElement(c)!.key === selectedKey}
-										class:group-first={edges[k]?.first}
-										class:group-last={edges[k]?.last}
+										class={[
+											'cell',
+											{
+												hot: hot.column === c,
+												selected: !!columnElement(c) && columnElement(c)!.key === selectedKey,
+												'group-first': edges[k]?.first,
+												'group-last': edges[k]?.last
+											}
+										]}
 										data-r={i}
 										data-c={c}
 									>
 										{#if on}
 											<button
 												type="button"
-												class="mark"
-												class:chosen
+												class={['mark', { chosen }]}
 												aria-label={markLabel(i, c)}
 												title={markLabel(i, c)}
 												onclick={() => pick(i, c)}
@@ -552,7 +563,7 @@
 										{/if}
 									</td>
 								{/each}
-								<td class="total" class:zero={!marked.length} data-r={i}>{marked.length}</td>
+								<td class={['total', { zero: !marked.length }]} data-r={i}>{marked.length}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -561,10 +572,14 @@
 							<th scope="row" class="req foot-label">Total</th>
 							{#each columns as c, k (c)}
 								<td
-									class="cell count"
-									class:hot={hot.column === c}
-									class:group-first={edges[k]?.first}
-									class:group-last={edges[k]?.last}
+									class={[
+										'cell count',
+										{
+											hot: hot.column === c,
+											'group-first': edges[k]?.first,
+											'group-last': edges[k]?.last
+										}
+									]}
 									data-c={c}
 								>
 									{columnCounts[c]}

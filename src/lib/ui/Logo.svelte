@@ -13,8 +13,7 @@
 </script>
 
 <svg
-	class="tx-logo"
-	class:tile={variant === 'tile'}
+	class={['tx-logo', { tile: variant === 'tile' }]}
 	width={size}
 	height={size}
 	viewBox="0 0 64 64"

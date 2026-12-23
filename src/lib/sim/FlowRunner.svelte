@@ -511,9 +511,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section
-	class="runner"
-	class:wide
-	class:empty={!def}
+	class={['runner', { wide, empty: !def }]}
 	bind:this={root}
 	bind:clientWidth={width}
 	bind:clientHeight={rootHeight}
@@ -551,7 +549,7 @@
 		</div>
 	{:else}
 		<header class="header" bind:clientHeight={headerHeight}>
-			<div class="ident" class:visually-hidden={!wide}>
+			<div class={['ident', { 'visually-hidden': !wide }]}>
 				<span class="glyph" aria-hidden="true"><GitFork size={18} /></span>
 				<div class="titles">
 					<h2>{def.name}</h2>
@@ -680,7 +678,7 @@
 							{#each variables as v (v.path)}
 								{const value = $derived(shownValue(v.path, v.value))}
 								{const kind = $derived(kindOf(v.type, parseLiteral(value)))}
-								<li class:changed={v.path in pending}>
+								<li class={{ changed: v.path in pending }}>
 									<label for="var-{v.path}">
 										<span class="var-name">{v.path}</span>
 										<span class="var-type">
@@ -741,7 +739,7 @@
 				<div class="section-body">
 					<ol class="trace">
 						{#each latest?.trace ?? [] as s, i (s.step)}
-							<li class:future={s.step > (session?.state.step ?? 0)}>
+							<li class={{ future: s.step > (session?.state.step ?? 0) }}>
 								<button
 									type="button"
 									class="step"
@@ -773,7 +771,7 @@
 		</div>
 
 		<div class="dock" bind:clientHeight={dockHeight}>
-			<section class="pad" class:compact={!wide} aria-label="Run controls">
+			<section class={['pad', { compact: !wide }]} aria-label="Run controls">
 				{#if outlook && (outlook.signals.length || outlook.choices.length || outlook.blocked.length || outlook.next !== null)}
 					<div class="waits">
 						{#each outlook.signals as signal (signal)}
@@ -828,10 +826,12 @@
 						<span>Step</span>
 					</button>
 					<button type="button" onclick={toggleAuto} disabled={!running} title="Auto-run (P)">
-						{#if auto}<Pause size={15} aria-hidden="true" /><span class:visually-hidden={!wide}>
+						{#if auto}<Pause size={15} aria-hidden="true" /><span
+								class={{ 'visually-hidden': !wide }}
+							>
 								Pause
 							</span>{:else}<Play size={15} aria-hidden="true" /><span
-								class:visually-hidden={!wide}
+								class={{ 'visually-hidden': !wide }}
 							>
 								Auto-run
 							</span>{/if}

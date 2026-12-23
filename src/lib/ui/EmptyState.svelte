@@ -31,7 +31,7 @@
 	} = $props();
 </script>
 
-<div class="empty-state" class:compact>
+<div class={['empty-state', { compact }]}>
 	{#if icon}
 		{const Icon = $derived(icon)}
 		<span class="icon" aria-hidden="true"><Icon size={compact ? 18 : 22} /></span>
@@ -41,7 +41,7 @@
 	{#if actions.length}
 		<div class="actions">
 			{#each actions as a (a.label)}
-				<button type="button" class:primary={a.primary} onclick={a.run}>{a.label}</button>
+				<button type="button" class={{ primary: a.primary }} onclick={a.run}>{a.label}</button>
 			{/each}
 		</div>
 	{/if}

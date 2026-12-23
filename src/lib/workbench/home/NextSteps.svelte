@@ -182,7 +182,7 @@
 		<ol class="steps">
 			{#each steps as step (step.id)}
 				{const ticked = $derived(done[step.id])}
-				<li class:ticked class:current={current === step.id} data-step={step.id}>
+				<li class={{ ticked, current: current === step.id }} data-step={step.id}>
 					<span class="mark" aria-hidden="true">
 						{#if ticked}<CircleCheck size={20} />{:else}<Circle size={20} />{/if}
 					</span>
@@ -212,8 +212,7 @@
 							{#each step.actions as a (a.action)}
 								<button
 									type="button"
-									class="action"
-									class:primary={a.primary && current === step.id}
+									class={['action', { primary: a.primary && current === step.id }]}
 									onclick={() => run(a.action)}
 								>
 									{a.label}

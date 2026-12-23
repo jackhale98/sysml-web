@@ -98,9 +98,10 @@
 						{#each row.slice(1) as count, i (i)}
 							{const zone = $derived(levels?.[r]?.[i] ?? '')}
 							<td
-								class:filled={count !== ''}
-								class="zone-{zone ? zoneTone(zone, zones) : 'none'}"
-								class:zoned={!!levels}
+								class={[
+									`zone-${zone ? zoneTone(zone, zones) : 'none'}`,
+									{ filled: count !== '', zoned: !!levels }
+								]}
 								data-zone={zone || undefined}
 								style:--heat={levels ? undefined : heat(row[0] ?? '', columns[i] ?? '')}
 								title="{down} {row[0]}, {across.toLowerCase()} {columns[i]}: {count ||

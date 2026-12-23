@@ -17,7 +17,10 @@
 	};
 </script>
 
-<span class="check {status}" class:compact title={compact ? LABEL[status] : undefined}>
+<span
+	class={[['check ', status].join(''), { compact }]}
+	title={compact ? LABEL[status] : undefined}
+>
 	{#if status === 'satisfied'}<CircleCheck
 			size={14}
 			aria-hidden="true"
@@ -25,7 +28,7 @@
 			size={14}
 			aria-hidden="true"
 		/>{:else}<CircleQuestionMark size={14} aria-hidden="true" />{/if}
-	<span class:visually-hidden={compact}>{LABEL[status]}</span>
+	<span class={{ 'visually-hidden': compact }}>{LABEL[status]}</span>
 </span>
 
 <style>

@@ -21,7 +21,7 @@
 		aria-valuenow={ready ? value : 0}
 		aria-valuetext={ready ? `${value} of ${total}` : 'Analysing'}
 	>
-		<div class="fill" class:full={fraction === 1} style:width="{fraction * 100}%"></div>
+		<div class={['fill', { full: fraction === 1 }]} style:width="{fraction * 100}%"></div>
 	</div>
 	<span class="figure" aria-hidden="true">{ready ? `${value} of ${total}` : '–'}</span>
 </div>

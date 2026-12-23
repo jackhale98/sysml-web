@@ -341,8 +341,7 @@
 		{#if git}
 			<button
 				type="button"
-				class="git-chip"
-				class:dirty={changeCount > 0}
+				class={['git-chip', { dirty: changeCount > 0 }]}
 				onclick={showSourceControl}
 				aria-label="GitHub: branch {git.branch}, {changeCount} unsaved {changeCount === 1
 					? 'change'

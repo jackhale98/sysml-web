@@ -24,15 +24,13 @@
 
 {#if variability.configurations.length}
 	<label
-		class="configuration"
-		class:compact
-		class:on={!!chosen}
+		class={['configuration', { compact, on: !!chosen }]}
 		title={chosen
 			? `Showing ${chosen.name} (${describeChoices(chosen)}). The model as written is unchanged.`
 			: 'Show one configuration'}
 	>
 		<Boxes size={14} aria-hidden="true" />
-		<span class:visually-hidden={compact}>Configuration</span>
+		<span class={{ 'visually-hidden': compact }}>Configuration</span>
 		<select
 			value={chosen?.qualifiedName ?? ''}
 			onchange={(e) => (value = e.currentTarget.value || null)}

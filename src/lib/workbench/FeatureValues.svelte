@@ -113,7 +113,7 @@
 	<dl class="values">
 		{#each values as v (v.name)}
 			{const text = $derived(shown(v))}
-			<div class="row" class:inherited={!v.own}>
+			<div class={['row', { inherited: !v.own }]}>
 				<dt>
 					<span class="dt-name">
 						{v.name}
@@ -154,8 +154,7 @@
 					{:else if v.edit}
 						<button
 							type="button"
-							class="value"
-							class:empty={!text}
+							class={['value', { empty: !text }]}
 							aria-label="{v.name}: {text || 'not set'}. Edit"
 							onclick={() => (editing = v.name)}
 						>

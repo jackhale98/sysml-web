@@ -327,8 +327,10 @@
 					{/each}
 					{#each tree.events as p (p.key)}
 						<path
-							class="symbol {p.event.gate ? 'gate' : p.event.kind}"
-							class:lit={keyOf(p.event) === selected}
+							class={[
+								`symbol ${p.event.gate ? 'gate' : p.event.kind}`,
+								{ lit: keyOf(p.event) === selected }
+							]}
 							d={symbolPath(p.event, p.cx, p.symbolTop)}
 						/>
 						{#if p.event.gate === 'atLeast'}
@@ -350,10 +352,14 @@
 						<li>
 							<button
 								type="button"
-								class="event {p.event.kind}"
-								class:selected={keyOf(p.event) === selected}
-								class:repeated={p.repeated}
-								class:over={p.event.kind === 'top' && tree.drawing.status === 'violated'}
+								class={[
+									`event ${p.event.kind}`,
+									{
+										selected: keyOf(p.event) === selected,
+										repeated: p.repeated,
+										over: p.event.kind === 'top' && tree.drawing.status === 'violated'
+									}
+								]}
 								style:left="{p.x}px"
 								style:top="{p.y}px"
 								style:width="{FAULT_TREE.boxWidth}px"

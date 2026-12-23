@@ -562,7 +562,7 @@
 					<legend>Start from</legend>
 					{#each TEMPLATES as t (t.id)}
 						{const Icon = $derived(TEMPLATE_ICONS[t.id])}
-						<label class="template" class:chosen={template === t.id}>
+						<label class={['template', { chosen: template === t.id }]}>
 							<input type="radio" name="template" value={t.id} bind:group={template} />
 							<span class="template-icon" aria-hidden="true"><Icon size={18} /></span>
 							<span class="template-text">

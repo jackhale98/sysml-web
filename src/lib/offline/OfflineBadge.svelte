@@ -9,12 +9,11 @@
 <span class="offline-status" role="status">
 	{#if !pwa.online}
 		<span
-			class="badge"
-			class:compact
+			class={['badge', { compact }]}
 			title="No internet connection. Your work is saved in this browser; GitHub needs a connection."
 		>
 			<WifiOff size={13} aria-hidden="true" />
-			<span class:visually-hidden={compact}>Offline</span>
+			<span class={{ 'visually-hidden': compact }}>Offline</span>
 		</span>
 	{/if}
 </span>

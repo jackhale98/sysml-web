@@ -64,9 +64,7 @@
 			{const changed = $derived(v.name in pending)}
 			{const affects = $derived(uses.get(v.name) ?? [])}
 			<li
-				class="var"
-				class:changed
-				class:flashed={flashed === v.name}
+				class={['var', { changed, flashed: flashed === v.name }]}
 				onpointerenter={() => onhover(affects.map((u) => u.index))}
 				onpointerleave={() => onhover([])}
 				onfocusin={() => onhover(affects.map((u) => u.index))}

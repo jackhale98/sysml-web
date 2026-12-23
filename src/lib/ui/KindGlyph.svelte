@@ -16,8 +16,7 @@
 </script>
 
 <span
-	class="glyph"
-	class:definition={isDefinition}
+	class={['glyph', { definition: isDefinition }]}
 	style:--fam={familyColor(kind)}
 	style:--size="{size}px"
 	aria-hidden="true"

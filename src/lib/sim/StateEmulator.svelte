@@ -604,9 +604,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section
-	class="emulator"
-	class:wide
-	class:empty={!def}
+	class={['emulator', { wide, empty: !def }]}
 	bind:this={root}
 	bind:clientWidth={width}
 	bind:clientHeight={rootHeight}
@@ -651,7 +649,7 @@
 	{:else}
 		<header class="header" bind:clientHeight={headerHeight}>
 			<!-- On a phone the view switcher above already names the machine. -->
-			<div class="ident" class:visually-hidden={!wide}>
+			<div class={['ident', { 'visually-hidden': !wide }]}>
 				<span class="glyph" aria-hidden="true"><Activity size={18} /></span>
 				<div class="titles">
 					<h2>{def.name}</h2>

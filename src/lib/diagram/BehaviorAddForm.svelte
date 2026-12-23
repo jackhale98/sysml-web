@@ -170,8 +170,7 @@
 </script>
 
 <form
-	class="add-form"
-	class:flat
+	class={['add-form', { flat }]}
 	onsubmit={submit}
 	aria-label="Add to {owner?.label ?? 'the diagram'}"
 >
