@@ -3,11 +3,13 @@
 What changed in each release of Tessera. Versions are `MAJOR.MINOR.PATCH`
 (`package.json`); while the major version is 0, a minor version adds or
 changes features and a patch only fixes. Each release is a git tag `vX.Y.Z`
-made by the Release workflow ([CONTRIBUTING.md](CONTRIBUTING.md#releases)).
-Settings → About shows the version, the commit and the build date of the
-copy you are running.
+made by the Release workflow ([CONTRIBUTING.md](CONTRIBUTING.md#releases)),
+from 0.2.0 on. Settings → About shows the version, the commit and the build
+date of the copy you are running.
 
 ## Unreleased
+
+## 0.2.0
 
 - Fairtide is now **Tessera**: a new name, logo, loader and app icons.
 
@@ -199,8 +201,8 @@ copy you are running.
 
 ## 0.1.0
 
-The first tagged release: everything built from 2026-10-21 to 2026-10-26,
-summarised from the git history.
+The first version: everything built from 2026-10-21 to 2026-10-26, summarised
+from the git history. It was never tagged.
 
 ### Modelling
 

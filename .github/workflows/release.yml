@@ -28,11 +28,16 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          # The lines under "## <version>" up to the next "## " heading.
+          # The lines under "## <version>" up to the next "## " heading, each
+          # paragraph and list item on one line: release notes keep line breaks.
           awk -v v="$version" '
             $0 ~ "^## " { if (found) exit; if (index($0, "## " v) == 1) { found = 1; next } }
             found { print }
-          ' CHANGELOG.md > notes.md
+          ' CHANGELOG.md | awk '
+            /^$|^#|^- / { if (line != "") print line; line = $0; if (line == "") print ""; next }
+            { sub(/^ +/, ""); line = line == "" ? $0 : line " " $0 }
+            END { if (line != "") print line }
+          ' > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then
             echo "::error::CHANGELOG.md has no section for $version."
             exit 1
