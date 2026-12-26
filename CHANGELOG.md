@@ -9,16 +9,6 @@ date of the copy you are running.
 
 ## Unreleased
 
-- **Get latest** and **Save to folder** merge element by element: what you and
-  someone else changed in one file combines, and you are asked only about an
-  element you both changed, with the two versions side by side. Before, you
-  chose between whole files when the changes were close together.
-
-### Fixes
-
-- Changing the declaration of an element with a `//* … */` note of several
-  lines in it no longer changes the note instead.
-
 ## 0.2.0
 
 - Fairtide is now **Tessera**: a new name, logo, loader and app icons.
@@ -141,8 +131,12 @@ date of the copy you are running.
   tag on GitHub or a copy in this browser; compare the model with it in one
   click; reports say which baseline they are, or that the model changed since.
 
-### Exchange
+### Files and exchange
 
+- **Get latest** and **Save to folder** merge element by element: what you and
+  someone else changed in one file combines, and you are asked only about an
+  element you both changed, with the two versions side by side. Before, you
+  chose between whole files when the changes were close together.
 - **ReqIF import and export** (`.reqif`, `.reqifz`) for DOORS, Polarion, Jama
   and other requirements tools: attributes, types and relations matched, a
   preview before anything changes, and re-imports that update requirements in
@@ -208,6 +202,8 @@ date of the copy you are running.
   the view it is drawn from.
 - Every save asks the browser to keep the site's storage for good.
 - The diagram toolbar wraps rather than growing wider than its canvas.
+- Changing the declaration of an element with a `//* … */` note of several
+  lines in it no longer changes the note instead.
 
 ## 0.1.0
 
