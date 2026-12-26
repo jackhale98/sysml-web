@@ -3,7 +3,7 @@
  * (downloading only the blobs not already known), the version a branch
  * started from, and a pull request's two sides.
  */
-import { isModelFile } from '#lib/project/workspace.svelte.ts';
+import { isModelFile } from '#lib/project/sources.ts';
 import type {
 	GitProvider,
 	GitRecord,

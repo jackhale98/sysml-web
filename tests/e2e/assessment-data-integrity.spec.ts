@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test, type Page } from '@playwright/test';
 import { zip } from '../../src/lib/dataio/zip';
+import { analyze } from './axe';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -23,14 +24,16 @@ const SPARES = 'package Spares {\n    part def Bolt;\n}\n';
 
 interface Seed {
 	files: Record<string, string>;
+	/** The files at the GitHub base, when they differ from those here. */
+	base?: Record<string, string>;
 	git?: { base: string; token?: string };
 }
 
 /** Keep a project `rig` in this browser, as if made earlier (with a GitHub base if asked). */
-async function seed(page: Page, { files, git }: Seed) {
+async function seed(page: Page, { files, base = files, git }: Seed) {
 	await page.goto('/');
 	await page.evaluate(
-		async ({ files, git }) => {
+		async ({ files, base, git }) => {
 			const list = Object.entries(files).map(([path, text]) => ({ path, text }));
 			const record = {
 				id: 'rig',
@@ -50,7 +53,7 @@ async function seed(page: Page, { files, git }: Seed) {
 								base: git.base,
 								baseTree: 'tree0',
 								files: Object.fromEntries(
-									list.map((f, i) => [f.path, { sha: `b${i}`, text: f.text }])
+									Object.entries(base).map(([path, text], i) => [path, { sha: `b${i}`, text }])
 								),
 								syncedAt: new Date().toISOString()
 							}
@@ -77,7 +80,7 @@ async function seed(page: Page, { files, git }: Seed) {
 					JSON.stringify({ token: git.token, user: { login: 'jo' }, connectedAt: '2026-10-20' })
 				);
 		},
-		{ files, git }
+		{ files, base, git }
 	);
 }
 
@@ -372,13 +375,9 @@ test('saving to GitHub after someone else saved is refused plainly, and the chan
 	await expect.poll(() => storedText(page, 'Rig.sysml')).toContain('Mast');
 });
 
-test('getting the latest from GitHub asks about a file changed on both sides, and keeps the choice', async ({
-	page
-}) => {
-	await seed(page, { files: { 'Rig.sysml': RIG }, git: { base: 'c1', token: TOKEN } });
+/** A newer version on GitHub, with this text of `Rig.sysml`. */
+async function newerOnGitHub(page: Page, theirs: string) {
 	await mockGitHub(page, 'c9');
-	const theirs = 'package Rig {\n    part def Frame;\n    part def Keel;\n}\n';
-	// The newer version on GitHub: Rig.sysml changed there too.
 	await page.route('https://api.github.com/repos/acme/drone/git/**', (route) => {
 		const path = new URL(route.request().url()).pathname.replace('/repos/acme/drone/git', '');
 		if (path === '/commits/c9') return route.fulfill({ json: { tree: { sha: 't9' } } });
@@ -396,25 +395,80 @@ test('getting the latest from GitHub asks about a file changed on both sides, an
 			});
 		return route.fallback();
 	});
+}
+
+test('getting the latest from GitHub combines changes to different elements of one file', async ({
+	page
+}) => {
+	await seed(page, { files: { 'Rig.sysml': RIG }, git: { base: 'c1', token: TOKEN } });
+	await newerOnGitHub(page, RIG.replace('Frame;', 'Frame;\n    part def Keel;'));
 	await openFile(page, 'Rig.sysml');
 	await typeAfter(page, '    part def Frame;', 'part def Mast;');
 	await page.locator('.project-menu').getByRole('button', { name: 'Rig' }).click();
 	await page.getByRole('menuitem', { name: /Get latest/ }).click();
-	const sheet = page.getByRole('dialog', { name: 'drone' });
 	await expect(
-		sheet.getByRole('heading', { name: /You and GitHub both changed 1 file/ })
+		page.getByText(
+			'Got the latest version from GitHub and combined it with your changes to Rig.sysml.'
+		)
 	).toBeVisible();
-	const file = sheet.getByRole('group', { name: 'Rig.sysml' });
-	await expect(file.getByRole('radio', { name: /Keep mine/ })).toBeVisible();
-	await file.getByText('Show the differences').click();
-	await expect(file.getByRole('region', { name: /Differences: GitHub's and Yours/ })).toContainText(
-		'part def Keel;'
-	);
-	await file.getByRole('radio', { name: /Take GitHub's/ }).check();
-	await sheet.getByRole('button', { name: 'Finish getting latest' }).click();
-	await expect(sheet).toContainText('Got the latest version from GitHub. Your choices were kept.');
-	await expect.poll(() => storedText(page, 'Rig.sysml')).toBe(theirs);
+	await expect
+		.poll(() => storedText(page, 'Rig.sysml'))
+		.toBe(RIG.replace('Frame;', 'Frame;\n    part def Mast;\n    part def Keel;'));
 });
+
+for (const { name, width, height } of [
+	{ name: 'a computer', width: 1440, height: 900 },
+	{ name: 'a phone', width: 390, height: 844 }
+])
+	test(`getting the latest from GitHub asks about an element changed on both sides, and keeps the choice (on ${name})`, async ({
+		page
+	}) => {
+		// Both added a mast; on GitHub there is a keel too, here a boom.
+		const mine = RIG.replace('Frame;', 'Frame;\n    part def Boom;\n    part def Mast;');
+		const theirs = RIG.replace('Frame;', 'Frame;\n    part def Mast :> Frame;\n    part def Keel;');
+		await page.setViewportSize({ width, height });
+		await seed(page, {
+			files: { 'Rig.sysml': mine },
+			base: { 'Rig.sysml': RIG },
+			git: { base: 'c1', token: TOKEN }
+		});
+		await newerOnGitHub(page, theirs);
+		await page.goto('/p/rig');
+		await ready(page);
+		await page.locator('.project-menu').getByRole('button', { name: 'Rig' }).click();
+		await page.getByRole('menuitem', { name: /Get latest/ }).click();
+		const sheet = page.getByRole('dialog', { name: 'drone' });
+		await expect(
+			sheet.getByRole('heading', { name: 'You and GitHub both changed 1 element' })
+		).toBeVisible();
+		const mast = sheet.getByRole('group', { name: 'part def Mast in Rig' });
+		const keep = mast.getByRole('radio', { name: 'Keep mine' });
+		const take = mast.getByRole('radio', { name: "Take GitHub's" });
+		await expect(keep).toHaveAccessibleDescription('part def Mast;');
+		await expect(take).toHaveAccessibleDescription('part def Mast :> Frame;');
+		// Side by side on a computer, one under the other on a phone.
+		const [a, b] = [(await keep.boundingBox())!, (await take.boundingBox())!];
+		if (width > 760) expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+		else expect(b.y).toBeGreaterThan(a.y + 20);
+		await expect(sheet.getByRole('button', { name: 'Finish getting latest' })).toBeDisabled();
+		expect((await analyze(page)).violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual(
+			[]
+		);
+
+		await take.check();
+		await sheet.getByRole('button', { name: 'Finish getting latest' }).click();
+		await expect(sheet).toContainText(
+			'Got the latest version from GitHub. Your choices were kept.'
+		);
+		await expect
+			.poll(() => storedText(page, 'Rig.sysml'))
+			.toBe(
+				RIG.replace(
+					'Frame;',
+					'Frame;\n    part def Boom;\n    part def Mast :> Frame;\n    part def Keel;'
+				)
+			);
+	});
 
 test('the GitHub token stays out of the project, its export, the offline cache, addresses and the console', async ({
 	page

@@ -526,7 +526,9 @@ In the app: **Import requirements**.
 
 **Save to GitHub…** in the project menu connects the project to a repository and saves your changes there, with a note of what changed. Others can then open it from GitHub, and you can start a branch or propose changes for review. 
 
-Once a project is on GitHub, the project menu also has **Get latest** (bring in what others saved; where you both changed a file, choose whose to keep), **Propose changes…** (a pull request) and **Open on GitHub**. Sign in with GitHub, or connect with an access token; **Settings** › **Accounts** can hold more than one account. For a GitHub Enterprise Server, enter its address under **Settings** › **Accounts** first, then connect with an access token made on that server: the token goes only there.
+Once a project is on GitHub, the project menu also has **Get latest** (bring in what others saved), **Propose changes…** (a pull request) and **Open on GitHub**. Sign in with GitHub, or connect with an access token; **Settings** › **Accounts** can hold more than one account. For a GitHub Enterprise Server, enter its address under **Settings** › **Accounts** first, then connect with an access token made on that server: the token goes only there.
+
+Changes made by you and by someone else combine, also in the same file. Only where you both changed the same element does **Get latest** ask: it shows the two versions, and you choose which to keep. Nothing is written until you finish.
 
 **Review changes** in the project menu says what changed in the model: requirements, design, behaviour, verification and risk, with the checks and budgets the change affects first. A changed or removed requirement or risk control names what relies on it: what satisfies it, its mitigations, the tests that verify it, the requirements derived from it and the FMEA lines that name it. Compare with what is not on GitHub yet, a branch, an earlier version or a proposal; diagrams and tables mark what changed. In a project kept only in this browser, **Mark as reviewed** sets the version later changes are compared with.
 
@@ -654,7 +656,7 @@ They are not on your other devices, and clearing this browser’s site data dele
 ### Keeping a copy
 
 - **GitHub**: **Save to GitHub…** keeps every version, with who changed what, and lets your team work on it too. Only GitHub sees the files.
-- **A folder**: open a folder (in Chrome or Edge on a computer), and **Save to folder** writes your changes back to the files there. A file another program changed there meanwhile is brought in; one changed there and here too isn’t overwritten: you choose which version to keep. Files keep their line endings (Windows or Unix); a file that isn’t UTF-8 text isn’t opened, and you’re told which.
+- **A folder**: open a folder (in Chrome or Edge on a computer), and **Save to folder** writes your changes back to the files there. A file another program changed there meanwhile is brought in; where the same element changed there and here, you choose which version to keep. Files keep their line endings (Windows or Unix); a file that isn’t UTF-8 text isn’t opened, and you’re told which.
 - **A file**: **Download as .kpar** in the project menu saves the whole project as one file, which any SysML v2 tool can read. Import it again from **Your projects**.
 - **Another tool or a server**: **Download as SysML v2 JSON…** and **Connect to a SysML v2 API server…** (see **Exchange models with other tools**).
 

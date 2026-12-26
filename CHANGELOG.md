@@ -9,6 +9,16 @@ date of the copy you are running.
 
 ## Unreleased
 
+- **Get latest** and **Save to folder** merge element by element: what you and
+  someone else changed in one file combines, and you are asked only about an
+  element you both changed, with the two versions side by side. Before, you
+  chose between whole files when the changes were close together.
+
+### Fixes
+
+- Changing the declaration of an element with a `//* … */` note of several
+  lines in it no longer changes the note instead.
+
 ## 0.2.0
 
 - Fairtide is now **Tessera**: a new name, logo, loader and app icons.

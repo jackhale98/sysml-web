@@ -13,6 +13,11 @@ export function isProjectFile(path: string): boolean {
 	return PROJECT_FILE.test(path);
 }
 
+/** Files the engine analyses. */
+export function isModelFile(path: string): boolean {
+	return path.endsWith('.sysml') || path.endsWith('.kerml');
+}
+
 /** A SysML name for the project: a plain identifier when possible, else quoted. */
 export function packageName(projectName: string): string {
 	const words = projectName

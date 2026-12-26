@@ -48,7 +48,7 @@ async function typeAfter(page: Page, line: string, text: string) {
 }
 
 /** A toast whose text matches. */
-const toast = (page: Page, text: RegExp) =>
+const toast = (page: Page, text: RegExp | string) =>
 	page.getByRole('region', { name: 'Notifications' }).locator('.toast').filter({ hasText: text });
 
 /** Run a command from the search box (⌘K). */
@@ -309,7 +309,7 @@ const readInFolder = (page: Page, path: string) =>
 		return (await (await dir.getFileHandle(parts.at(-1)!)).getFile()).text();
 	}, path);
 
-test('saving to the folder asks before overwriting a file changed there too, and keeps what is chosen', async ({
+test('saving to the folder asks about an element changed there too, and keeps what is chosen', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
@@ -324,27 +324,36 @@ test('saving to the folder asks before overwriting a file changed there too, and
 		.click();
 	const text = page.getByRole('button', { name: 'Text', exact: true });
 	if (await text.isVisible()) await text.click();
-	await typeAfter(page, '    part def Frame;', 'part def Here;');
+	await typeAfter(page, '    part def Frame;', 'part def Winch;');
 	const save = page.getByRole('button', { name: /1 unsaved · Save to folder/ });
 	await expect(save).toBeVisible();
-	// Another program changes the same file meanwhile, on another line.
-	const there = rig.replace('part def Boom;', 'part def Boom;\n    part def There;');
+	// Another program adds the same part meanwhile, and another one.
+	const there = rig.replace(
+		'part def Boom;',
+		'part def Boom;\n    part def There;\n    part def Winch :> Boom;'
+	);
 	await writeInFolder(page, 'model/Rig.sysml', there);
 
 	// Asked, and the folder is left as it is.
 	await save.click();
 	const ask = page.getByTestId('folder-conflicts');
 	await expect(
-		ask.getByRole('heading', { name: '1 file changed in the folder too' })
+		ask.getByRole('heading', { name: '1 element changed in the folder too' })
 	).toBeVisible();
 	await expect(toast(page, /changed in the folder too/)).toBeVisible();
-	await expect(ask.getByRole('group', { name: 'model/Rig.sysml' })).toBeVisible();
-	await expect(ask.getByRole('radio', { name: /Combine both/ })).toBeChecked();
-	await expect(ask.getByRole('radio', { name: /Keep mine/ })).toBeVisible();
-	await expect(ask.getByRole('radio', { name: /Take the folder’s/ })).toBeVisible();
-	await ask.getByText('Show the differences').click();
+	await expect(ask.getByRole('region', { name: /model\/Rig\.sysml/ })).toBeVisible();
+	const winch = ask.getByRole('group', { name: 'part def Winch in Rig' });
+	await expect(winch.getByRole('radio', { name: 'Keep mine' })).toHaveAccessibleDescription(
+		'part def Winch;'
+	);
+	await expect(winch.getByRole('radio', { name: 'Take the folder’s' })).toHaveAccessibleDescription(
+		'part def Winch :> Boom;'
+	);
+	await expect(ask).toContainText('1 still to choose');
+	await expect(ask.getByRole('button', { name: 'Finish saving' })).toBeDisabled();
+	await ask.getByText('Show what changes in my file').click();
 	await expect(ask.getByRole('region', { name: /Differences/ })).toContainText('part def There;');
-	await expectAccessible(page, 'the question about files changed in the folder too');
+	await expectAccessible(page, 'the question about what changed in the folder too');
 	expect(await readInFolder(page, 'model/Rig.sysml')).toBe(there);
 
 	// Not now: nothing changes on either side, and it is still unsaved.
@@ -354,16 +363,47 @@ test('saving to the folder asks before overwriting a file changed there too, and
 	expect(await readInFolder(page, 'model/Rig.sysml')).toBe(there);
 	await expect(page.locator('.cm-content')).not.toContainText('part def There;');
 
-	// Asked again; combining keeps both changes, in the folder and here.
+	// Asked again; what is chosen, and what only one side changed, is in the folder and here.
 	await save.click();
+	await winch.getByRole('radio', { name: 'Take the folder’s' }).check();
 	await ask.getByRole('button', { name: 'Finish saving' }).click();
 	await expect(ask).toBeHidden();
 	await expect(toast(page, /Saved to the folder\./)).toBeVisible();
 	await expect(save).toBeHidden();
-	const both = there.replace('part def Frame;', 'part def Frame;\n    part def Here;');
+	expect(await readInFolder(page, 'model/Rig.sysml')).toBe(
+		rig
+			.replace('part def Frame;', 'part def Frame;\n    part def Winch :> Boom;')
+			.replace('part def Boom;\n', 'part def Boom;\n    part def There;\n')
+	);
+	await expect(page.locator('.cm-content')).toContainText('part def There;');
+	await expect(page.locator('.cm-content')).toContainText('part def Winch :> Boom;');
+});
+
+test('saving to the folder combines changes to one file, when they are to different elements', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const rig = 'package Rig {\n    part def Frame;\n}\n';
+	await openFolderProject(page, { 'model/Rig.sysml': rig });
+	await page.getByRole('tab', { name: 'Files' }).click();
+	await files(page)
+		.getByRole('button', { name: /^Rig\.sysml/ })
+		.click();
+	const text = page.getByRole('button', { name: 'Text', exact: true });
+	if (await text.isVisible()) await text.click();
+	await typeAfter(page, '    part def Frame;', 'part def Here;');
+	await writeInFolder(
+		page,
+		'model/Rig.sysml',
+		rig.replace('Frame;', 'Frame;\n    part def There;')
+	);
+	await page.getByRole('button', { name: /1 unsaved · Save to folder/ }).click();
+	await expect(
+		toast(page, 'Saved to the folder. Rig.sysml had changed there, so its change was brought in.')
+	).toBeVisible();
+	const both = rig.replace('Frame;', 'Frame;\n    part def Here;\n    part def There;');
 	expect(await readInFolder(page, 'model/Rig.sysml')).toBe(both);
 	await expect(page.locator('.cm-content')).toContainText('part def There;');
-	await expect(page.locator('.cm-content')).toContainText('part def Here;');
 });
 
 test('saving to the folder brings in a file changed only there', async ({ page }) => {

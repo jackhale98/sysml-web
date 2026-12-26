@@ -74,8 +74,8 @@ is under **Next** and **Not doing, or later** below.
   and a tour; local folders (File System Access, saved back with Ctrl S);
   `.kpar` and `.zip` import and `.kpar` export; GitHub through its REST API
   (a fine-grained token, or "Sign in with GitHub" through the stateless
-  worker in `worker/`): open, save, get latest (a choice per conflicting
-  file), branches, propose changes as a pull request, several accounts.
+  worker in `worker/`): open, save, get latest (merged element by element,
+  with a choice where both sides changed the same one), branches, propose changes as a pull request, several accounts.
 - **Interchange.** SysML v2 JSON export and import, and a Systems Modeling API
   client (open from and save to a server, with a three-way merge and a review
   of conflicting changes when the branch moved), `docs/interchange.md`.
@@ -89,8 +89,6 @@ is under **Next** and **Not doing, or later** below.
 ### Next
 
 - A public **conformance dashboard** generated from CI (§6).
-- **Per-element merge assist** for git: a pull's conflicts are chosen per
-  file today; Save to server already merges per element.
 - More starting points (product architecture, safety-critical).
 - Requirement quality checks and quality gates as SysML libraries; the
   `@Convention` views checked in CI, failing a pull request.
@@ -425,11 +423,35 @@ Built: GitHub through its REST API from the browser (no proxy); a fine-grained
 token or "Sign in with GitHub" (a GitHub App, with the stateless worker for
 the token exchange, `docs/setup-github-sign-in.md`); several accounts; save
 (commit and push) with the plain-language summary of changes suggested as the
-message; get latest, with a choice per conflicting file; branches; propose
+message; get latest, merged element by element (below); branches; propose
 changes as a pull request; review a branch, an earlier version or a pull
 request; local folders saved back in place.
 
-Next: per-element merge assist for git conflicts, other git hosts.
+**Merging.** "Get latest" and "Save to folder" compare three versions of each
+file: the one both sides started from, the one here and the one there. A model
+file changed on both sides is cut into its elements by its punctuation
+(`src/lib/git/members.ts`, no engine needed, every character kept) and merged
+element by element (`elementMerge.ts`):
+
+- What one side changed is taken from it, text and notes as written. Members
+  are matched by the name they declare, else by their text, else by place and
+  likeness; a doubtful match (a short element that may have been renamed) asks.
+- An element both changed is one question with both versions. When only the
+  first line of it differs on both sides, only that is asked, and what is
+  inside combines. A description both changed combines line by line where it
+  can.
+- Both added the same name: one question, so the result never has it twice.
+- Steps (`then …`, `accept … then …`) mean something by what they follow, so
+  two changes between the same two steps are one question, with "keep both".
+- The result is checked to read as the pieces it is made of. A file that can't
+  be cut into elements, or that both sides put in another order, is merged by
+  lines, else kept or taken whole; so are other texts.
+
+A merge can still combine two changes that don't fit together (a part renamed
+here, its old name used there): the merged model is analysed as usual, and the
+broken reference is a problem in the list.
+
+Next: other git hosts.
 
 ---
 
@@ -482,8 +504,7 @@ Each phase ended in something usable and demoable.
   starting points, tables as SysML views, trace and verification matrices,
   gaps, specification and ICD reports.
 - **Phase 4 — Git and collaboration.** ✅ GitHub sign-in, save, branches,
-  propose changes, file-level conflict choice, semantic diff and review mode.
-  Per-element merge assist for git is next.
+  propose changes, merging element by element, semantic diff and review mode.
 - **Phase 5 — Behaviour.** ✅ Action flow and state views with editing,
   sequence view (read), the simulator with a simulated clock, roll-ups,
   constraint checks, trade studies.

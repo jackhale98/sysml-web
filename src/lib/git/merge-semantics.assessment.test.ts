@@ -1,6 +1,6 @@
 /**
- * Assessment (§8): Git merges that are clean as text but break the model.
- * Each case merges two people's changes as "Get latest" does (`planPull`,
+ * Assessment (§8): merges that combine but break the model. Each case
+ * merges two people's changes as "Get latest" does (`planPull`,
  * `applyPull`), checks whether the merge itself noticed, then opens the
  * merged files on the real toolkit, as the app does after a pull, to see
  * whether the break is reported as a problem.
@@ -18,7 +18,7 @@ beforeAll(async () => {
 
 const sha = (text: string) => `blob:${text}`;
 
-/** Merge `mine` and `theirs` (both made from `base`) as a pull does; conflicts take the combined text when offered. */
+/** Merge `mine` and `theirs` (both made from `base`) as a pull does; mine is kept where it asks. */
 function pull(
 	base: Record<string, string>,
 	mine: Record<string, string>,
@@ -29,10 +29,7 @@ function pull(
 	);
 	const remote = Object.fromEntries(Object.entries(theirs).map(([p, t]) => [p, sha(t)]));
 	const plan = planPull(baseFiles, mine, remote, theirs);
-	const choices = Object.fromEntries(
-		plan.conflicts.filter((c) => c.merged !== null).map((c) => [c.path, 'merged' as const])
-	);
-	return { plan, files: applyPull(mine, plan, choices) };
+	return { plan, files: applyPull(mine, plan) };
 }
 
 /** Errors and warnings of the merged model. */
@@ -59,7 +56,7 @@ const FRAME = [
 	''
 ].join('\n');
 
-describe('merges clean as text, broken as a model', () => {
+describe('merges that combine, broken as a model', () => {
 	it('a rename here and a new use of the old name there: no conflict, but an unresolved name is reported', async () => {
 		const base = {
 			'A.sysml': 'package A {\n    part def Engine;\n}\n',
@@ -77,7 +74,7 @@ describe('merges clean as text, broken as a model', () => {
 		expect((await problems(files)).join('\n')).toMatch(/Engine/);
 	}, 60_000);
 
-	it('a feature removed here and used there, in the same file on other lines: merged, and the break is reported', async () => {
+	it('a feature removed here and used there, in the same file: combined, and the break is reported', async () => {
 		const base = { 'A.sysml': FRAME };
 		const mine = { 'A.sysml': FRAME.replace('        attribute mass;\n', '') };
 		const theirs = {
@@ -87,13 +84,12 @@ describe('merges clean as text, broken as a model', () => {
 			)
 		};
 		const { plan, files } = pull(base, mine, theirs);
-		expect(plan.conflicts).toHaveLength(1);
-		expect(plan.conflicts[0]!.merged).not.toBeNull();
+		expect(plan.conflicts).toEqual([]);
 		expect(await problems(base)).toEqual([]);
 		expect((await problems(files)).join('\n')).toMatch(/mass/);
 	}, 60_000);
 
-	it('the same name defined by both sides in one package is reported', async () => {
+	it('the same name defined by both sides in one package is asked about, so it is there once', async () => {
 		const base = { 'A.sysml': FRAME };
 		const mine = {
 			'A.sysml': FRAME.replace('    part def Arm;', '    part def Arm;\n    part def Battery;')
@@ -104,10 +100,11 @@ describe('merges clean as text, broken as a model', () => {
 				'    part def Rotor;\n    part def Battery {\n        attribute capacity;\n    }'
 			)
 		};
-		const { files } = pull(base, mine, theirs);
-		expect(files['A.sysml']!.match(/part def Battery/g)).toHaveLength(2);
+		const { plan, files } = pull(base, mine, theirs);
+		expect(plan.conflicts[0]!.elements!.conflicts).toMatchObject([{ what: 'part def Battery' }]);
+		expect(files['A.sysml']!.match(/part def Battery/g)).toHaveLength(1);
 		expect(await problems(base)).toEqual([]);
-		expect((await problems(files)).join('\n')).toMatch(/Battery/);
+		expect(await problems(files)).toEqual([]);
 	}, 60_000);
 
 	it('the same requirement identifier used by both sides is reported', async () => {
@@ -128,7 +125,8 @@ describe('merges clean as text, broken as a model', () => {
 			)
 		};
 		const { plan, files } = pull(base, mine, theirs);
-		expect(plan.conflicts[0]?.merged).toContain('massLimit');
+		expect(plan.conflicts).toEqual([]);
+		expect(files['R.sysml']).toContain('massLimit');
 		expect(files['R.sysml']).toContain('speedLimit');
 		expect(await problems(base)).toEqual([]);
 		expect((await problems(files)).join('\n')).toMatch(/R-4/);

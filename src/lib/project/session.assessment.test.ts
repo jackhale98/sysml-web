@@ -373,14 +373,24 @@ describe('saving to the folder', () => {
 		// …while it is edited here too.
 		workspace.setText('model/A.sysml', 'package A {\n    part fromHere;\n}\n');
 		session.changed();
-		const error = await session.saveToFolder();
-		const kept = root.list()['model/A.sysml']!.includes('fromDisk');
-		expect(kept || error !== null).toBe(true);
-		// Both are kept, and the person is asked which to keep for that file.
-		expect(kept).toBe(true);
-		expect(error).toMatch(/changed in the folder too/);
+		// Both parts are kept, in the folder and here.
+		const both = 'package A {\n    part fromHere;\n    part fromDisk;\n}\n';
+		expect(await session.saveToFolder()).toBeNull();
+		expect(root.list()['model/A.sysml']).toBe(both);
+		expect(workspace.files['model/A.sysml']).toBe(both);
+		expect(session.unsavedToFolder).toEqual([]);
+
+		// The same part changed on both sides: the person is asked which to keep.
+		(await (await root.getDirectoryHandle('model')).getFileHandle('A.sysml')).text = both.replace(
+			'part fromHere;',
+			'part fromHere : Disk;'
+		);
+		workspace.setText('model/A.sysml', both.replace('part fromHere;', 'part fromHere : Here;'));
+		session.changed();
+		expect(await session.saveToFolder()).toMatch(/changed in the folder too/);
+		expect(root.list()['model/A.sysml']).toContain('fromHere : Disk');
 		expect(session.folderPending?.conflicts.map((c) => c.path)).toEqual(['model/A.sysml']);
-		expect(workspace.files['model/A.sysml']).toContain('fromHere');
+		expect(workspace.files['model/A.sysml']).toContain('fromHere : Here');
 		expect(session.unsavedToFolder).toEqual(['model/A.sysml']);
 		expect(session.leaveRisk).toEqual({ kind: 'folder', count: 1 });
 	});

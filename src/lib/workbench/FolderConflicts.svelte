@@ -1,13 +1,14 @@
 <script lang="ts">
 	/**
-	 * "Save to folder" found files changed in the folder too (another editor,
-	 * a git pull, a synced drive): for each, keep mine, take the folder's, or
-	 * combine both, as "Get latest" asks for GitHub. Nothing is written until
-	 * the person finishes; "Not now" leaves both sides as they are.
+	 * "Save to folder" found that what changed here changed in the folder too
+	 * (another editor, a git pull, a synced drive): which version to keep, as
+	 * "Get latest" asks for GitHub. Nothing is written until the person
+	 * finishes; "Not now" leaves both sides as they are.
 	 */
 	import { FolderUp, LoaderCircle } from '@lucide/svelte';
 	import ConflictChoices from '#lib/git/ConflictChoices.svelte';
-	import type { Resolution } from '#lib/git/sync.ts';
+	import { openQuestions, type Choices } from '#lib/git/sync.ts';
+	import { toChoose } from '#lib/git/versions.ts';
 	import { savedToFolder, type ProjectSession } from '#lib/project/session.svelte.ts';
 	import SheetDialog from '#lib/ui/SheetDialog.svelte';
 	import { toasts } from '#lib/ui/toasts.svelte.ts';
@@ -15,23 +16,16 @@
 	let { session }: { session: ProjectSession } = $props();
 
 	const pending = $derived(session.folderPending);
-	// A new question resets the choices: the combined version where there is one. (Not a
-	// writable $derived: the person's choices are set inside it, so it must be deep state.)
-	// eslint-disable-next-line svelte/prefer-writable-derived
-	let choices = $state<Record<string, Resolution>>({});
+	// What is asked anew is chosen anew. (Not a writable $derived: the choices are set
+	// inside it, so it must be deep state.)
+	let choices = $state<Choices>({});
 	$effect.pre(() => {
-		choices = Object.fromEntries(
-			(pending?.conflicts ?? [])
-				.filter((c) => c.merged !== null)
-				.map((c) => [c.path, 'merged' as const])
-		);
+		if (pending) choices = {};
 	});
 
 	const count = $derived(pending?.conflicts.length ?? 0);
 	const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
-	const unresolved = $derived(
-		pending ? pending.conflicts.filter((c) => !choices[c.path]).length : 0
-	);
+	const unresolved = $derived(pending ? openQuestions(pending.conflicts, choices) : 0);
 	const broughtIn = $derived(pending ? Object.keys(pending.updates).length : 0);
 
 	async function finish() {
@@ -44,8 +38,9 @@
 
 <SheetDialog
 	open={!!pending}
-	title="{files(count)} changed in the folder too"
+	title="{toChoose(pending?.conflicts ?? [])} changed in the folder too"
 	closeLabel="Not now"
+	size="lg"
 	testid="folder-conflicts"
 	oncancel={() => session.cancelFolderSave()}
 >
@@ -53,9 +48,9 @@
 	{#if pending}
 		<div class="message">
 			<p class="muted">
-				{count === 1 ? 'It was' : 'They were'} changed outside Tessera since you opened or last saved
-				{count === 1 ? 'it' : 'them'}. Choose which version to keep for each. Nothing is saved until
-				you finish.
+				{count === 1 ? 'The file was' : `${files(count)} were`} changed outside Tessera since you opened
+				or last saved {count === 1 ? 'it' : 'them'}. Choose which version to keep. Nothing is saved
+				until you finish.
 				{#if broughtIn}{files(broughtIn)} changed only in the folder will be brought in.{/if}
 			</p>
 			<ConflictChoices
@@ -63,6 +58,7 @@
 				bind:choices
 				where={{
 					take: 'Take the folder’s',
+					takeAll: 'Take all of the folder’s',
 					deleted: 'deleted in the folder',
 					theirs: 'The folder’s',
 					only: 'only in the folder'

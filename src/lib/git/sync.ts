@@ -6,8 +6,9 @@
  * - *local*: the files now, in this browser;
  * - *remote*: the files at the branch's latest commit on the host.
  */
-import { isProjectFile } from '#lib/project/sources.ts';
+import { isModelFile, isProjectFile } from '#lib/project/sources.ts';
 import { merge3 } from './diff.ts';
+import { mergeElements, mergedText, type ElementMerge, type Side } from './elementMerge.ts';
 import type { FileChange, GitRecord, TreeEntry } from './types.ts';
 
 export type BaseFiles = GitRecord['files'];
@@ -76,6 +77,7 @@ export function remoteChanged(base: BaseFiles, remote: Record<string, string>): 
 		.sort();
 }
 
+/** A file changed on both sides, with something to ask: the elements both changed, or which file to keep. */
 export interface Conflict {
 	path: string;
 	base: string | null;
@@ -83,16 +85,55 @@ export interface Conflict {
 	mine: string | null;
 	/** The host's version (null: deleted there). */
 	theirs: string | null;
-	/** Both sets of changes combined, when they touch different lines. */
-	merged: string | null;
+	/** Both sets of changes combined, but for the elements both changed; null: one file or the other. */
+	elements: ElementMerge | null;
 }
 
-export type Resolution = 'mine' | 'theirs' | 'merged';
+/** What to keep, by question (`questionsOf`). */
+export type Choices = Record<string, Side>;
+
+/** The questions a conflict asks: one for each element both sides changed, or one for the file. */
+export function questionsOf({ path, elements }: Conflict): string[] {
+	return elements ? elements.conflicts.map((c) => questionOf(path, c.id)) : [path];
+}
+export const questionOf = (path: string, element: string) => `${path}#${element}`;
+
+/** How many questions are still open. */
+export function openQuestions(conflicts: Conflict[], choices: Choices): number {
+	return conflicts.flatMap(questionsOf).filter((q) => !choices[q]).length;
+}
+
+/** The file as chosen (null: deleted); what is not chosen stays as it is here. */
+export function settled(conflict: Conflict, choices: Choices): string | null {
+	const { path, elements, mine, theirs } = conflict;
+	if (elements) return mergedText(elements, (id) => choices[questionOf(path, id)]);
+	return choices[path] === 'theirs' ? theirs : mine;
+}
+
+/**
+ * A file changed on both sides, differently: the two sets of changes
+ * combined, element by element in a model and line by line in other texts,
+ * or what is left to ask.
+ */
+export function combine(
+	path: string,
+	base: string | null,
+	mine: string | null,
+	theirs: string | null
+): string | Conflict {
+	const conflict = { path, base, mine, theirs, elements: null };
+	if (base === null || mine === null || theirs === null) return conflict;
+	const elements = isModelFile(path) ? mergeElements(base, mine, theirs) : null;
+	if (!elements) return merge3(base, mine, theirs) ?? conflict;
+	return elements.conflicts.length ? { ...conflict, elements } : mergedText(elements);
+}
 
 export interface PullPlan {
 	/** Files that only changed remotely: taken as they are there (null: deleted there). */
 	updates: Record<string, string | null>;
-	/** Files changed both here and there, differently. */
+	/** Files changed both here and there, whose changes combine: as they were here, and combined. */
+	combined: Record<string, { mine: string; text: string }>;
+	/** Files changed both here and there, with something to ask. */
 	conflicts: Conflict[];
 	/** The new base: every tracked remote file. */
 	base: BaseFiles;
@@ -115,6 +156,7 @@ export function planPull(
 		nextBase[path] = { sha, text };
 	}
 	const updates: Record<string, string | null> = {};
+	const combined: PullPlan['combined'] = {};
 	const conflicts: Conflict[] = [];
 	const paths = new Set([...Object.keys(base), ...Object.keys(remote)]);
 	for (const path of [...paths].sort()) {
@@ -127,18 +169,18 @@ export function planPull(
 			continue;
 		}
 		if (mine === theirs) continue; // The same change on both sides.
-		const merged =
-			was !== null && mine !== null && theirs !== null ? merge3(was, mine, theirs) : null;
-		conflicts.push({ path, base: was, mine, theirs, merged });
+		const result = combine(path, was, mine, theirs);
+		if (typeof result === 'string') combined[path] = { mine: mine!, text: result };
+		else conflicts.push(result);
 	}
-	return { updates, conflicts, base: nextBase };
+	return { updates, combined, conflicts, base: nextBase };
 }
 
-/** The local files after a pull, with each conflict resolved as chosen (default: keep mine). */
+/** The local files after a pull, with each question answered as chosen (default: keep mine). */
 export function applyPull(
 	local: Record<string, string>,
 	plan: PullPlan,
-	choices: Record<string, Resolution> = {}
+	choices: Choices = {}
 ): Record<string, string> {
 	const files = { ...local };
 	const put = (path: string, text: string | null) => {
@@ -146,12 +188,8 @@ export function applyPull(
 		else files[path] = text;
 	};
 	for (const [path, text] of Object.entries(plan.updates)) put(path, text);
-	for (const conflict of plan.conflicts) {
-		const choice = choices[conflict.path] ?? 'mine';
-		if (choice === 'theirs') put(conflict.path, conflict.theirs);
-		else if (choice === 'merged' && conflict.merged !== null) put(conflict.path, conflict.merged);
-		else put(conflict.path, conflict.mine);
-	}
+	for (const [path, { text }] of Object.entries(plan.combined)) put(path, text);
+	for (const conflict of plan.conflicts) put(conflict.path, settled(conflict, choices));
 	return files;
 }
 

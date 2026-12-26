@@ -3,12 +3,17 @@ import {
 	applyPull,
 	baseAfterCommit,
 	branchName,
+	combine,
 	fileChanges,
 	localChanges,
+	openQuestions,
 	planPull,
+	questionsOf,
 	remoteChanged,
+	settled,
 	trackedEntries,
-	type BaseFiles
+	type BaseFiles,
+	type Conflict
 } from './sync.ts';
 import { defaultMessage } from './connection.svelte.ts';
 
@@ -124,7 +129,11 @@ describe('pull planning', () => {
 				base: 'part def B;\n',
 				mine: 'part def B-mine;\n',
 				theirs: 'part def B-theirs;\n',
-				merged: null
+				elements: expect.objectContaining({
+					conflicts: [
+						expect.objectContaining({ mine: 'part def B-mine;', theirs: 'part def B-theirs;' })
+					]
+				})
 			}
 		]);
 		expect(Object.keys(plan.base).sort()).toEqual([
@@ -139,16 +148,14 @@ describe('pull planning', () => {
 		expect(kept['model/B.sysml']).toBe('part def B-mine;\n');
 		expect(kept['model/C.sysml']).toBeUndefined();
 		expect(kept['model/D.sysml']).toBe('part def D;\n');
-		expect(applyPull(local, plan, { 'model/B.sysml': 'theirs' })['model/B.sysml']).toBe(
-			'part def B-theirs;\n'
-		);
+		const [question] = questionsOf(plan.conflicts[0]!);
+		const taken = applyPull(local, plan, { [question!]: 'theirs' });
+		expect(taken['model/B.sysml']).toBe('part def B-theirs;\n');
 		// After taking theirs, nothing differs from the new base.
-		expect(localChanges(plan.base, applyPull(local, plan, { 'model/B.sysml': 'theirs' }))).toEqual(
-			[]
-		);
+		expect(localChanges(plan.base, taken)).toEqual([]);
 	});
 
-	it('offers a combined version when the changes touch different lines', () => {
+	it('combines the changes of both sides to one file', () => {
 		const remote = {
 			...trackedEntries([]),
 			'model/A.sysml': 'a2',
@@ -161,11 +168,28 @@ describe('pull planning', () => {
 			'model/A.sysml': 'part def A-mine;\npart def A2;\npart def A3;\n'
 		};
 		const plan = planPull(base, local, remote, { 'model/A.sysml': remoteTexts['model/A.sysml'] });
-		expect(plan.conflicts).toHaveLength(1);
-		expect(plan.conflicts[0]!.merged).toBe('part def A-mine;\npart def A2;\npart def A3-theirs;\n');
-		expect(applyPull(local, plan, { 'model/A.sysml': 'merged' })['model/A.sysml']).toBe(
-			plan.conflicts[0]!.merged
-		);
+		const both = 'part def A-mine;\npart def A2;\npart def A3-theirs;\n';
+		expect(plan.conflicts).toEqual([]);
+		expect(plan.combined).toEqual({
+			'model/A.sysml': { mine: local['model/A.sysml'], text: both }
+		});
+		expect(applyPull(local, plan)['model/A.sysml']).toBe(both);
+	});
+
+	it('combines other texts, and models that don’t read as one, line by line', () => {
+		const lines = (a: string, b: string) => `${a}\n\nMiddle {\n\n${b}\n`;
+		for (const path of ['README.md', 'model/Broken.sysml']) {
+			const was = lines('One', 'Two');
+			expect(combine(path, was, lines('Mine', 'Two'), lines('One', 'Theirs'))).toBe(
+				lines('Mine', 'Theirs')
+			);
+			// The same line: one file or the other.
+			const conflict = combine(path, was, lines('Mine', 'Two'), lines('Theirs', 'Two')) as Conflict;
+			expect(conflict.elements).toBeNull();
+			expect(questionsOf(conflict)).toEqual([path]);
+			expect(openQuestions([conflict], {})).toBe(1);
+			expect(settled(conflict, { [path]: 'theirs' })).toBe(lines('Theirs', 'Two'));
+		}
 	});
 
 	it('treats the same change on both sides, and a delete of an untouched file, as no conflict', () => {

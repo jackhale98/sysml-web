@@ -8,11 +8,11 @@
  * - *disk*: the folder's files now, read just before saving.
  *
  * A file changed only here is written; one changed only in the folder is
- * brought into the project; one changed on both sides, differently, waits
- * for the person to choose (as "Get latest" does with GitHub).
+ * brought into the project; one changed on both sides gets both sets of
+ * changes, and waits for the person to choose where both changed the same
+ * element (as "Get latest" does with GitHub).
  */
-import { merge3 } from '#lib/git/diff.ts';
-import type { Conflict, Resolution } from '#lib/git/sync.ts';
+import { combine, openQuestions, settled, type Choices, type Conflict } from '#lib/git/sync.ts';
 
 /** The project's info: written only when the folder has none, never compared. */
 const INFO = '.project.json';
@@ -24,7 +24,9 @@ export interface FolderPlan {
 	remove: string[];
 	/** Files changed only in the folder: brought into the project as they are there (null: deleted there). */
 	updates: Record<string, string | null>;
-	/** Files changed both here and in the folder, differently (`theirs`: the folder's). */
+	/** Files changed both here and in the folder, whose changes combine: the text for both. */
+	combined: Record<string, string>;
+	/** Files changed both here and in the folder, with something to ask (`theirs`: the folder's). */
 	conflicts: Conflict[];
 	/** Files already the same here and in the folder (null: in neither). */
 	same: Record<string, string | null>;
@@ -40,7 +42,14 @@ export function planFolderSave(
 	disk: Record<string, string>,
 	unknown: Iterable<string> = []
 ): FolderPlan {
-	const plan: FolderPlan = { write: {}, remove: [], updates: {}, conflicts: [], same: {} };
+	const plan: FolderPlan = {
+		write: {},
+		remove: [],
+		updates: {},
+		combined: {},
+		conflicts: [],
+		same: {}
+	};
 	const unsure = new Set(unknown);
 	const paths = new Set([...Object.keys(known), ...Object.keys(local), ...Object.keys(disk)]);
 	paths.delete(INFO);
@@ -53,14 +62,11 @@ export function planFolderSave(
 			if (mine === null) plan.remove.push(path);
 			else plan.write[path] = mine;
 		} else if (mine === was) plan.updates[path] = theirs;
-		else
-			plan.conflicts.push({
-				path,
-				base: was,
-				mine,
-				theirs,
-				merged: was !== null && mine !== null && theirs !== null ? merge3(was, mine, theirs) : null
-			});
+		else {
+			const result = combine(path, was, mine, theirs);
+			if (typeof result === 'string') plan.combined[path] = result;
+			else plan.conflicts.push(result);
+		}
 	}
 	return plan;
 }
@@ -87,29 +93,25 @@ export interface FolderSave {
 
 /**
  * The plan with each conflict settled as chosen: keep mine (write it, or
- * take the file out of the folder), take the folder's, or combine both
- * (into the folder and the project). A conflict not chosen is left as it
- * is on both sides.
+ * take the file out of the folder) or take the folder's. Changes combined
+ * go into the folder and the project. A file with a question left open is
+ * left as it is on both sides.
  */
-export function settleFolderSave(
-	plan: FolderPlan,
-	choices: Record<string, Resolution> = {}
-): FolderSave {
+export function settleFolderSave(plan: FolderPlan, choices: Choices = {}): FolderSave {
 	const save: FolderSave = {
-		write: { ...plan.write },
+		write: { ...plan.write, ...plan.combined },
 		remove: [...plan.remove],
-		take: { ...plan.updates }
+		take: { ...plan.updates, ...plan.combined }
 	};
 	for (const conflict of plan.conflicts) {
-		const choice = choices[conflict.path];
-		if (choice === 'mine') {
-			if (conflict.mine === null) save.remove.push(conflict.path);
-			else save.write[conflict.path] = conflict.mine;
-		} else if (choice === 'theirs') save.take[conflict.path] = conflict.theirs;
-		else if (choice === 'merged' && conflict.merged !== null) {
-			save.write[conflict.path] = conflict.merged;
-			save.take[conflict.path] = conflict.merged;
+		if (openQuestions([conflict], choices)) continue;
+		const { path, mine, theirs } = conflict;
+		const text = settled(conflict, choices);
+		if (text !== theirs) {
+			if (text === null) save.remove.push(path);
+			else save.write[path] = text;
 		}
+		if (text !== mine) save.take[path] = text;
 	}
 	return save;
 }

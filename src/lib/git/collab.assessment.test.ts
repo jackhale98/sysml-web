@@ -10,6 +10,7 @@ import type { Engine } from '#lib/engine/client.ts';
 import type { StoredProject } from '#lib/project/store.ts';
 import { GitError } from './errors.ts';
 import { GitHubProvider } from './github.ts';
+import { questionsOf } from './sync.ts';
 import type { CommitRequest, GitProvider, GitRecord, RepoRef, TreeEntry } from './types.ts';
 
 const stored = new Map<string, StoredProject>();
@@ -161,13 +162,16 @@ describe('two people saving to one branch', () => {
 		expect(bob.git.changes.map((c) => c.path)).toEqual(['A.sysml', 'B.sysml']);
 		expect(repo.commits.get(repo.head)!['A.sysml']).not.toContain('rpm');
 
-		// Get latest: both changed A.sysml, on different lines, so a combined version is offered.
-		expect(await bob.git.pull(engine)).toBe('conflicts');
-		const [conflict] = bob.git.pending!.conflicts;
-		expect(conflict!.path).toBe('A.sysml');
-		expect(conflict!.merged).toContain('attribute mass');
-		expect(conflict!.merged).toContain('attribute rpm');
-		await bob.git.resolve({ 'A.sysml': 'merged' }, engine);
+		// Get latest: both changed A.sysml, but different elements of it, so nothing is asked.
+		expect(await bob.git.pull(engine)).toBe('updated');
+		expect(bob.git.pending).toBeNull();
+		expect(bob.git.combined).toEqual(['A.sysml']);
+		expect(bob.workspace.files['A.sysml']).toBe(
+			A.replace('part def Frame;', 'part def Frame { attribute mass; }').replace(
+				'part def Rotor;',
+				'part def Rotor { attribute rpm; }'
+			)
+		);
 		await bob.git.save('Rotor speed');
 		const head = repo.commits.get(repo.head)!;
 		expect(head['A.sysml']).toContain('attribute mass');
@@ -175,7 +179,7 @@ describe('two people saving to one branch', () => {
 		expect(head['B.sysml']).toContain('Battery');
 	});
 
-	it('asks when both changed the same element (the same line), offering no automatic merge', async () => {
+	it('asks when both changed the same element, about that one only', async () => {
 		const repo = new Repo({ 'A.sysml': A });
 		const ann = await person('ann', repo);
 		const bob = await person('bob', repo);
@@ -184,11 +188,24 @@ describe('two people saving to one branch', () => {
 			A.replace('part def Arm;', 'part def Arm { attribute length; }')
 		);
 		await ann.git.save('Arm length');
-		bob.workspace.setText('A.sysml', A.replace('part def Arm;', 'part def Boom;'));
+		const bobs = A.replace('part def Arm;', 'part def Boom;').replace(
+			'part def Rotor;',
+			'part def Rotor { attribute rpm; }'
+		);
+		bob.workspace.setText('A.sysml', bobs);
 		expect(await bob.git.pull(engine)).toBe('conflicts');
-		expect(bob.git.pending!.conflicts).toMatchObject([{ path: 'A.sysml', merged: null }]);
+		const [conflict] = bob.git.pending!.conflicts;
+		expect(conflict!.elements!.conflicts).toMatchObject([
+			{ what: 'part def Arm', mine: 'part def Boom;', theirs: 'part def Arm { attribute length; }' }
+		]);
 		// Nothing changes until the person chooses.
-		expect(bob.workspace.files['A.sysml']).toContain('part def Boom;');
+		expect(bob.workspace.files['A.sysml']).toBe(bobs);
+		const [question] = questionsOf(conflict!);
+		await bob.git.resolve({ [question!]: 'theirs' }, engine);
+		expect(bob.workspace.files['A.sysml']).toBe(
+			bobs.replace('part def Boom;', 'part def Arm { attribute length; }')
+		);
+		expect(bob.git.combined).toEqual(['A.sysml']);
 	});
 
 	it('flags a file renamed here and changed there (seen as deleted here)', async () => {
@@ -254,7 +271,33 @@ describe('two people saving to one branch', () => {
 		expect(bob.workspace.files['B.sysml']).toContain('Charger');
 		// Planned again, the pull brings theirs in around it.
 		expect(await bob.git.pull(engine)).toBe('conflicts');
-		expect(bob.git.pending!.conflicts.map((c) => c.path).sort()).toEqual(['A.sysml', 'B.sysml']);
+		expect(bob.git.pending!.conflicts.map((c) => c.path)).toEqual(['A.sysml']);
+		expect(bob.git.pending!.combined['B.sysml']!.text).toBe(
+			'package B {\n    part def Charger;\n    part def Battery;\n}\n'
+		);
+	});
+
+	it('keeps an edit made, while a pull waits, to a file whose changes combine', async () => {
+		const repo = new Repo({ 'A.sysml': A, 'B.sysml': A.replace('A', 'B') });
+		const ann = await person('ann', repo);
+		const bob = await person('bob', repo);
+		const longer = (text: string) =>
+			text.replace('part def Arm;', 'part def Arm { attribute length; }');
+		ann.workspace.setText('A.sysml', longer(repo.commits.get('c1')!['A.sysml']!));
+		ann.workspace.setText('B.sysml', longer(repo.commits.get('c1')!['B.sysml']!));
+		await ann.git.save('Arm length');
+
+		const mine = A.replace('A', 'B').replace(
+			'part def Rotor;',
+			'part def Rotor { attribute rpm; }'
+		);
+		bob.workspace.setText('A.sysml', A.replace('part def Arm;', 'part def Boom;'));
+		bob.workspace.setText('B.sysml', mine);
+		expect(await bob.git.pull(engine)).toBe('conflicts');
+		const later = mine.replace('part def Frame;', 'part def Frame { attribute mass; }');
+		bob.workspace.setText('B.sysml', later);
+		await expect(bob.git.resolve({}, engine)).rejects.toThrow(/Get latest again/);
+		expect(bob.workspace.files['B.sysml']).toBe(later);
 	});
 });
 

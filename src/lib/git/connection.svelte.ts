@@ -18,9 +18,9 @@ import {
 	planPull,
 	remoteChanged,
 	trackedEntries,
+	type Choices,
 	type LocalChange,
-	type PullPlan,
-	type Resolution
+	type PullPlan
 } from './sync.ts';
 import type { GitProvider, GitRecord, Head, Progress, PullRequest, RepoRef } from './types.ts';
 
@@ -36,11 +36,20 @@ export interface RemoteStatus {
 
 export type PullOutcome = 'up-to-date' | 'updated' | 'conflicts';
 
+/** Said after "Get latest", with the files both sides had changed. */
+export function gotLatest(combined: string[]): string {
+	if (!combined.length) return 'Got the latest version from GitHub.';
+	const files = combined.length === 1 ? combined[0]!.split('/').pop() : `${combined.length} files`;
+	return `Got the latest version from GitHub and combined it with your changes to ${files}.`;
+}
+
 export class GitConnection {
 	busy = $state<GitBusy | null>(null);
 	remote = $state.raw<RemoteStatus | null>(null);
-	/** A pull waiting for the person to decide about conflicting files. */
+	/** A pull waiting for the person to decide about what both sides changed. */
 	pending = $state.raw<(PullPlan & { head: Head }) | null>(null);
+	/** Files the latest pull combined both sides' changes in. */
+	combined = $state.raw<string[]>([]);
 
 	constructor(
 		private session: ProjectSession,
@@ -178,13 +187,15 @@ export class GitConnection {
 
 	/**
 	 * Bring in the branch's latest version ("Get latest"). Files changed only
-	 * there are updated; files changed on both sides wait in `pending` for
-	 * the person to choose, and nothing is overwritten meanwhile.
+	 * there are updated, and files changed on both sides get both sets of
+	 * changes. Where both changed the same element, everything waits in
+	 * `pending` for the person to choose, and nothing is written meanwhile.
 	 */
 	pull(engine: Engine, progress?: Progress): Promise<PullOutcome> {
 		return this.run('pulling', async () => {
 			const { git, ref } = this.require();
 			const provider = this.provider();
+			this.combined = [];
 			const head = await provider.head(ref, git.branch);
 			if (head.commit === git.base) {
 				this.remote = { head: head.commit, behind: 0, checkedAt: Date.now() };
@@ -208,8 +219,8 @@ export class GitConnection {
 		});
 	}
 
-	/** Finish a pull that had conflicts, with the person's choice for each file. */
-	resolve(choices: Record<string, Resolution>, engine: Engine): Promise<void> {
+	/** Finish a pull that had something to ask, with the person's choices. */
+	resolve(choices: Choices, engine: Engine): Promise<void> {
 		return this.run('pulling', async () => {
 			const plan = this.pending;
 			if (!plan) return;
@@ -234,6 +245,7 @@ export class GitConnection {
 		const base = this.record?.files ?? {};
 		return (
 			Object.keys(plan.updates).every((path) => now(path) === (base[path]?.text ?? null)) &&
+			Object.entries(plan.combined).every(([path, { mine }]) => now(path) === mine) &&
 			plan.conflicts.every((c) => now(c.path) === c.mine)
 		);
 	}
@@ -242,11 +254,7 @@ export class GitConnection {
 		this.pending = null;
 	}
 
-	private async finish(
-		plan: PullPlan & { head: Head },
-		choices: Record<string, Resolution>,
-		engine: Engine
-	) {
+	private async finish(plan: PullPlan & { head: Head }, choices: Choices, engine: Engine) {
 		const { git } = this.require();
 		const files = applyPull(this.workspace.files, plan, choices);
 		await this.replaceFiles(files, engine);
@@ -257,6 +265,10 @@ export class GitConnection {
 			files: plan.base,
 			syncedAt: timestamp()
 		});
+		this.combined = [
+			...Object.keys(plan.combined),
+			...plan.conflicts.filter((c) => c.elements).map((c) => c.path)
+		];
 		this.remote = { head: plan.head.commit, behind: 0, checkedAt: Date.now() };
 	}
 

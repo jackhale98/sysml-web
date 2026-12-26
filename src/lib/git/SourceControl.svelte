@@ -30,7 +30,7 @@
 	import Baselines from './Baselines.svelte';
 	import ConflictChoices from './ConflictChoices.svelte';
 	import ConnectGitHub from './ConnectGitHub.svelte';
-	import { defaultMessage } from './connection.svelte.ts';
+	import { defaultMessage, gotLatest } from './connection.svelte.ts';
 	import { diffStats, lineDiff } from './diff.ts';
 	import DiffView from './DiffView.svelte';
 	import { GitError, messageOf } from './errors.ts';
@@ -42,7 +42,8 @@
 		SIGN_IN,
 		signInWithGitHub
 	} from './signin.ts';
-	import { branchName, type Resolution } from './sync.ts';
+	import { branchName, openQuestions, type Choices } from './sync.ts';
+	import { toChoose } from './versions.ts';
 	import ChangeSummary from '#lib/review/ChangeSummary.svelte';
 	import { knowBlobs, modelFilesAt } from '#lib/review/remote.ts';
 	import {
@@ -52,7 +53,7 @@
 		type ReviewSummary
 	} from '#lib/review/summary.ts';
 	import type { Baseline } from '#lib/project/baselines.ts';
-	import { isModelFile } from '#lib/project/workspace.svelte.ts';
+	import { isModelFile } from '#lib/project/sources.ts';
 	import type { BranchSummary, Progress, RepoChoice } from './types.ts';
 
 	let {
@@ -106,7 +107,7 @@
 	let prBody = $state('');
 	let prInto = $state('');
 	let branches = $state.raw<BranchSummary[] | null>(null);
-	let choices = $state<Record<string, Resolution>>({});
+	let choices = $state<Choices>({});
 	let progress = $state<{ done: number; total: number } | null>(null);
 
 	const pending = $derived(git.pending);
@@ -114,10 +115,10 @@
 	const working = $derived(!!busy && busy !== 'checking');
 	const onDefault = $derived(!!record && record.branch === record.defaultBranch);
 	const newBranch = $derived(branchName(branchInput));
-	const unresolved = $derived(
-		pending ? pending.conflicts.filter((c) => !choices[c.path]).length : 0
+	const unresolved = $derived(pending ? openQuestions(pending.conflicts, choices) : 0);
+	const updatedCount = $derived(
+		pending ? Object.keys({ ...pending.updates, ...pending.combined }).length : 0
 	);
-	const updatedCount = $derived(pending ? Object.keys(pending.updates).length : 0);
 	const pr = $derived(
 		record?.pullRequest && record.pullRequest.branch === record.branch ? record.pullRequest : null
 	);
@@ -212,18 +213,14 @@
 			const outcome = await git.pull(engine, (done, total) => (progress = { done, total }));
 			progress = null;
 			if (outcome === 'conflicts') {
-				choices = Object.fromEntries(
-					(git.pending?.conflicts ?? [])
-						.filter((c) => c.merged !== null)
-						.map((c) => [c.path, 'merged' as const])
-				);
+				choices = {};
 				expanded = null;
 			} else
 				notice = {
 					text:
 						outcome === 'up-to-date'
 							? 'You already have the latest version.'
-							: 'Got the latest version from GitHub.'
+							: gotLatest(git.combined)
 				};
 		});
 
@@ -354,7 +351,7 @@
 <!-- A backdrop click closes it; so does Escape. -->
 <dialog
 	bind:this={dialog}
-	class="sheet"
+	class={['sheet', { wide: pending }]}
 	aria-labelledby="{uid}-title"
 	{onclose}
 	onclick={onbackdrop}
@@ -523,11 +520,10 @@
 				<section class="conflicts" aria-labelledby="{uid}-conflicts">
 					<h3 id="{uid}-conflicts">
 						<CircleAlert size={18} aria-hidden="true" />
-						You and GitHub both changed {pending.conflicts.length}
-						{pending.conflicts.length === 1 ? 'file' : 'files'}
+						You and GitHub both changed {toChoose(pending.conflicts)}
 					</h3>
 					<p class="muted">
-						Choose which version to keep for each. Nothing is overwritten until you finish.
+						Choose which version to keep. Nothing is overwritten until you finish.
 						{#if updatedCount}{updatedCount} other {updatedCount === 1 ? 'file' : 'files'} will be updated
 							from GitHub.{/if}
 					</p>
@@ -536,12 +532,17 @@
 						bind:choices
 						where={{
 							take: "Take GitHub's",
+							takeAll: "Take all of GitHub's",
 							deleted: 'deleted on GitHub',
 							theirs: "GitHub's",
 							only: 'only on GitHub'
 						}}
+						level={4}
 					/>
 					<div class="actions">
+						<p class="muted small" role="status">
+							{#if unresolved}{unresolved} still to choose{/if}
+						</p>
 						<button type="button" onclick={() => git.cancelPull()} disabled={working}>
 							Not now
 						</button>
@@ -559,9 +560,6 @@
 							Finish getting latest
 						</button>
 					</div>
-					{#if unresolved}<p class="muted small">
-							{unresolved} still to choose.
-						</p>{/if}
 				</section>
 			{:else}
 				{#if git.behind > 0}
@@ -878,6 +876,10 @@
 		background: var(--bg);
 		color: var(--text);
 		box-shadow: var(--shadow-lg);
+	}
+	/* Room for the two versions of an element side by side. */
+	.sheet.wide {
+		width: min(56rem, 100vw);
 	}
 	.sheet[open] {
 		display: flex;
@@ -1431,10 +1433,19 @@
 	.conflicts {
 		display: grid;
 		gap: var(--space-3);
-		padding: var(--space-4);
-		border: 1px solid color-mix(in oklab, var(--warn) 50%, var(--border));
-		border-radius: var(--radius-lg);
-		background: color-mix(in oklab, var(--warn-weak) 60%, var(--surface));
+	}
+	/* In sight however long the list is. */
+	.conflicts .actions {
+		position: sticky;
+		bottom: calc(-1 * var(--space-6));
+		align-items: center;
+		margin: 0 calc(-1 * var(--space-5));
+		padding: var(--space-3) var(--space-5);
+		border-top: 1px solid var(--border);
+		background: var(--surface);
+	}
+	.conflicts .actions .muted {
+		flex: 1;
 	}
 	.conflicts h3 :global(svg) {
 		color: var(--warn);
@@ -1464,7 +1475,8 @@
 		}
 	}
 	@media (max-width: 760px) {
-		.sheet {
+		.sheet,
+		.sheet.wide {
 			width: 100vw;
 			border: 0;
 		}

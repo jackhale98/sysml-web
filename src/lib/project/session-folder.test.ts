@@ -7,6 +7,7 @@
  * changed on both sides, the person chooses for each.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { questionsOf } from '#lib/git/sync.ts';
 import type { StoredProject } from './store.ts';
 
 const stored = new Map<string, StoredProject>();
@@ -248,9 +249,20 @@ async function onDisk(root: MockDirectory, path: string, text: string | null) {
 }
 
 const A = 'package A {\n    part a1;\n    part a2;\n    part a3;\n    part a4;\n}\n';
-const A_HERE = A.replace('part a1;', 'part a1here;');
-const A_THERE = A.replace('part a4;', 'part a4there;');
-const A_BOTH = A.replace('part a1;', 'part a1here;').replace('part a4;', 'part a4there;');
+const A_HERE = A.replace('part a1;', 'part a1 : Here;');
+const A_THERE = A.replace('part a1;', 'part a1 : There;');
+/** Another element than `A_HERE` changes. */
+const A_ELSEWHERE = A.replace('part a2;', 'part a2 : There;');
+const A_LATER = A_HERE.replace('part a2;', 'part a2 : Here;');
+
+/** The answer to what is asked about `model/A.sysml`. */
+const choose = (session: InstanceType<typeof ProjectSession>, side: 'mine' | 'theirs') =>
+	Object.fromEntries(
+		session
+			.folderPending!.conflicts.filter((c) => c.path === 'model/A.sysml')
+			.flatMap(questionsOf)
+			.map((q) => [q, side])
+	);
 
 describe('files changed in the folder meanwhile', () => {
 	it('asks about a file changed on both sides, and writes nothing until the person chooses', async () => {
@@ -266,7 +278,17 @@ describe('files changed in the folder meanwhile', () => {
 
 		expect(await session.saveToFolder()).toBe(FOLDER_CONFLICTS);
 		expect(session.folderPending?.conflicts).toEqual([
-			{ path: 'model/A.sysml', base: A, mine: A_HERE, theirs: A_THERE, merged: A_BOTH }
+			{
+				path: 'model/A.sysml',
+				base: A,
+				mine: A_HERE,
+				theirs: A_THERE,
+				elements: expect.objectContaining({
+					conflicts: [
+						expect.objectContaining({ mine: 'part a1 : Here;', theirs: 'part a1 : There;' })
+					]
+				})
+			}
 		]);
 		// Nothing written, not even the file only changed here; both still count as unsaved.
 		expect(root.list()['model/A.sysml']).toBe(A_THERE);
@@ -280,7 +302,7 @@ describe('files changed in the folder meanwhile', () => {
 		workspace.setText('model/A.sysml', A_HERE);
 		session.changed();
 		await session.saveToFolder();
-		expect(await session.resolveFolder({ 'model/A.sysml': 'mine' })).toBeNull();
+		expect(await session.resolveFolder(choose(session, 'mine'))).toBeNull();
 		expect(root.list()['model/A.sysml']).toBe(A_HERE);
 		expect(workspace.files['model/A.sysml']).toBe(A_HERE);
 		expect(session.folderPending).toBeNull();
@@ -293,7 +315,7 @@ describe('files changed in the folder meanwhile', () => {
 		workspace.setText('model/A.sysml', A_HERE);
 		session.changed();
 		await session.saveToFolder();
-		expect(await session.resolveFolder({ 'model/A.sysml': 'theirs' })).toBeNull();
+		expect(await session.resolveFolder(choose(session, 'theirs'))).toBeNull();
 		expect(root.list()['model/A.sysml']).toBe(A_THERE);
 		expect(workspace.files['model/A.sysml']).toBe(A_THERE);
 		expect(session.unsavedToFolder).toEqual([]);
@@ -305,25 +327,17 @@ describe('files changed in the folder meanwhile', () => {
 		expect(session.unsavedToFolder).toEqual(['model/A.sysml']);
 	});
 
-	it('combines both when chosen and the changes touch different lines', async () => {
+	it('combines both without asking when they changed different elements', async () => {
 		const { root, workspace, session } = await folderProject({ 'model/A.sysml': A });
-		await onDisk(root, 'model/A.sysml', A_THERE);
+		await onDisk(root, 'model/A.sysml', A_ELSEWHERE);
 		workspace.setText('model/A.sysml', A_HERE);
 		session.changed();
-		await session.saveToFolder();
-		expect(await session.resolveFolder({ 'model/A.sysml': 'merged' })).toBeNull();
-		expect(root.list()['model/A.sysml']).toBe(A_BOTH);
-		expect(workspace.files['model/A.sysml']).toBe(A_BOTH);
+		expect(await session.saveToFolder()).toBeNull();
+		const both = A_ELSEWHERE.replace('part a1;', 'part a1 : Here;');
+		expect(root.list()['model/A.sysml']).toBe(both);
+		expect(workspace.files['model/A.sysml']).toBe(both);
+		expect(session.broughtIn).toEqual(['model/A.sysml']);
 		expect(session.unsavedToFolder).toEqual([]);
-	});
-
-	it('offers no combined version when both changed the same line', async () => {
-		const { root, workspace, session } = await folderProject({ 'model/A.sysml': A });
-		await onDisk(root, 'model/A.sysml', A.replace('part a1;', 'part a1there;'));
-		workspace.setText('model/A.sysml', A_HERE);
-		session.changed();
-		await session.saveToFolder();
-		expect(session.folderPending?.conflicts[0]?.merged).toBeNull();
 	});
 
 	it('leaves both sides as they are on "Not now"', async () => {
@@ -349,7 +363,7 @@ describe('files changed in the folder meanwhile', () => {
 		await session.saveToFolder();
 		workspace.setText('model/A.sysml', A_HERE + '\n');
 		session.changed();
-		expect(await session.resolveFolder({ 'model/A.sysml': 'mine' })).toMatch(
+		expect(await session.resolveFolder(choose(session, 'mine'))).toMatch(
 			/changed since you chose Save to folder, so nothing was saved/
 		);
 		expect(root.list()['model/A.sysml']).toBe(A_THERE);
@@ -358,7 +372,7 @@ describe('files changed in the folder meanwhile', () => {
 		// The same when the folder's copy changed again meanwhile.
 		await session.saveToFolder();
 		await onDisk(root, 'model/A.sysml', A_THERE + '\n');
-		expect(await session.resolveFolder({ 'model/A.sysml': 'mine' })).toMatch(/nothing was saved/);
+		expect(await session.resolveFolder(choose(session, 'mine'))).toMatch(/nothing was saved/);
 		expect(root.list()['model/A.sysml']).toBe(A_THERE + '\n');
 	});
 
@@ -375,7 +389,7 @@ describe('files changed in the folder meanwhile', () => {
 		workspace.setText('model/C.sysml', 'package C {\n    part c;\n}\n');
 		session.changed();
 		await session.saveToFolder();
-		expect(await session.resolveFolder({ 'model/A.sysml': 'mine' })).toBeNull();
+		expect(await session.resolveFolder(choose(session, 'mine'))).toBeNull();
 		expect(root.list()).toMatchObject({
 			'model/A.sysml': A_HERE,
 			'model/B.sysml': A_THERE.replace('A', 'B'),
@@ -396,7 +410,7 @@ describe('files changed in the folder meanwhile', () => {
 				base: null,
 				mine: 'package New {\n    part mine;\n}\n',
 				theirs: 'package New {\n    part theirs;\n}\n',
-				merged: null
+				elements: null
 			}
 		]);
 		expect(root.list()['model/New.sysml']).toBe('package New {\n    part theirs;\n}\n');
@@ -414,9 +428,9 @@ describe('files changed in the folder meanwhile', () => {
 		session.changed();
 		await session.saveToFolder();
 		expect(session.folderPending?.conflicts).toEqual([
-			{ path: 'model/A.sysml', base: A, mine: A_HERE, theirs: null, merged: null }
+			{ path: 'model/A.sysml', base: A, mine: A_HERE, theirs: null, elements: null }
 		]);
-		expect(await session.resolveFolder({ 'model/A.sysml': 'mine' })).toBeNull();
+		expect(await session.resolveFolder(choose(session, 'mine'))).toBeNull();
 		expect(root.list()['model/A.sysml']).toBe(A_HERE);
 	});
 
@@ -429,7 +443,7 @@ describe('files changed in the folder meanwhile', () => {
 		workspace.setText('model/A.sysml', A_HERE);
 		session.changed();
 		await session.saveToFolder();
-		expect(await session.resolveFolder({ 'model/A.sysml': 'theirs' })).toBeNull();
+		expect(await session.resolveFolder(choose(session, 'theirs'))).toBeNull();
 		expect('model/A.sysml' in workspace.files).toBe(false);
 		expect(root.list()['model/A.sysml']).toBeUndefined();
 		expect(session.unsavedToFolder).toEqual([]);
@@ -447,9 +461,9 @@ describe('files changed in the folder meanwhile', () => {
 			await session.saveToFolder();
 			expect(root.list()['model/A.sysml']).toBe(A_THERE);
 			expect(session.folderPending?.conflicts).toEqual([
-				{ path: 'model/A.sysml', base: A, mine: null, theirs: A_THERE, merged: null }
+				{ path: 'model/A.sysml', base: A, mine: null, theirs: A_THERE, elements: null }
 			]);
-			expect(await session.resolveFolder({ 'model/A.sysml': choice })).toBeNull();
+			expect(await session.resolveFolder(choose(session, choice))).toBeNull();
 			if (choice === 'mine') {
 				expect(root.list()['model/A.sysml']).toBeUndefined();
 				expect('model/A.sysml' in workspace.files).toBe(false);
@@ -510,10 +524,10 @@ describe('files changed in the folder meanwhile', () => {
 		expect(session.broughtIn).toEqual([]);
 		expect(session.unsavedToFolder).toEqual([]);
 		// And a later change of mine is written without asking.
-		workspace.setText('model/A.sysml', A_BOTH);
+		workspace.setText('model/A.sysml', A_LATER);
 		session.changed();
 		expect(await session.saveToFolder()).toBeNull();
-		expect(root.list()['model/A.sysml']).toBe(A_BOTH);
+		expect(root.list()['model/A.sysml']).toBe(A_LATER);
 	});
 
 	it("leaves the folder's .project.json as it is there", async () => {

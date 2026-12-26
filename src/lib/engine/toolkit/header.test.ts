@@ -236,6 +236,11 @@ describe('declaration headers', () => {
 		).toBe('abstract part def\n    A /* a */ :> C ;');
 	});
 
+	it('reads a note of several lines as one', () => {
+		const src = 'part def A //* was:\n    :> Old; */ :> B;';
+		expect(edit(src, 'A', { specializes: ['C'] })).toBe(src.replace('B', 'C'));
+	});
+
 	it('says what a declaration cannot say', () => {
 		expect(fails('part def A;', 'A', { type: 'T' })).toContain(
 			'`type` cannot be set on a `part def`'

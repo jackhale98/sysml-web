@@ -4,7 +4,7 @@
  * exporting it as a `.kpar`.
  */
 import { GitConnection } from '#lib/git/connection.svelte.ts';
-import type { Resolution } from '#lib/git/sync.ts';
+import type { Choices } from '#lib/git/sync.ts';
 import { noteDownloaded } from '#lib/workbench/home/nextSteps.ts';
 import { ProjectBaselines } from './baselines.svelte.ts';
 import { demoProject } from './demo.ts';
@@ -41,7 +41,7 @@ export class ProjectSession {
 	unsavedToFolder = $state.raw<string[]>([]);
 	/** A save to the folder waiting for the person to choose, for files changed in the folder too. */
 	folderPending = $state.raw<FolderPlan | null>(null);
-	/** Files the latest save to the folder brought in from it (changed there, not here). */
+	/** Files the latest save to the folder brought changes in for, from there. */
 	broughtIn = $state.raw<string[]>([]);
 	/** A save to the folder is under way. */
 	savingToFolder = $state(false);
@@ -257,18 +257,18 @@ export class ProjectSession {
 
 	/**
 	 * Write the files changed here back into the opened folder, after reading
-	 * it again: a file changed only in the folder meanwhile is brought into the
-	 * project instead (`broughtIn`), and when files changed on both sides
-	 * nothing is written until the person chooses (`folderPending`,
-	 * `resolveFolder`). Returns what to tell the person when it didn't save.
+	 * it again: what changed in the folder meanwhile is brought into the
+	 * project (`broughtIn`), and when both sides changed the same thing nothing
+	 * is written until the person chooses (`folderPending`, `resolveFolder`).
+	 * Returns what to tell the person when it didn't save.
 	 */
 	saveToFolder(): Promise<string | null> {
 		this.folderPending = null;
 		return this.toFolder(null);
 	}
 
-	/** Finish a save to the folder that stopped for conflicts, with the person's choice for each file. */
-	resolveFolder(choices: Record<string, Resolution>): Promise<string | null> {
+	/** Finish a save to the folder that stopped to ask, with the person's choices. */
+	resolveFolder(choices: Choices): Promise<string | null> {
 		const plan = this.folderPending;
 		if (!plan) return Promise.resolve(null);
 		return this.toFolder({ plan, choices });
@@ -282,7 +282,7 @@ export class ProjectSession {
 	private folderSaving: Promise<string | null> | null = null;
 
 	private toFolder(
-		resolving: { plan: FolderPlan; choices: Record<string, Resolution> } | null
+		resolving: { plan: FolderPlan; choices: Choices } | null
 	): Promise<string | null> {
 		// One at a time: a second Save to folder while one is under way is the same save.
 		if (this.folderSaving) return this.folderSaving;
@@ -295,7 +295,7 @@ export class ProjectSession {
 	}
 
 	private async writeFolder(
-		resolving: { plan: FolderPlan; choices: Record<string, Resolution> } | null
+		resolving: { plan: FolderPlan; choices: Choices } | null
 	): Promise<string | null> {
 		const folder = this.record?.folder;
 		if (!folder) return 'This project was not opened from a folder.';
@@ -331,7 +331,7 @@ export class ProjectSession {
 			if (!taken.includes(path)) delete save.write[path];
 			else if (!(path in save.write)) put(path, save.take[path] ?? null);
 		}
-		this.broughtIn = taken.filter((path) => path in plan.updates);
+		this.broughtIn = taken.filter((path) => path in plan.updates || path in plan.combined);
 		this.folderPending = null;
 		const files = Object.entries(save.write).map(([path, text]) => ({ path, text }));
 		// The project's info, for a folder that has none (one there is left as it is).

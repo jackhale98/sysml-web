@@ -31,7 +31,7 @@
 		footer?: Snippet;
 		dismissible?: boolean;
 		closeLabel?: string;
-		size?: 'sm' | 'md';
+		size?: 'sm' | 'md' | 'lg';
 		/** Escape, the backdrop or the close button. */
 		oncancel?: () => void;
 		testid?: string;
@@ -118,6 +118,9 @@
 	.sheet-dialog.sm {
 		width: min(27rem, calc(100vw - 2rem));
 	}
+	.sheet-dialog.lg {
+		width: min(56rem, calc(100vw - 2rem));
+	}
 	.sheet-dialog[open] {
 		display: flex;
 		animation: pop 180ms var(--ease);
@@ -203,7 +206,8 @@
 	}
 	@media (max-width: 760px) {
 		.sheet-dialog,
-		.sheet-dialog.sm {
+		.sheet-dialog.sm,
+		.sheet-dialog.lg {
 			inset: auto 0 0 0;
 			width: 100%;
 			max-height: calc(100dvh - env(safe-area-inset-top) - 2.5rem);

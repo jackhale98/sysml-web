@@ -65,8 +65,10 @@ export function tokenize(text: string, from = 0, to = text.length): Token[] {
 			i++;
 			continue;
 		}
-		if (c === '/' && text[i + 1] === '*') {
-			const close = text.indexOf('*/', i + 2);
+		// `/* … */`, and the note `//* … */`, which can also run over several lines.
+		const block = c === '/' && (text[i + 1] === '*' ? 2 : text.startsWith('//*', i) ? 3 : 0);
+		if (block) {
+			const close = text.indexOf('*/', i + block);
 			push('comment', close < 0 ? to : close + 2);
 			continue;
 		}

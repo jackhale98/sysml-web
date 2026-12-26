@@ -32,6 +32,7 @@ import { importsAt, isImported } from './imports';
 import { inLineBreaksOf } from './lineBreaks';
 import { requirementIdProblems } from './requirementIds';
 import { satisfyProblems, subjectFirstProblems } from './requirementChecks';
+import { isModelFile } from './sources';
 import { revertChanges } from './revert';
 import {
 	buildTree,
@@ -82,11 +83,6 @@ export type Change = EditResult['changes'][number];
 /** An open editor that can apply engine changes to its document. */
 export interface EditorHandle {
 	apply(changes: Change[]): void;
-}
-
-/** Files the engine analyses. */
-export function isModelFile(path: string): boolean {
-	return path.endsWith('.sysml') || path.endsWith('.kerml');
 }
 
 /** Folders whose packages are libraries rather than the user's model. */

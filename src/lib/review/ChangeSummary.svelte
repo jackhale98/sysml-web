@@ -7,7 +7,7 @@
 	 */
 	import { GitCompareArrows, LoaderCircle } from '@lucide/svelte';
 	import type { Engine } from '#lib/engine/client.ts';
-	import { isModelFile } from '#lib/project/workspace.svelte.ts';
+	import { isModelFile } from '#lib/project/sources.ts';
 	import { summarize, type ReviewItem, type ReviewSummary } from './summary.ts';
 
 	let {

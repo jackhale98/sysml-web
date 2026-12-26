@@ -29,6 +29,7 @@
 	} from '@lucide/svelte';
 	import type { Engine } from '#lib/engine/client.ts';
 	import { accounts } from '#lib/git/account.svelte.ts';
+	import { gotLatest } from '#lib/git/connection.svelte.ts';
 	import { messageOf } from '#lib/git/errors.ts';
 	import GitHubMark from '#lib/git/GitHubMark.svelte';
 	import { signInResume, takeResume } from '#lib/git/oauth.ts';
@@ -176,13 +177,13 @@
 		try {
 			const outcome = await session.git.pull(engine);
 			if (outcome === 'conflicts') {
-				toasts.show('You and GitHub both changed some files. Choose what to keep.');
+				toasts.show('You and someone else changed the same things. Choose what to keep.');
 				showSourceControl();
 			} else
 				toasts.show(
 					outcome === 'up-to-date'
 						? 'You already have the latest version.'
-						: 'Got the latest version from GitHub.',
+						: gotLatest(session.git.combined),
 					{ tone: 'success' }
 				);
 		} catch (error) {
@@ -343,10 +344,8 @@
 				type="button"
 				class={['git-chip', { dirty: changeCount > 0 }]}
 				onclick={showSourceControl}
-				aria-label="GitHub: branch {git.branch}, {changeCount} unsaved {changeCount === 1
-					? 'change'
-					: 'changes'}{behind ? `, ${behind} newer on GitHub` : ''}"
 			>
+				<span class="visually-hidden">GitHub: branch</span>
 				<GitBranch size={13} aria-hidden="true" />
 				<span class="branch-name">{git.branch}</span>
 				{#if changeCount}<span class="sep" aria-hidden="true">
@@ -357,6 +356,7 @@
 					/>{/if}
 				{#if behind}<span class="behind">
 						<ArrowDownToLine size={12} aria-hidden="true" />{behind}
+						<span class="visually-hidden">newer on GitHub</span>
 					</span>{/if}
 			</button>
 		{/if}
